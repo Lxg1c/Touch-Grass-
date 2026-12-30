@@ -86,6 +86,13 @@ final class SystemAccess {
         }
     }
 
+    static void study(Activity activity) {
+        Uri report = Uri.parse("https://datareportal.com/reports/digital-2025-july-global-statshot/");
+        if (!open(activity, new Intent(Intent.ACTION_VIEW, report).addCategory(Intent.CATEGORY_BROWSABLE))) {
+            Toast.makeText(AppLanguage.wrap(activity), R.string.study_unavailable, Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private static boolean open(Activity activity, Intent intent) {
         try {
             activity.startActivity(intent);

@@ -1,4 +1,5 @@
 <resources>
+    <string name="study_unavailable">Не удалось открыть отчёт в браузере.</string>
     <string name="open_settings">Разрешите Touch Grass! доступ к уведомлениям в настройках телефона.</string>
     <string name="limit_reached">Лимит на сегодня исчерпан. Откройте Touch Grass! для временной паузы.</string>
     <string name="offline">Touch Grass! · Сервер недоступен. Проверьте подключение.</string>

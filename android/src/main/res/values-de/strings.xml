@@ -1,4 +1,5 @@
 <resources>
+    <string name="study_unavailable">Kein Browser konnte den Bericht öffnen.</string>
     <string name="open_settings">Erlaube Touch Grass! den Benachrichtigungszugriff in den Einstellungen.</string>
     <string name="limit_reached">Tageslimit erreicht. Öffne Touch Grass! für eine Pause.</string>
     <string name="offline">Touch Grass! · Keine Verbindung zum Computer.</string>

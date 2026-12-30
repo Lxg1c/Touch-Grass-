@@ -238,7 +238,9 @@ public final class AppGuard extends AccessibilityService {
                 return null;
             }
             int window = root.getWindowId();
-            if (browsers.contains(id)) {
+            // A permanently blocked browser needs no address access, even if the
+            // URL bar is hidden or other browser rules are enabled.
+            if (browsers.contains(id) && rules.mode(id) != AppRules.Mode.ALWAYS) {
                 ChromeSite site = browserSite(root, id);
                 // A hidden or focused bar drops the sample without rearming Back.
                 navigation.observe(id, site == null

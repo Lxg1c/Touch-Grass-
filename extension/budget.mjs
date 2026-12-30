@@ -3,6 +3,27 @@ import { webRules } from './connection.mjs';
 const LEASE_MS = 5000;
 const validLimit = seconds => Number.isInteger(seconds) && seconds >= 1 && seconds <= 86400;
 
+// Keep the stored rules and the host protocol unchanged. Only the editor uses
+// a single selection for the site's timer and its permanent section block.
+const sections = { youtube: 'shorts', instagram: 'reels' };
+
+export function siteChoice(site, rules) {
+  const section = sections[site];
+  if (!section || !rules['block_' + section] || rules[site] === 'always') return rules[site];
+  return (rules[site] === 'all' ? 'all_no_' : 'block_') + section;
+}
+
+export function siteRules({ youtube, instagram, tiktok, always }) {
+  const rules = { youtube, instagram, tiktok, always };
+  for (const [site, section] of Object.entries(sections)) {
+    const block = rules[site] === 'block_' + section;
+    const combined = rules[site] === 'all_no_' + section;
+    rules['block_' + section] = block || combined;
+    if (block || combined) rules[site] = combined ? 'all' : 'off';
+  }
+  return rules;
+}
+
 function dayAt(ms) {
   const date = new Date(ms);
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()].join('-');

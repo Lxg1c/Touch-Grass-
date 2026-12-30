@@ -1,4 +1,5 @@
 <resources>
+    <string name="study_unavailable">No se pudo abrir el informe en un navegador.</string>
     <string name="open_settings">Activa el acceso a las notificaciones de Touch Grass! en Ajustes.</string>
     <string name="limit_reached">Alcanzaste el límite diario. Abre Touch Grass! para hacer una pausa.</string>
     <string name="offline">Touch Grass! · No se pudo conectar al ordenador.</string>

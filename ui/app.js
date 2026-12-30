@@ -4,6 +4,15 @@ const android = window.TempoAndroid;
 const local = 'http://127.0.0.1:38765';
 const locales = ['en','ru','es','de'];
 const labels = {
+  hideInsight:["Don’t show this statistic again","Больше не показывать эту статистику","No volver a mostrar esta estadística","Diese Statistik nicht mehr anzeigen"],
+  showInsight:["Show scrolling stats above the timer","Статистика скроллинга над таймером","Mostrar estadísticas sobre el temporizador","Scroll-Statistik über dem Timer anzeigen"],
+  insightHidden:["Hidden. Restore it in Settings.","Скрыто. Вернуть можно в настройках.","Oculto. Puedes volver a mostrarlo en Ajustes.","Ausgeblendet. In den Einstellungen wieder aktivierbar."],
+  annualDays:["≈ 30 days a year","≈ 30 дней в год","≈ 30 días al año","≈ 30 Tage pro Jahr"],
+  annualShare:["8.2% of life","8,2% жизни","8,2 % de la vida","8,2 % des Lebens"],
+  annualTopic:["Average time on feeds and short videos","В среднем на ленты и короткие видео","Promedio en redes y vídeos cortos","Im Schnitt für Feeds und Kurzvideos"],
+  annualDetail:["In a 2025 GWI survey, adult internet users reported 13 h 48 min a week on feeds and short videos. At that pace, this adds up to 30 days a year, or 8.2% of all time. With 8 hours of sleep a night, that’s 12.3% of waking hours.","По опросу GWI 2025 года взрослые пользователи интернета тратят на ленты и короткие видео в среднем 13 ч 48 мин в неделю. При таком темпе за год набегает 30 суток, или 8,2% всего времени. Если спать по 8 часов, это 12,3% времени бодрствования.","En una encuesta de GWI de 2025, los internautas adultos declararon dedicar 13 h 48 min semanales a las redes y los vídeos cortos. A ese ritmo son 30 días al año, el 8,2 % del tiempo total o el 12,3 % de las horas de vigilia si duermes 8 horas al día.","Erwachsene Internetnutzer gaben in der GWI-Umfrage 2025 im Schnitt 13 Std. 48 Min. pro Woche für Feeds und Kurzvideos an. Das entspricht hochgerechnet 30 Tagen pro Jahr und 8,2 % der Lebenszeit. Bei 8 Stunden Schlaf sind es 12,3 % der Wachzeit."],
+  availableWithout:["{app} open except {section}","{app} доступен без {section}","{app} disponible sin {section}","{app} ohne {section} verfügbar"],
+  timeShared:["Shared timer","Общий таймер","Tiempo compartido","Gemeinsamer Timer"],
   nativeSites:["Website blocking in the app","Блокировка сайтов в приложении","Bloqueo web desde la app","Websites in der App sperren"],
   extensionTitle:["Optional extension","Расширение по желанию","Extensión opcional","Optionale Erweiterung"],
   nativeOn:["Desktop app · Site limits on","Приложение · Лимиты сайтов включены","App de escritorio · Límites activos","Desktop-App · Weblimits aktiv"],
@@ -13,23 +22,41 @@ const labels = {
   nativeMac:["With Accessibility access, the app checks the active browser page locally and hides the browser at the limit. Background audio may continue.","С разрешением «Универсальный доступ» приложение проверяет активную страницу и скрывает браузер при блокировке. Звук в фоне может продолжаться.","Con permiso de Accesibilidad, la app comprueba la página activa y oculta el navegador al alcanzar el límite. El audio puede continuar.","Mit Bedienungshilfen prüft die App die aktive Seite lokal und blendet den Browser beim Limit aus. Ton kann weiterlaufen."],
   nativePermission:["Allow Accessibility in macOS, then reload","Разрешите универсальный доступ в macOS и обновите страницу","Permite Accesibilidad en macOS y recarga","Bedienungshilfen in macOS erlauben und neu laden"],
   manage:["Apps & sites","Приложения и сайты","Apps y sitios","Apps und Websites"],
-  scope:["Choose what shares the daily timer. You can always block short videos separately.","Выберите, на что тратить общее время. Короткие ролики можно запретить отдельно.","Elige qué usa el tiempo compartido. Puedes bloquear los vídeos cortos por separado.","Wähle, was zum gemeinsamen Limit zählt. Kurzvideos kannst du separat sperren."],
+  sharedLeft:["Shared time left today","Остаток общего времени на сегодня","Tiempo compartido restante hoy","Gemeinsame Restzeit heute"],
+  sharedEmpty:["Daily limit reached","Общий лимит на сегодня исчерпан","Se agotó el tiempo de hoy","Tageslimit erreicht"],
+  sharedAlways:["Shared timer set to always block","Вместо таймера включена постоянная блокировка","Bloqueo permanente en lugar del temporizador","Gemeinsame Dauersperre aktiv"],
+  sharedPause:["Shared timer paused","Общий таймер на паузе","Temporizador compartido en pausa","Gemeinsamer Timer pausiert"],
   timedApp:["Daily timer","По таймеру","Por tiempo","Tageslimit"],
-  shortsTimer:["Time Shorts only","Таймер для Shorts","Solo Shorts","Nur Shorts"],
-  reelsTimer:["Time Reels only","Таймер для Reels","Solo Reels","Nur Reels"],
-  denyApp:["Always block","Запретить всегда","Bloquear siempre","Immer sperren"],
-  denyShorts:["Always block Shorts","Всегда закрывать Shorts","Bloquear siempre Shorts","Shorts immer sperren"],
-  denyReels:["Always block Reels","Всегда закрывать Reels","Bloquear siempre Reels","Reels immer sperren"],
-  chromeGuard:["Apply rules in Chrome","Применять правила в Chrome","Aplicar reglas en Chrome","Regeln in Chrome anwenden"],
-  otherBrowsersGuard:["Apply rules in other browsers","Применять правила в других браузерах","Aplicar reglas en otros navegadores","Regeln in anderen Browsern anwenden"],
+  shortsTimer:["Time Shorts only","Таймер только для Shorts","Temporizar solo Shorts","Timer nur für Shorts"],
+  reelsTimer:["Time Reels only","Таймер только для Reels","Temporizar solo Reels","Timer nur für Reels"],
+  denyApp:["Always block","Блокировать целиком","Bloquear siempre","Immer sperren"],
+  denyShorts:["Block Shorts only","Блокировать только Shorts","Bloquear solo Shorts","Nur Shorts sperren"],
+  denyReels:["Block Reels only","Блокировать только Reels","Bloquear solo Reels","Nur Reels sperren"],
+  withoutShorts:["Timer without Shorts","По таймеру без Shorts","Temporizador sin Shorts","Timer ohne Shorts"],
+  withoutReels:["Timer without Reels","По таймеру без Reels","Temporizador sin Reels","Timer ohne Reels"],
+  noLimitHint:["Everything is available, even at zero.","Всё доступно, даже если время закончилось.","Todo disponible, incluso sin tiempo.","Alles bleibt auch bei null verfügbar."],
+  sectionHint:["{section} always blocked. Everything else is unlimited.","{section} всегда закрыты. Остальное без лимита.","{section} siempre bloqueados. El resto sin límite.","{section} immer gesperrt. Alles andere ohne Limit."],
+  alwaysHint:["The whole service stays blocked, even during breaks.","Всё приложение закрыто даже во время паузы.","Todo sigue bloqueado, incluso en las pausas.","Alles bleibt auch in Pausen gesperrt."],
+  sectionTimedHint:["Only {section} uses the timer. Everything else is unlimited.","Только {section} расходуют время. Остальное без лимита.","Solo {section} usa el tiempo. El resto sin límite.","Nur {section} zählt. Alles andere ohne Limit."],
+  timedHint:["The entire service closes at zero.","Когда время закончится, закроется всё приложение.","Al agotarse el tiempo se bloquea toda la app.","Bei null wird die ganze App gesperrt."],
+  mixedHint:["{section} always blocked. Everything else uses the timer.","{section} всегда закрыты. Остальное по общему таймеру.","{section} siempre bloqueados. El resto usa el temporizador.","{section} immer gesperrt. Der Rest nutzt den Timer."],
+  wholeClosed:["The whole service is blocked now.","Сейчас закрыто всё приложение.","Ahora toda la app está bloqueada.","Die ganze App ist jetzt gesperrt."],
+  sectionClosed:["Only {section} is blocked now. Everything else is unlimited.","Сейчас закрыты только {section}. Остальное без лимита.","Solo {section} está bloqueado. El resto sin límite.","Jetzt sind nur {section} gesperrt. Der Rest bleibt frei."],
+  closedMixed:["All blocked now. A break unlocks everything except {section}.","Сейчас закрыто всё. На паузе откроется всё, кроме {section}.","Todo bloqueado. Una pausa permite todo salvo {section}.","Alles gesperrt. Eine Pause gibt alles außer {section} frei."],
+  pauseOnly:["Available only during a break.","Доступно только во время паузы.","Disponible solo en las pausas.","Nur während einer Pause verfügbar."],
+  pauseExcept:["Only available on breaks. {section} stays blocked.","Доступно только на паузе. {section} всегда закрыты.","Solo en las pausas. {section} sigue bloqueado.","Nur in Pausen verfügbar. {section} bleiben gesperrt."],
+  pauseSection:["{section} only available on breaks. Everything else is unlimited.","{section} доступны только на паузе. Остальное без лимита.","{section} solo en las pausas. El resto sin límite.","{section} nur in Pausen verfügbar. Der Rest bleibt frei."],
+  browserGuard:["Apply rules in browsers","Применять в браузерах","Aplicar reglas en navegadores","Regeln in Browsern anwenden"],
+  browserGuardPartial:["Only previously enabled browsers are checked. Tap once to turn checks off, then again to enable all supported browsers.","Проверяются только ранее выбранные браузеры. Одно нажатие отключит проверку, второе включит её во всех поддерживаемых браузерах.","Solo se comprueban los navegadores que ya habías activado. Toca una vez para desactivar la comprobación y otra para activarla en todos los compatibles.","Nur bisher aktivierte Browser werden geprüft. Einmal tippen schaltet die Prüfung aus, erneut tippen aktiviert sie für alle unterstützten Browser."],
   browserGuardHelp:["Changes apply immediately on this phone. With Accessibility permission, the app checks visible addresses without saving them. Site detection varies by browser.","Изменения действуют сразу на этом телефоне. С доступом к спецвозможностям приложение проверяет видимый адрес без сохранения. Распознавание сайтов зависит от браузера.","Los cambios se aplican al instante en este teléfono. Con permiso de Accesibilidad, la app comprueba las direcciones visibles sin guardarlas. La detección de sitios depende del navegador.","Änderungen gelten sofort auf diesem Handy. Mit Zugriff auf die Bedienungshilfen prüft die App sichtbare Adressen, ohne sie zu speichern. Die Erkennung von Websites hängt vom Browser ab."],
-  lockHint:["A break pauses the timer. Individual permanent blocks stay on until you turn them off.","Пауза останавливает таймер. Отдельные постоянные запреты действуют, пока вы их не выключите.","Una pausa detiene el temporizador. Los bloqueos permanentes individuales siguen activos.","Pausen stoppen den Timer. Einzelne Dauersperren bleiben aktiv, bis du sie ausschaltest."],
   all:["Entire app","Всё приложение","Toda la app","Ganze App"],
   off:["No limit","Без лимита","Sin límite","Kein Limit"],
   shorts:["Shorts only","Только Shorts","Solo Shorts","Nur Shorts"],
   reels:["Reels only","Только Reels","Solo Reels","Nur Reels"],
   localApps:["Apps on this computer","Программы на компьютере","Apps de este equipo","Apps auf diesem Computer"],
   more:["Other Android apps","Другие приложения Android","Otras apps de Android","Weitere Android-Apps"],
+  phoneModes:["Check an app to use the shared timer. Choose Always block to keep it blocked during breaks.","Отметьте приложение, чтобы включить общий таймер. Выберите «Блокировать всегда», чтобы запрет действовал и во время паузы.","Marca una app para usar el temporizador compartido. Elige «Bloquear siempre» para mantener el bloqueo durante las pausas.","Wähle eine App für den gemeinsamen Timer aus. Mit „Immer sperren“ bleibt sie auch in Pausen gesperrt."],
+  phoneMode:["App rule","Правило для приложения","Regla de la app","App-Regel"],
   find:["Find an app","Найти приложение","Buscar una app","App suchen"],
   add:["Add an app","Добавить программу","Añadir una app","App hinzufügen"],
   remove:["Remove","Убрать","Quitar","Entfernen"],
@@ -54,6 +81,7 @@ const labels = {
   save:["Save limit","Сохранить лимит","Guardar límite","Limit speichern"],
   language:["Language","Язык","Idioma","Sprache"],
   back:["Back","Назад","Volver","Zurück"],
+  closePicker:["Close","Закрыть","Cerrar","Schließen"],
   basis:["The timer resets at midnight on your computer. Each active device spends time. Changing the limit keeps today’s usage.","В полночь по времени компьютера отсчёт начнётся заново. Время списывается за каждое активное устройство. При смене лимита расход за день сохраняется.","El tiempo se reinicia a medianoche en el ordenador. Cada dispositivo activo consume tiempo. Cambiar el límite conserva el uso de hoy.","Der Timer startet um Mitternacht am Computer neu. Jedes aktive Gerät verbraucht Zeit. Änderungen behalten den heutigen Verbrauch bei."],
   privacy:["Your computer stores device names, time used and selected app IDs. Your browsing history and messages stay private.","На компьютере хранятся имена устройств, расход времени и выбранные приложения. История просмотров и сообщения не передаются.","El ordenador guarda nombres, tiempo e identificadores de las apps elegidas. No recibe tu historial ni mensajes.","Der Computer speichert Gerätenamen, Nutzungszeit und gewählte App-IDs. Verlauf und Nachrichten bleiben privat."],
   browser:["This browser","Этот браузер","Este navegador","Dieser Browser"],
@@ -149,6 +177,28 @@ $('language').onchange = e => {
 };
 applyLanguage();
 
+function displayInsight(visible){
+  $('insightPanel').hidden=!visible;
+  $('showInsight').checked=visible;
+  if(!visible)$('insight').open=false;
+}
+function setInsight(visible){
+  displayInsight(visible);
+  if(android?.setShowInsight)android.setShowInsight(visible);
+  else try{localStorage.setItem('showInsight',String(visible));}catch{}
+}
+let insightVisible=true;
+try{insightVisible=android?.showInsight?.() ?? (localStorage.getItem('showInsight')!=='false');}catch{}
+displayInsight(insightVisible);
+$('hideInsight').onclick=()=>{
+  setInsight(false);
+  toast(t('insightHidden'));
+};
+$('showInsight').onchange=e=>setInsight(e.target.checked);
+window.addEventListener('storage',e=>{
+  if(!android && e.key==='showInsight')displayInsight(e.newValue!=='false');
+});
+
 for(let i=0; i<60; i++) {
   const tick = document.createElementNS('http://www.w3.org/2000/svg','path');
   tick.setAttribute('d', i%5 ? 'M125 25v3' : 'M125 25v7');
@@ -210,7 +260,7 @@ function protection(info) {
   $('powerHelp').textContent=t(info.xiaomi?'xiaomiHelp':'powerHelp');
   $('powerAction').hidden=!android.openBattery;
   const rules=state?.rules;
-  const needApps=!guard && !!rules && (rules.block_shorts || rules.block_reels || rules.apps.length || Object.keys(services).some(id=>rules[id]!=='off'));
+  const needApps=!guard && !!rules && (rules.block_shorts || rules.block_reels || rules.apps.length || rules.blocked_apps?.length || Object.keys(services).some(id=>rules[id]!=='off'));
   const needMedia=!media && ['all','always'].includes(rules?.youtube);
   $('health').hidden=!needApps && !needMedia;
   $('healthTitle').textContent=t(needApps?'needsGuard':'needsMedia');
@@ -228,8 +278,12 @@ function setMode(always) {
 function show(next='') {
   const info = phone();
   if (info && !info.connected && next==='') next='pairing';
+  const wasOpen=page==='rules', expanded=next==='rules';
   page=next;
-  $('home').hidden = !!next;
+  $('manage').setAttribute('aria-expanded',String(expanded));
+  if(expanded)$('manage').after($('panel'));
+  else if(wasOpen)$('home').after($('panel'));
+  $('home').hidden = !!next && !expanded;
   $('panel').hidden = !next;
   for (const id of ['prefs','limits','pairing','rules','protection']) $(id).hidden = next!==id;
   $('panelTitle').textContent = next ? t({prefs:'settings',limits:'daily',pairing:'connect',rules:'manage',protection:'setupAndroid'}[next]) : '';
@@ -240,13 +294,7 @@ function show(next='') {
     $('minutes').value = Math.max(1,Math.ceil(state.limit_seconds/60));
     setMode(!!state.rules?.always);
   }
-  if (next==='rules') {
-    $('chromeRow').hidden=typeof android?.setChromeGuard!=='function';
-    $('otherBrowsersRow').hidden=typeof android?.setOtherBrowsersGuard!=='function';
-    $('browserGuards').hidden=$('chromeRow').hidden && $('otherBrowsersRow').hidden;
-    $('chromeGuard').checked=info?.chromeGuard===true;
-    $('otherBrowsersGuard').checked=info?.otherBrowsersGuard===true;
-  }
+  if (next==='rules') displayBrowserGuard(info);
   $('desktop').hidden = !!info;
   $('mobile').hidden = !info;
   if(info) {
@@ -256,9 +304,16 @@ function show(next='') {
     if(!info.connected) status('', t('unpaired'));
     protection(info);
   } else displayBrowser();
-  window.scrollTo(0,0);
+  if(expanded)$('manage').scrollIntoView({block:'start'});
+  else if(wasOpen && !next)$('manage').focus({preventScroll:true});
+  else window.scrollTo(0,0);
 }
+$('study').onclick=e=>{
+  if(android?.openStudy){e.preventDefault();android.openStudy();}
+};
 window.tempoBack=()=>{
+  if ($('rulePicker').open) { $('rulePicker').close(); return true; }
+  if (!page && $('insight').open) { $('insight').open=false; return true; }
   if (!page || (page==='pairing' && !phone()?.connected)) return false;
   show();
   return true;
@@ -304,7 +359,7 @@ function render(s) {
   status(mode, t(mode==='online'?'synced':always && !pause?'alwaysState':mode));
   $('date').textContent = new Date(s.day+'T12:00:00').toLocaleDateString(language,{weekday:'short',month:'short',day:'numeric'});
   $('home').className=mode;
-  $('remainingLabel').textContent=t(pause?'pauseLeft':always?'always':'remaining');
+  $('remainingLabel').textContent=t(pause?'pauseLeft':always?'always':s.blocked?'timeShared':'remaining');
   $('remaining').textContent=always && !pause?'∞':formatClock(pause||s.remaining_seconds);
   $('remaining').classList.toggle('infinite',always && !pause);
   $('remaining').classList.toggle('long', $('remaining').textContent.length>5);
@@ -321,6 +376,7 @@ function render(s) {
   displayBrowser();
   $('manage').disabled=!s.rules;
   if(s.rules) renderSummary(s.rules);
+  if(page==='rules') renderRuleHints();
   $('edit').disabled=false;
   renderDevices(s,info);
 }
@@ -401,35 +457,70 @@ $('connect').onclick=$('empty').onclick=$('goDevices').onclick=()=>show('pairing
 $('edit').disabled=true;
 $('manage').disabled=true;
 const services={youtube:'YouTube',instagram:'Instagram',tiktok:'TikTok'};
-let desktopConfig, selectedPc = new Set(), selectedPhone = new Set(), phoneList=[];
+let desktopConfig, selectedPc = new Set(), selectedBlockedPc = new Set(), selectedPhone = new Map(), phoneList=[];
+let lastSummary;
 function renderSummary(rules) {
-  const active=[];
-  for(const [id,name] of Object.entries(services)){
-    const lock=id==='youtube'?rules.block_shorts:id==='instagram'?rules.block_reels:false;
-    const section=id==='youtube'?'Shorts':'Reels';
-    const mode=rules[id];
-    if(mode==='always') active.push(name+' ∞');
-    else {
-      if(mode==='all')active.push(name);
-      if(lock)active.push(section+' ∞');
-      else if(mode==='shorts'||mode==='reels')active.push(section);
+  const mobile=[...rules.apps,...(rules.blocked_apps||[])];
+  const extra=mobile.length+(desktopConfig?.apps.length||0)+(desktopConfig?.blocked_apps?.length||0);
+  const signature=JSON.stringify([language,rules,extra,!!state?.blocked]);
+  if(lastSummary===signature)return;
+  lastSummary=signature;
+  const circles=[], descriptions=[], exceptions=[];
+  for(const [id,symbol] of Object.entries({youtube:'yt',instagram:'ig',tiktok:'tt'})){
+    const choice=readChoice(id,rules);
+    if(choice==='off')continue;
+    const circle=document.createElement('span');
+    circle.className='appAvatar';
+    circle.innerHTML='<svg class="'+symbol+'"><use href="#'+symbol+'"/></svg>';
+    circle.title=services[id]+' · '+$(id).querySelector('option[value="'+choice+'"]').textContent;
+    descriptions.push(circle.title);
+    circles.push(circle);
+    if(choice.startsWith('block_') || (state?.blocked && choice===sections[id]?.toLowerCase())){
+      exceptions.push(t('availableWithout').replace('{app}',services[id]).replace('{section}',sections[id]));
     }
   }
-  const extra=rules.apps.length+(desktopConfig?.apps.length||0);
-  if(extra) active.push('+'+extra);
-  $('summary').textContent=active.join(' · ') || t('noRules');
+  let shown=0;
+  if(android?.selectedAppIcon){
+    for(const id of mobile.slice(0,2)){
+      if(circles.length>=4)break;
+      const src=android.selectedAppIcon(id);
+      if(!src?.startsWith('data:image/png;base64,'))continue;
+      const img=document.createElement('img');
+      img.src=src; img.className='appAvatar'; img.alt='';
+      circles.push(img); shown++;
+    }
+  }
+  if(extra>shown){
+    const count=document.createElement('span');
+    count.className='appAvatar extraCount';
+    count.textContent='+'+(extra-shown);
+    circles.push(count);
+  }
+  $('summary').replaceChildren(...circles);
+  $('summary').setAttribute('aria-hidden','true');
+  $('manage').setAttribute('aria-label',[t('manage'),...descriptions,extra?'+'+extra:''].filter(Boolean).join(', '));
+  $('accessNote').textContent=circles.length?exceptions.join(' · '):t('noRules');
+  $('accessNote').hidden=!$('accessNote').textContent;
 }
 function renderLocalApps() {
   $('pcList').replaceChildren(...Array.from(selectedPc,name=>{
     const item=document.createElement('div'), label=document.createElement('span');
-    const remove=document.createElement('button');
+    const remove=document.createElement('button'), policy=document.createElement('select');
     item.className='row';
     label.textContent=name;
+    policy.setAttribute('aria-label',name);
+    policy.add(new Option(t('timedApp'),'all'));
+    policy.add(new Option(t('always'),'always'));
+    policy.value=selectedBlockedPc.has(name)?'always':'all';
+    policy.onchange=()=>{
+      if(policy.value==='always')selectedBlockedPc.add(name);
+      else selectedBlockedPc.delete(name);
+    };
     remove.type='button';
     remove.textContent='×';
     remove.ariaLabel=t('remove')+' '+name;
-    remove.onclick=()=>{selectedPc.delete(name);renderLocalApps();};
-    item.append(label,remove);
+    remove.onclick=()=>{selectedPc.delete(name);selectedBlockedPc.delete(name);renderLocalApps();};
+    item.append(label,policy,remove);
     return item;
   }));
 }
@@ -446,37 +537,137 @@ function addProgram(){
 function renderPhoneChoices(){
   const term=$('filter').value.toLowerCase();
   $('appList').replaceChildren(...phoneList.filter(app=>app.name.toLowerCase().includes(term)).map(app=>{
-    const row=document.createElement('label'), box=document.createElement('input');
-    row.className='row';
+    const row=document.createElement('div'), label=document.createElement('label'), box=document.createElement('input');
+    row.className='phoneChoice';
+    label.className='row grow';
     box.type='checkbox';
     box.checked=selectedPhone.has(app.id);
-    box.onchange=()=>{ if(box.checked) selectedPhone.add(app.id);else selectedPhone.delete(app.id); };
-    row.append(box,document.createTextNode(app.name));
+    label.append(box,document.createTextNode(app.name));
+    row.append(label);
+    function showMode(){
+      const mode=document.createElement('select');
+      mode.setAttribute('aria-label',t('phoneMode')+' · '+app.name);
+      mode.append(new Option(t('timedApp'),'all'),new Option(t('always'),'always'));
+      mode.value=selectedPhone.get(app.id);
+      mode.onchange=()=>selectedPhone.set(app.id,mode.value);
+      row.append(mode);
+    }
+    if(box.checked)showMode();
+    box.onchange=()=>{
+      if(box.checked){
+        selectedPhone.set(app.id,'all');
+        showMode();
+      } else {
+        selectedPhone.delete(app.id);
+        row.querySelector('select')?.remove();
+      }
+    };
     return row;
   }));
 }
-const locks=[['youtube','shorts','blockShorts','block_shorts'],['instagram','reels','blockReels','block_reels']];
-function sectionControls(){
-  for(const [service,section,id] of locks){
-    const menu=$(service),toggle=$(id);
-    $(section+'Row').hidden=menu.value==='always';
-    // A section that is never allowed needs no time allowance of its own.
-    if(toggle.checked && menu.value===section)menu.value='off';
-    menu.querySelector('[value="'+section+'"]').disabled=toggle.checked;
+const sections={youtube:'Shorts',instagram:'Reels'};
+// Keep the wire format used by existing phones, hosts and browser extensions.
+function readChoice(id,rules){
+  const section=sections[id]?.toLowerCase();
+  const mode=rules[id];
+  if(!section || mode==='always' || !rules['block_'+section])return mode;
+  return mode==='all'?'all_no_'+section:'block_'+section;
+}
+function writeChoice(id,rules){
+  const choice=$(id).value, section=sections[id]?.toLowerCase();
+  rules[id]=choice;
+  if(!section)return;
+  const flag='block_'+section;
+  rules[flag]=choice===flag || choice==='all_no_'+section;
+  if(rules[flag])rules[id]=choice===flag?'off':'all';
+}
+function ruleHint(choice,blocked,always){
+  if(choice==='always')return 'alwaysHint';
+  if(choice==='off')return 'noLimitHint';
+  if(choice.startsWith('block_'))return 'sectionHint';
+  if(choice==='all')return blocked?'wholeClosed':always?'pauseOnly':'timedHint';
+  if(choice.startsWith('all_no_'))return blocked?'closedMixed':always?'pauseExcept':'mixedHint';
+  return blocked?'sectionClosed':always?'pauseSection':'sectionTimedHint';
+}
+function renderRuleHints(){
+  const paused=state.paused_until>state.now, blocked=state.blocked, always=state.rules.always;
+  const budget=paused?t('sharedPause'):always?t('sharedAlways'):blocked?t('sharedEmpty')
+    :t('sharedLeft')+' · '+formatClock(state.remaining_seconds);
+  if($('ruleBudget').textContent!==budget)$('ruleBudget').textContent=budget;
+  $('ruleBudget').classList.toggle('closed',blocked);
+  for(const id of Object.keys(services)){
+    const select=$(id), hint=$(id+'Hint'), value=$(id+'Value');
+    const key=ruleHint(select.value,blocked,always);
+    if(value && value.textContent!==select.selectedOptions[0].textContent)
+      value.textContent=select.selectedOptions[0].textContent;
+    const message=t(key).replace('{section}',sections[id]);
+    if(hint.textContent!==message)hint.textContent=message;
+    hint.classList.toggle('closed',key==='alwaysHint'||key==='wholeClosed'||key==='closedMixed');
+    hint.classList.toggle('unlimited',key==='sectionHint');
   }
 }
-for(const [service,,id] of locks){
-  $(service).onchange=$(id).onchange=sectionControls;
+const rulePicker=$('rulePicker');
+function pickRule(id){
+  const select=$(id), choices=$('ruleChoices');
+  $('rulePickerTitle').replaceChildren($(id+'Picker').firstElementChild.cloneNode(true),services[id]);
+  choices.replaceChildren(...Array.from(select.options,option=>{
+    const button=$('ruleChoice').content.firstElementChild.cloneNode(true);
+    button.dataset.choice=option.value;
+    button.setAttribute('aria-pressed',String(option.selected));
+    button.querySelector('b').textContent=option.textContent;
+    const hint=ruleHint(option.value,false,state.rules.always);
+    button.querySelector('small').textContent=t(hint).replace('{section}',sections[id]);
+    button.onclick=()=>{
+      select.value=option.value;
+      select.dispatchEvent(new Event('change',{bubbles:true}));
+      rulePicker.close();
+    };
+    return button;
+  }));
+  const current=choices.children[select.selectedIndex];
+  current.autofocus=true;
+  rulePicker.showModal();
+  current.focus();
+}
+$('rulePickerClose').onclick=()=>rulePicker.close();
+rulePicker.onclick=e=>{ if(e.target===rulePicker)rulePicker.close(); };
+$('ruleChoices').onkeydown=e=>{
+  const choices=Array.from(e.currentTarget.children), i=choices.indexOf(document.activeElement);
+  const index={ArrowUp:(i+choices.length-1)%choices.length,ArrowDown:(i+1)%choices.length,
+    Home:0,End:choices.length-1}[e.key];
+  if(Number.isInteger(index)){ e.preventDefault(); choices[index].focus(); }
+};
+for(const [id,name] of Object.entries(services)){
+  const select=$(id);
+  select.onchange=renderRuleHints;
+  // Keep the native control as the source of truth and the fallback on older WebViews.
+  if(typeof HTMLDialogElement==='undefined' || typeof rulePicker.showModal!=='function')continue;
+  const row=select.parentElement, logo=row.querySelector('svg');
+  const trigger=$('ruleTrigger').content.firstElementChild.cloneNode(true);
+  trigger.id=id+'Picker';
+  trigger.querySelector('b').textContent=name;
+  trigger.querySelector('.ruleText').id=id+'Title';
+  trigger.querySelector('.ruleValue').id=id+'Value';
+  trigger.setAttribute('aria-labelledby',id+'Title');
+  trigger.setAttribute('aria-describedby',id+'Hint');
+  trigger.onclick=()=>pickRule(id);
+  logo.setAttribute('aria-hidden','true');
+  trigger.prepend(logo);
+  trigger.append($(id+'Hint'));
+  select.hidden=row.querySelector('label').hidden=true;
+  row.classList.add('withPicker');
+  row.append(trigger);
 }
 async function openRules(){
   if(!state?.rules) return;
   const rules=state.rules;
-  for(const id of Object.keys(services)) $(id).value=rules[id];
-  for(const [,,id,field] of locks)$(id).checked=!!rules[field];
-  sectionControls();
+  for(const id of Object.keys(services))$(id).value=readChoice(id,rules);
+  renderRuleHints();
   $('pcRules').hidden=true;
   $('phoneRules').hidden=true;
-  selectedPhone=new Set(rules.apps);
+  // Keep selections from other paired phones, even when this picker can't list them.
+  selectedPhone=new Map(rules.apps.map(id=>[id,'all']));
+  for(const id of rules.blocked_apps||[])selectedPhone.set(id,'always');
   if(android && android.launchableApps) {
     $('phoneRules').hidden=false;
     $('filter').value='';
@@ -487,7 +678,8 @@ async function openRules(){
   } else if(!android) {
     try {desktopConfig=await request('desktop');}
     catch {toast(t('error'));return;}
-    selectedPc=new Set(desktopConfig.apps);
+    selectedBlockedPc=new Set(desktopConfig.blocked_apps||[]);
+    selectedPc=new Set([...desktopConfig.apps,...selectedBlockedPc]);
     const win=desktopConfig.os==='windows';
     $('pcRules').hidden=!win && desktopConfig.os!=='macos';
     $('browse').hidden=!win;
@@ -498,9 +690,31 @@ async function openRules(){
   }
   show('rules');
 }
-$('manage').onclick=openRules;
-$('chromeGuard').onchange=e=>android.setChromeGuard(e.target.checked);
-$('otherBrowsersGuard').onchange=e=>android.setOtherBrowsersGuard(e.target.checked);
+$('manage').onclick=()=>page==='rules'?show():openRules();
+function displayBrowserGuard(info) {
+  const unified=typeof android?.setBrowserGuard==='function';
+  const chrome=typeof android?.setChromeGuard==='function';
+  const others=typeof android?.setOtherBrowsersGuard==='function';
+  $('browserGuards').hidden=!unified && !chrome && !others;
+  const chromeOn=chrome && info?.chromeGuard===true;
+  const othersOn=others && info?.otherBrowsersGuard===true;
+  const partial=unified ? info?.browserGuardPartial===true : chrome && others && chromeOn!==othersOn;
+  const toggle=$('browserGuard');
+  // A mixed checkbox stays within the old permission scope. Its first click opts out.
+  toggle.checked=partial || (unified ? info?.browserGuard===true : chromeOn || othersOn);
+  toggle.indeterminate=partial;
+  toggle.setAttribute('role',partial?'checkbox':'switch');
+  $('browserGuardPartial').hidden=!partial;
+}
+$('browserGuard').onchange=e=>{
+  const enabled=e.target.checked;
+  if(typeof android?.setBrowserGuard==='function') android.setBrowserGuard(enabled);
+  else {
+    android?.setChromeGuard?.(enabled);
+    android?.setOtherBrowsersGuard?.(enabled);
+  }
+  displayBrowserGuard(phone());
+};
 $('filter').oninput=renderPhoneChoices;
 $('browse').onclick=()=>$('pickFile').click();
 $('pickFile').onchange=e=>{
@@ -512,15 +726,25 @@ $('addApp').onclick=addProgram;
 $('executable').onkeydown=e=>{ if(e.key==='Enter'){e.preventDefault();addProgram();} };
 $('rules').onsubmit=async e=>{
   e.preventDefault();
-  const rules={apps:android?[...selectedPhone]:state.rules.apps};
-  for(const id of Object.keys(services)) rules[id]=$(id).value;
-  for(const [service,,id,field] of locks)rules[field]=rules[service]!=='always' && $(id).checked;
-  if(rules.apps.length>64 || JSON.stringify(rules).length>4096 || selectedPc.size>64) return toast(t('maxApps'));
+  const rules={apps:state.rules.apps};
+  let blocked=state.rules.blocked_apps;
+  if(android && android.launchableApps) {
+    rules.apps=[];
+    blocked=[];
+    for(const [id,mode] of selectedPhone)(mode==='always'?blocked:rules.apps).push(id);
+  }
+  // Old hosts reject unknown keys. Send an explicit empty list when clearing saved blocks.
+  if(blocked?.length || state.rules.blocked_apps)rules.blocked_apps=blocked;
+  for(const id of Object.keys(services)) writeChoice(id,rules);
+  if(rules.apps.length+(blocked?.length||0)>64 || new TextEncoder().encode(JSON.stringify(rules)).length>16384 || selectedPc.size>64) return toast(t('maxApps'));
   if(!android && desktopConfig) {
     if($('executable').value.trim()) {addProgram();if($('executable').value.trim())return;}
-    const apps=[...selectedPc];
-    if(JSON.stringify(apps)!==JSON.stringify(desktopConfig.apps)){
-      try {await request('desktop',{apps});desktopConfig.apps=apps;}
+    const apps=[...selectedPc].filter(name=>!selectedBlockedPc.has(name)).sort();
+    const blocked_apps=[...selectedBlockedPc].sort();
+    if(selectedPc.size>64)return toast(t('maxApps'));
+    if(JSON.stringify(apps)!==JSON.stringify(desktopConfig.apps) ||
+       JSON.stringify(blocked_apps)!==JSON.stringify(desktopConfig.blocked_apps||[])){
+      try {await request('desktop',{apps,blocked_apps});Object.assign(desktopConfig,{apps,blocked_apps});}
       catch {toast(t('badApp'));return;}
     }
   }
@@ -529,7 +753,7 @@ $('rules').onsubmit=async e=>{
 $('timed').onclick=()=>setMode(false);
 $('always').onclick=()=>setMode(true);
 $('edit').onclick=()=>{ if(state) show('limits'); };
-document.addEventListener('keydown',e=>{ if(e.key==='Escape') show(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape' && !rulePicker.open) show(); });
 $('choices').onclick=e=>{if(e.target.tagName==='BUTTON') $('minutes').value=e.target.textContent;};
 $('limits').onsubmit=async e=>{
   e.preventDefault();

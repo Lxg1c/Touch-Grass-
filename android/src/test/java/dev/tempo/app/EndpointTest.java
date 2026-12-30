@@ -4,6 +4,16 @@ import static org.junit.Assert.*;
 import org.junit.Test;
 
 public class EndpointTest {
+    @Test public void onlyRulesCanSendUpToSixteenKiBOfUtf8() {
+        assertTrue(Endpoint.allows("POST", "/api/rules", "x".repeat(16_384)));
+        assertFalse(Endpoint.allows("POST", "/api/rules", "x".repeat(16_385)));
+        assertFalse(Endpoint.allows("POST", "/api/rules", "я".repeat(8193)));
+        assertTrue(Endpoint.allows("POST", "/api/pause", "x".repeat(4096)));
+        assertFalse(Endpoint.allows("POST", "/api/limit", "x".repeat(4097)));
+        assertFalse(Endpoint.allows("POST", "/api/pulse", "{}"));
+        assertFalse(Endpoint.allows("GET", "/api/rules", null));
+    }
+
     @Test public void acceptsOnlyUsbOrSecureOrigins() {
         assertEquals(Endpoint.USB, new Endpoint(Endpoint.USB + "/", "abc").origin);
         assertEquals("https://host.example:8787",

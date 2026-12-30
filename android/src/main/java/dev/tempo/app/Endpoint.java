@@ -1,6 +1,7 @@
 package dev.tempo.app;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 
 /** The only permitted cleartext origin is the local end of adb reverse. */
 final class Endpoint {
@@ -37,6 +38,12 @@ final class Endpoint {
         return ("GET".equals(method) && ("/api/state".equals(path) || "/api/usb".equals(path)))
                 || ("POST".equals(method) && ("/api/pause".equals(path) || "/api/limit".equals(path)
                         || "/api/rules".equals(path)));
+    }
+
+    static boolean allows(String method, String path, String body) {
+        if (!allows(method, path)) return false;
+        int limit = "/api/rules".equals(path) ? 16_384 : 4096;
+        return body == null || (body.length() <= limit && body.getBytes(StandardCharsets.UTF_8).length <= limit);
     }
 
     boolean sameAs(Endpoint other) {

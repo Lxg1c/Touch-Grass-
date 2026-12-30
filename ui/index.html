@@ -12,6 +12,7 @@
 <body>
   <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
     <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7.5 3v4m9-4v4M3 10h18m-13 4h1m3 0h1m3 0h.5M8 17.5h1m3 0h1"/></symbol>
     <symbol id="clockpause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14" stroke-width="3.2"/></symbol>
     <symbol id="computer" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2.4"/><path d="M12 17v3m-4 0h8"/></symbol>
     <symbol id="phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.6"/><path d="M11 19h2"/></symbol>
@@ -33,6 +34,24 @@
     </header>
     <section id="home">
       <div class="hero">
+        <div id="insightPanel" hidden>
+        <details id="insight">
+          <summary>
+            <svg aria-hidden="true"><use href="#calendar"/></svg>
+            <span class="grow">
+              <b data-t="annualDays"></b><span id="lifeShare" data-t="annualShare"></span>
+              <small data-t="annualTopic"></small>
+            </span>
+          </summary>
+          <div class="insightBody">
+            <p data-t="annualDetail"></p>
+            <a id="study" href="https://datareportal.com/reports/digital-2025-july-global-statshot/" target="_blank" rel="noopener noreferrer">GWI · DataReportal, Digital 2025 ↗</a>
+          </div>
+        </details>
+        <button id="hideInsight" type="button" class="icon" data-label="hideInsight">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg>
+        </button>
+        </div>
         <div class="dial">
           <svg viewBox="0 0 250 250" aria-hidden="true">
             <defs><linearGradient id="mint" x1="0%" y1="100%" x2="95%" y2="0%"><stop stop-color="#78dda9"/><stop offset="1" stop-color="#bbfb8d"/></linearGradient></defs>
@@ -59,10 +78,11 @@
             <span class="grow"><b data-t="daily"></b></span>
             <b id="allowance"></b><svg class="muted"><use href="#next"/></svg>
           </button>
-          <button id="manage" class="row full">
+          <button id="manage" class="row full" aria-expanded="false" aria-controls="rules">
             <span class="square mint"><svg><use href="#apps"/></svg></span>
-            <span class="grow"><b data-t="manage"></b><small id="summary"></small></span>
-            <svg class="muted"><use href="#next"/></svg>
+            <span class="grow"><b data-t="manage"></b><small id="accessNote" hidden></small></span>
+            <span id="summary"></span>
+            <svg class="muted" aria-hidden="true"><use href="#next"/></svg>
           </button>
         </div>
         <section class="pause" aria-labelledby="pauseLabel">
@@ -109,31 +129,42 @@
       </form>
       <form id="rules" hidden>
         <div class="services">
-        <p data-t="scope"></p>
+        <p id="ruleBudget" aria-live="polite"></p>
         <div class="rule row">
           <svg class="yt"><use href="#yt"/></svg><label class="grow" for="youtube">YouTube</label>
-          <select id="youtube"><option value="all" data-t="timedApp"></option><option value="shorts" data-t="shortsTimer"></option><option value="always" data-t="denyApp"></option><option value="off" data-t="off"></option></select>
+          <select id="youtube" aria-describedby="youtubeHint">
+            <option value="off" data-t="off"></option>
+            <option value="block_shorts" data-t="denyShorts"></option>
+            <option value="all" data-t="timedApp"></option>
+            <option value="all_no_shorts" data-t="withoutShorts"></option>
+            <option value="shorts" data-t="shortsTimer"></option>
+            <option value="always" data-t="denyApp"></option>
+          </select>
+          <small id="youtubeHint" aria-live="polite"></small>
         </div>
-        <label class="sectionLock" id="shortsRow"><span data-t="denyShorts"></span><input id="blockShorts" type="checkbox" role="switch"></label>
         <div class="rule row">
           <svg class="ig"><use href="#ig"/></svg><label class="grow" for="instagram">Instagram</label>
-          <select id="instagram"><option value="all" data-t="timedApp"></option><option value="reels" data-t="reelsTimer"></option><option value="always" data-t="denyApp"></option><option value="off" data-t="off"></option></select>
+          <select id="instagram" aria-describedby="instagramHint">
+            <option value="off" data-t="off"></option>
+            <option value="block_reels" data-t="denyReels"></option>
+            <option value="all" data-t="timedApp"></option>
+            <option value="all_no_reels" data-t="withoutReels"></option>
+            <option value="reels" data-t="reelsTimer"></option>
+            <option value="always" data-t="denyApp"></option>
+          </select>
+          <small id="instagramHint" aria-live="polite"></small>
         </div>
-        <label class="sectionLock" id="reelsRow"><span data-t="denyReels"></span><input id="blockReels" type="checkbox" role="switch"></label>
         <div class="rule row">
           <svg class="tt"><use href="#tt"/></svg><label class="grow" for="tiktok">TikTok</label>
-          <select id="tiktok"><option value="all" data-t="timedApp"></option><option value="always" data-t="denyApp"></option><option value="off" data-t="off"></option></select>
+          <select id="tiktok" aria-describedby="tiktokHint"><option value="off" data-t="off"></option><option value="all" data-t="timedApp"></option><option value="always" data-t="denyApp"></option></select>
+          <small id="tiktokHint" aria-live="polite"></small>
         </div>
-        <p class="lockHint" data-t="lockHint"></p>
         <div id="browserGuards" hidden>
-          <label class="sectionLock" id="chromeRow" hidden>
-            <b class="grow" data-t="chromeGuard"></b>
-            <input id="chromeGuard" type="checkbox" role="switch" aria-describedby="browserGuardHelp">
+          <label>
+            <b class="grow" data-t="browserGuard"></b>
+            <input id="browserGuard" type="checkbox" role="switch" aria-describedby="browserGuardHelp">
           </label>
-          <label class="sectionLock" id="otherBrowsersRow" hidden>
-            <b class="grow" data-t="otherBrowsersGuard"></b>
-            <input id="otherBrowsersGuard" type="checkbox" role="switch" aria-describedby="browserGuardHelp">
-          </label>
+          <small id="browserGuardPartial" data-t="browserGuardPartial" role="status" hidden></small>
           <small id="browserGuardHelp" data-t="browserGuardHelp"></small>
         </div>
         </div>
@@ -150,6 +181,7 @@
         </div>
         <div id="phoneRules" hidden>
           <h3 data-t="more"></h3>
+          <small data-t="phoneModes"></small>
           <input type="search" id="filter" data-label="find">
           <div id="appList"></div>
         </div>
@@ -158,6 +190,7 @@
       <div id="prefs" hidden>
         <label for="language" data-t="language"></label>
         <select id="language"><option value="ru">Русский</option><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option></select>
+        <label id="insightSetting"><span class="grow" data-t="showInsight"></span><input id="showInsight" type="checkbox" role="switch"></label>
         <button type="button" class="row full" id="setupAndroid" hidden><span class="grow"><b data-t="setupAndroid"></b><small id="guardInfo"></small></span><svg><use href="#next"/></svg></button>
         <button class="row full" id="goDevices"><span class="grow" data-t="connect"></span><svg><use href="#next"/></svg></button>
         <p data-t="privacy"></p>
@@ -213,5 +246,28 @@
     </section>
     <output id="toast" role="status" hidden></output>
   </main>
+  <template id="ruleTrigger">
+    <button class="ruleTrigger" type="button" aria-haspopup="dialog" aria-controls="rulePicker">
+      <span class="ruleText"><b></b><span class="ruleValue"></span></span>
+      <svg class="ruleChevron" aria-hidden="true"><use href="#next"/></svg>
+    </button>
+  </template>
+  <dialog id="rulePicker" aria-labelledby="rulePickerTitle">
+    <div class="ruleSheet">
+      <div class="ruleHeading">
+        <h2 class="grow" id="rulePickerTitle"></h2>
+        <button id="rulePickerClose" class="icon" type="button" data-label="closePicker">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+        </button>
+      </div>
+      <div id="ruleChoices"></div>
+    </div>
+  </dialog>
+  <template id="ruleChoice">
+    <button type="button">
+      <span class="grow"><b></b><small></small></span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.5 12 3 3 6-6"/></svg>
+    </button>
+  </template>
 </body>
 </html>

@@ -19,6 +19,8 @@ pub struct Rules {
     pub instagram: String,
     pub tiktok: String,
     pub apps: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub blocked_apps: Vec<String>,
 }
 
 impl Default for Rules {
@@ -31,6 +33,7 @@ impl Default for Rules {
             instagram: "all".into(),
             tiktok: "all".into(),
             apps: vec![],
+            blocked_apps: vec![],
         }
     }
 }
@@ -40,8 +43,9 @@ impl Rules {
         matches!(self.youtube.as_str(), "all" | "shorts" | "off" | "always")
             && matches!(self.instagram.as_str(), "all" | "reels" | "off" | "always")
             && matches!(self.tiktok.as_str(), "all" | "off" | "always")
-            && self.apps.len() <= 64
-            && self.apps.iter().all(|package| {
+            && self.apps.len() + self.blocked_apps.len() <= 64
+            && self.apps.iter().all(|id| !self.blocked_apps.contains(id))
+            && self.apps.iter().chain(&self.blocked_apps).all(|package| {
                 package.len() <= 200
                     && package.contains('.')
                     && package != "dev.tempo.app"
@@ -71,6 +75,8 @@ pub struct Budget {
     pub rules: Rules,
     #[serde(default)]
     pub desktop_apps: Vec<String>,
+    #[serde(default)]
+    pub blocked_desktop_apps: Vec<String>,
     // Machine-local opt-in, never included in the shared snapshot.
     #[serde(default)]
     pub native_sites: bool,
@@ -116,6 +122,7 @@ impl Default for Budget {
             limit_seconds: 3600,
             rules: Rules::default(),
             desktop_apps: vec![],
+            blocked_desktop_apps: vec![],
             native_sites: false,
             day: String::new(),
             paused_to_ms: 0,

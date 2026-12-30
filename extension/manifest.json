@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Touch Grass!",
   "description": "Limit YouTube, Instagram and TikTok in this browser, even offline. Sync with your other devices optionally.",
-  "version": "0.6.3",
+  "version": "0.6.6",
   "icons": {
     "16": "icon-16.png",
     "32": "icon-32.png",

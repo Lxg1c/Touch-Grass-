@@ -1,4 +1,5 @@
 import { DEFAULT_ORIGIN, dashboard, isDashboard, parseOrigin, permission } from './connection.mjs';
+import { siteChoice, siteRules } from './budget.mjs';
 
 import './labels.js';
 
@@ -7,6 +8,7 @@ const $ = selector => document.querySelector(selector);
 let connection, timer, version = 0;
 let editing = false;
 let storedLimit = 3600;
+let profileState;
 const controls = document.querySelectorAll('#controls button');
 for (const button of controls) button.onclick = () => refresh(Number(button.value));
 let text;
@@ -40,39 +42,67 @@ function chooseMode(always) {
   $('#permanentHelp').hidden = !always;
 }
 
-const sections = [
-  { site: 'youtube', section: 'shorts', toggle: $('#blockShorts'), flag: 'block_shorts' },
-  { site: 'instagram', section: 'reels', toggle: $('#blockReels'), flag: 'block_reels' },
-];
+const sites = { youtube: 'Shorts', instagram: 'Reels', tiktok: '' };
+// Reuse the accessible service names and the icons from the editor, without
+// duplicating any select controls or changing their state on collapse.
+for (const site of Object.keys(sites)) {
+  const badge = document.createElement('span');
+  badge.dataset.site = site;
+  const name = $('#' + site).previousElementSibling.cloneNode(true);
+  const mode = document.createElement('span');
+  badge.append(name, mode);
+  $('#activeSites').append(badge);
+}
 
-function updateSections() {
-  for (const { site, section, toggle } of sections) {
-    const menu = $('#' + site);
-    toggle.closest('label').hidden = menu.value === 'always';
-    if (toggle.checked && menu.value === section) menu.value = 'off';
-    menu.querySelector('[value="' + section + '"]').disabled = toggle.checked;
+function hint(value, always, expired, paused) {
+  if (value === 'off') return text.unrestricted;
+  if (value === 'always') return text.fixedSite;
+  if (value.startsWith('block_')) return text.fixedSection;
+  const combined = value.startsWith('all_no_');
+  if (paused) return combined ? text.breakCombined : text.breakOpen;
+  if (always || expired) {
+    const reason = always ? text.infinityOn : text.exhausted;
+    return reason + ' ' + (combined ? text.lockedCombined : value === 'all' ? text.lockedSite : text.lockedSection);
   }
+  return combined ? text.combined : value === 'all' ? text.timedSite : text.timedSection;
+}
+
+function updateHints() {
+  if (!profileState || connection) return;
+  const always = $('#always').getAttribute('aria-pressed') === 'true';
+  const minutes = $('#minutes').valueAsNumber;
+  const expired = minutes === Math.ceil(storedLimit / 60) ? profileState.remaining_seconds === 0 :
+    minutes > 0 && minutes * 60 <= profileState.used_seconds;
+  const paused = profileState.paused_until > profileState.now;
+  for (const [site, section] of Object.entries(sites)) {
+    const menu = $('#' + site);
+    const badge = $('[data-site="' + site + '"]');
+    badge.hidden = menu.value === 'off';
+    const selected = menu.selectedOptions[0].textContent;
+    if (badge.lastElementChild.textContent !== selected) badge.lastElementChild.textContent = selected;
+    const node = $('#' + site + 'Hint');
+    const copy = hint(menu.value, always, expired, paused).replace('{section}', section);
+    badge.title = copy;
+    if (node.textContent !== copy) node.textContent = copy;
+  }
+  $('#noSites').hidden = Boolean($('#activeSites [data-site]:not([hidden])'));
 }
 
 function fillEditor(state) {
   storedLimit = state.limit_seconds;
   chooseMode(state.rules.always);
   $('#minutes').value = Math.max(1, Math.ceil(state.limit_seconds / 60));
-  for (const site of ['youtube', 'instagram', 'tiktok']) {
-    $('#' + site).value = state.rules[site];
-  }
-  for (const { toggle, flag } of sections) toggle.checked = Boolean(state.rules[flag]);
-  updateSections();
+  for (const site of Object.keys(sites)) $('#' + site).value = siteChoice(site, state.rules);
 }
 
 function edit() {
   editing = true;
   $('#saved').textContent = '';
+  $('#saved').classList.remove('error');
 }
-$('#timed').onclick = () => { edit(); chooseMode(false); };
-$('#always').onclick = () => { edit(); chooseMode(true); };
-$('#local').addEventListener('input', edit);
-$('.services').addEventListener('change', updateSections);
+$('#timed').onclick = () => { edit(); chooseMode(false); updateHints(); };
+$('#always').onclick = () => { edit(); chooseMode(true); updateHints(); };
+$('#local').addEventListener('input', () => { edit(); updateHints(); });
 $('#minutes').onkeydown = event => {
   if (event.key === 'Enter') $('#save').click();
 };
@@ -81,13 +111,15 @@ $('#save').onclick = async () => {
   $('#save').disabled = true;
   try {
     const always = $('#always').getAttribute('aria-pressed') === 'true';
-    const rules = { always, youtube: $('#youtube').value, instagram: $('#instagram').value, tiktok: $('#tiktok').value };
-    for (const { site, toggle, flag } of sections) rules[flag] = rules[site] !== 'always' && toggle.checked;
+    const rules = siteRules({ always, youtube: $('#youtube').value, instagram: $('#instagram').value,
+      tiktok: $('#tiktok').value });
     await profile('save', { limit_seconds: Number($('#minutes').value) * 60, rules });
     editing = false;
+    $('#saved').classList.remove('error');
     $('#saved').textContent = text.saved;
     await refresh();
   } catch (error) {
+    $('#saved').classList.add('error');
     $('#saved').textContent = error.message === 'invalid' ? text.invalid : text.localError;
   } finally {
     $('#save').disabled = false;
@@ -120,13 +152,19 @@ async function refresh(minutes) {
     if (epoch !== version) return;
     if (![state.limit_seconds, state.remaining_seconds, state.used_seconds].every(Number.isFinite))
       throw new Error('network');
-    if (!connection && !editing) fillEditor(state);
+    if (!connection) {
+      profileState = state;
+      if (!editing) fillEditor(state);
+      updateHints();
+    }
     const paused = state.paused_until > state.now;
     const always = state.rules?.always === true;
     const remaining = paused ? state.paused_until - state.now : state.remaining_seconds;
     $('#issue').hidden = true;
     $('#controls').hidden = false;
     $('#timer').hidden = false;
+    $('#timer').dataset.state = paused ? 'paused' : always ? 'infinite' :
+      state.remaining_seconds === 0 ? 'expired' : 'active';
     $('#limit').textContent = always ? (paused ? '∞' : '') : duration(state.limit_seconds);
     $('#metric').textContent = paused ? text.paused : always ? text.permanent : text.left;
     $('#budget').textContent = always && !paused ? '∞' : clock(remaining);
@@ -155,7 +193,7 @@ function panel(sync) {
   $('#local').hidden = sync;
   $('#connection').hidden = !sync;
   $('#sync').hidden = Boolean(connection);
-  $('#sync').textContent = sync ? text.back : text.sync;
+  $('#sync span').textContent = sync ? text.back : text.sync;
   $('#sync').setAttribute('aria-expanded', String(sync));
 }
 
@@ -221,6 +259,7 @@ api.storage.onChanged.addListener((changes, area) => {
   if (changes.config) render(changes.config.newValue);
   else if (changes.language) {
     captions();
+    updateHints();
     panel(!$('#connection').hidden);
     refresh();
   }

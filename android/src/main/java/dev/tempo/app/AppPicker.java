@@ -2,16 +2,23 @@ package dev.tempo.app;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
 import android.provider.Settings;
 import android.telecom.TelecomManager;
+import android.util.Base64;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -48,6 +55,46 @@ final class AppPicker {
         return !protectedIds.contains(id)
                 && packages.checkSignatures("android", id) != PackageManager.SIGNATURE_MATCH
                 && packages.getLaunchIntentForPackage(id) != null;
+    }
+
+    private static boolean contains(JSONArray values, String id) {
+        if (values == null) return false;
+        for (int i = 0; i < values.length(); i++) if (id.equals(values.opt(i))) return true;
+        return false;
+    }
+
+    // The collapsed list needs only one named package per request. Avoid
+    // constructing the picker or enumerating any other installed apps.
+    @SuppressWarnings("deprecation") // The int flags overload also supports API 26.
+    static String selectedIcon(Context context, Pairing pairing, String id) {
+        if (!AppRules.selectable(id)) return "";
+        Bitmap bitmap = null;
+        try {
+            if (pairing.current() == null) return "";
+            String cached = pairing.prefs.getString(Pairing.RULES, "");
+            JSONObject rules = new JSONObject(cached);
+            JSONArray timed = rules.getJSONArray("apps");
+            JSONArray blocked = rules.optJSONArray("blocked_apps");
+            if (timed.length() + (blocked == null ? 0 : blocked.length()) > AppRules.MAX_EXTRA_APPS
+                    || !(contains(timed, id) || contains(blocked, id))) return "";
+
+            PackageManager manager = context.getPackageManager();
+            ApplicationInfo app = manager.getApplicationInfo(id, 0);
+            if (app.icon == 0 || !id.equals(app.packageName)) return "";
+            Drawable icon = manager.getDrawable(id, app.icon, app);
+            if (icon == null) return "";
+            bitmap = Bitmap.createBitmap(72, 72, Bitmap.Config.ARGB_8888);
+            icon.setBounds(0, 0, 72, 72);
+            icon.draw(new Canvas(bitmap));
+            ByteArrayOutputStream png = new ByteArrayOutputStream();
+            if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, png)
+                    || !cached.equals(pairing.prefs.getString(Pairing.RULES, ""))) return "";
+            return "data:image/png;base64," + Base64.encodeToString(png.toByteArray(), Base64.NO_WRAP);
+        } catch (PackageManager.NameNotFoundException | JSONException | RuntimeException unavailable) {
+            return "";
+        } finally {
+            if (bitmap != null) bitmap.recycle();
+        }
     }
 
     // Called only when the user explicitly opens the picker. Labels stay on the phone.

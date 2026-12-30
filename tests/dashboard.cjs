@@ -5,6 +5,16 @@ const fs = require('node:fs/promises');
 const host='http://127.0.0.1:38765';
 const proxy='http://127.0.0.1:38766';
 const usb='http://127.0.0.1:38767';
+async function chooseRule(page,id,value) {
+  const previous=await page.inputValue('#'+id);
+  await page.click('#'+id+'Picker');
+  const chosen=page.locator('#ruleChoices button[aria-pressed=true]');
+  assert.equal(await chosen.getAttribute('data-choice'),previous);
+  assert.ok(await chosen.locator('small').innerText());
+  await page.click('#ruleChoices [data-choice="'+value+'"]');
+  assert.equal(await page.isVisible('#rulePicker'),false);
+  assert.equal(await page.inputValue('#'+id),value);
+}
 (async()=>{
   const send=(url,body,headers={})=>fetch(url,{
     method:body?'POST':'GET',headers:{'Content-Type':'application/json',...headers},
@@ -49,6 +59,27 @@ const usb='http://127.0.0.1:38767';
     await page.getByText('Synced',{exact:true}).waitFor();
     await page.screenshot({path:'docs/dashboard.png',animations:'disabled'});
     await pulse(false);
+    assert.equal(await page.getAttribute('#manage','aria-expanded'),'false');
+    assert.equal(await page.locator('#summary .appAvatar svg').count(),3);
+    assert.equal(await page.isVisible('#rules'),false);
+    await page.click('#insight summary');
+    assert.match(await page.innerText('#insight'),/13 h 48 min/);
+    assert.match(await page.innerText('#insight'),/12.3%/);
+    assert.equal(await page.getAttribute('#study','href'),'https://datareportal.com/reports/digital-2025-july-global-statshot/');
+    await page.click('#hideInsight');
+    assert.equal(await page.isVisible('#insightPanel'),false);
+    await page.reload();
+    await page.waitForSelector('#manage:enabled');
+    assert.equal(await page.isVisible('#insightPanel'),false);
+    await page.click('#settings');
+    assert.equal(await page.isChecked('#showInsight'),false);
+    await page.check('#showInsight');
+    await page.click('#close');
+    await page.reload();
+    await page.waitForSelector('#manage:enabled');
+    assert.equal(await page.isVisible('#insightPanel'),true);
+    assert.equal(await page.locator('#insight').evaluate(el=>el.open),false);
+    console.log('PASS annual estimate, dismissal across restarts and restoration from settings');
     const config=async()=> (await send(host+'/api/desktop',null,auth)).json();
     assert.equal((await config()).sites,false);
     await send(host+'/api/rules',{...defaults,youtube:'off',instagram:'off',tiktok:'off'},auth);
@@ -69,26 +100,44 @@ const usb='http://127.0.0.1:38767';
     await page.getByText('Synced',{exact:true}).waitFor();
     console.log('PASS native site controls without an extension, local opt-in and separate phone policy');
     await page.click('#manage');
-    await page.selectOption('#youtube','shorts');
-    await page.selectOption('#instagram','reels');
+    await page.waitForSelector('#manage[aria-expanded=true]');
+    assert.equal(await page.isVisible('#home'),true);
+    assert.equal(await page.isVisible('#rules'),true);
+    await chooseRule(page,'youtube','shorts');
+    await page.click('#youtubePicker');
+    assert.equal(await page.locator('#ruleChoices button').count(),6);
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await page.locator('#ruleChoices :focus').getAttribute('data-choice'),'always');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.isVisible('#rulePicker'),false);
+    assert.equal(await page.inputValue('#youtube'),'shorts');
+    await page.click('#tiktokPicker');
+    assert.equal(await page.locator('#ruleChoices button').count(),3);
+    await page.mouse.click(3,3);
+    assert.equal(await page.isVisible('#rulePicker'),false);
+    await page.click('#instagramPicker');
+    await page.click('#rulePickerClose');
+    assert.equal(await page.inputValue('#youtube'),'shorts');
+    await chooseRule(page,'instagram','reels');
     await page.click('#saveRules');
     await page.getByText('Rules saved',{exact:true}).waitFor();
     assert.deepEqual((await (await send(usb+'/api/state',null,auth)).json()).rules,
       {...defaults,youtube:'shorts',instagram:'reels'});
     await page.click('#manage');
-    await page.selectOption('#youtube','all');
-    await page.selectOption('#instagram','all');
+    await chooseRule(page,'youtube','all');
+    await chooseRule(page,'instagram','all');
     await page.click('#saveRules');
-    await page.waitForSelector('#manage');
+    await page.waitForSelector('#manage[aria-expanded=false]');
     assert.deepEqual((await (await send(proxy+'/api/state',null,auth)).json()).rules,defaults);
     console.log('PASS whole apps, Shorts/Reels settings, Android and remote propagation');
     const phoneRules=async()=> (await (await send(usb+'/api/state',null,auth)).json()).rules;
     await page.click('#manage');
-    await page.check('#blockShorts');
-    await page.check('#blockReels');
-    await page.screenshot({path:'docs/rules.png',animations:'disabled'});
+    await chooseRule(page,'youtube','all_no_shorts');
+    await chooseRule(page,'instagram','all_no_reels');
+    await page.locator('#toast').waitFor({state:'hidden'});
+    await page.mouse.move(1,1); await page.screenshot({path:'docs/rules.png',animations:'disabled'});
     await page.click('#saveRules');
-    await page.waitForSelector('#manage');
+    await page.waitForSelector('#manage[aria-expanded=false]');
     const combined={...defaults,block_shorts:true,block_reels:true};
     assert.deepEqual(await phoneRules(),combined);
     await send(usb+'/api/rules',defaults,auth);
@@ -97,21 +146,59 @@ const usb='http://127.0.0.1:38767';
     assert.deepEqual(await phoneRules(),combined);
     await send(usb+'/api/pause',{minutes:0},auth);
     await page.click('#manage');
-    assert.equal(await page.isChecked('#blockShorts'),true);
-    assert.equal(await page.isChecked('#blockReels'),true);
-    await page.selectOption('#youtube','off');
-    await page.selectOption('#instagram','always');
-    await page.selectOption('#tiktok','always');
-    assert.equal(await page.isVisible('#blockReels'),false);
+    assert.equal(await page.inputValue('#youtube'),'all_no_shorts');
+    assert.equal(await page.inputValue('#instagram'),'all_no_reels');
+    await chooseRule(page,'youtube','block_shorts');
+    await chooseRule(page,'instagram','always');
+    await chooseRule(page,'tiktok','always');
+    assert.match(await page.innerText('#youtubeHint'),/unlimited/);
+    assert.match(await page.innerText('#instagramHint'),/breaks/);
     await page.click('#saveRules');
-    await page.waitForSelector('#manage');
+    await page.waitForSelector('#manage[aria-expanded=false]');
     assert.deepEqual(await phoneRules(),{...defaults,youtube:'off',instagram:'always',tiktok:'always',block_shorts:true});
+    assert.match(await page.innerText('#accessNote'),/YouTube open except Shorts/);
     await page.click('#manage');
-    await page.uncheck('#blockShorts');
-    await page.selectOption('#instagram','off');
+    assert.equal(await page.inputValue('#youtube'),'block_shorts');
+    await chooseRule(page,'youtube','off');
+    await chooseRule(page,'instagram','off');
     await page.click('#saveRules');
-    await page.waitForSelector('#manage');
+    await page.waitForSelector('#manage[aria-expanded=false]');
     assert.deepEqual(await phoneRules(),{...defaults,youtube:'off',instagram:'off',tiktok:'always'});
+    assert.equal(await page.locator('#summary .appAvatar svg').count(),1);
+    assert.equal(await page.locator('#summary .tt').count(),1);
+    const packages=Array.from({length:64},(_,i)=>'dev.'+'x'.repeat(100)+i).sort();
+    assert.equal((await send(usb+'/api/rules',{...defaults,blocked_apps:packages},auth)).status,200);
+    assert.deepEqual((await phoneRules()).blocked_apps,packages);
+    assert.equal((await send(usb+'/api/rules',{...defaults,apps:[packages[0]]},auth)).status,200);
+    assert.deepEqual((await phoneRules()).apps,[]);
+    assert.deepEqual((await phoneRules()).blocked_apps,packages);
+    assert.equal((await send(usb+'/api/rules',{...defaults,apps:['dev.new.app']},auth)).status,400);
+    assert.equal((await send(usb+'/api/rules',{...defaults,blocked_apps:['dev.tempo.app']},auth)).status,400);
+    assert.equal((await send(usb+'/api/rules',{...defaults,blocked_apps:[]},auth)).status,200);
+    assert.deepEqual(await phoneRules(),defaults);
+    if((await config()).os==='windows'){
+      const name='tg-test-064.exe';
+      assert.equal((await send(host+'/api/desktop',{apps:[],blocked_apps:['explorer.exe']},auth)).status,400);
+      await page.click('#manage');
+      await page.fill('#executable',name);
+      await page.click('#addApp');
+      await page.selectOption('#pcList select','always');
+      await page.click('#saveRules');
+      await page.waitForSelector('#manage[aria-expanded=false]');
+      assert.deepEqual((await config()).blocked_apps,[name]);
+      await send(host+'/api/desktop',{apps:[name]},auth);
+      assert.deepEqual((await config()).blocked_apps,[name]);
+      assert.deepEqual((await config()).apps,[]);
+      await page.click('#manage');
+      assert.equal(await page.inputValue('#pcList select'),'always');
+      await page.selectOption('#pcList select','all');
+      await page.click('#saveRules');
+      await page.waitForSelector('#manage[aria-expanded=false]');
+      assert.deepEqual((await config()).apps,[name]);
+      assert.deepEqual((await config()).blocked_apps,[]);
+      await send(host+'/api/desktop',{apps:[]},auth);
+      console.log('PASS machine-local permanent app selection, legacy save, protected apps and mode changes');
+    }
     await send(usb+'/api/rules',defaults,auth);
     await page.reload();
     await page.getByText('Synced',{exact:true}).waitFor();
@@ -169,32 +256,48 @@ const usb='http://127.0.0.1:38767';
     await page.getByText('На связи',{exact:true}).waitFor();
     for(const width of [320,360,400,768,1280]){
       await page.setViewportSize({width,height:760});
+      assert.ok(await page.evaluate(()=>{
+        const title=document.querySelector('#manage b');
+        return title.offsetHeight<1.5*parseFloat(getComputedStyle(title).lineHeight)
+          && document.querySelector('#summary').getBoundingClientRect().top>=title.getBoundingClientRect().bottom;
+      }));
       assert.ok(await page.evaluate(()=>document.body.scrollWidth <= window.innerWidth));
       await page.click('#manage');
+      await page.waitForSelector('#manage[aria-expanded=true]');
       assert.equal(await page.locator('#browserGuards').isVisible(),false);
       assert.ok(await page.evaluate(()=>document.body.scrollWidth <= window.innerWidth));
-      await page.click('#close');
+      await page.click('#manage');
     }
     console.log('PASS limit editing, 5/15/30 breaks, four languages and five viewport sizes');
     const phone=await browser.newPage({locale:'en-US',viewport:{width:360,height:800}});
     phone.setDefaultTimeout(4000);
     await phone.addInitScript(()=>{
       localStorage.clear();
-      // Simulate an upgrade with Chrome already enabled and no other-browser preference.
-      window.chromeGuardEnabled=true;
+      // The upgraded bridge reports one previously authorized group.
+      window.browserState={browserGuard:false,browserGuardPartial:true};
+      window.browserWrites=[];
       window.rulesSaved=0;
+      window.savedAndroidRules={youtube:'all',instagram:'reels',tiktok:'all',apps:['dev.test.podcasts','dev.other.phone']};
       window.TempoAndroid={
         status:()=>JSON.stringify({connected:true,deviceId:'android',permission:true,accessibility:true,
-          guardRunning:!!window.guard,mediaRunning:true,xiaomi:true,chromeGuard:window.chromeGuardEnabled,
-          otherBrowsersGuard:window.otherBrowsersGuardEnabled}),
-        setChromeGuard:enabled=>{window.chromeGuardEnabled=enabled;},
-        setOtherBrowsersGuard:enabled=>{window.otherBrowsersGuardEnabled=enabled;},
+          guardRunning:!!window.guard,mediaRunning:true,xiaomi:true,...window.browserState}),
+        setBrowserGuard:enabled=>{
+          window.browserWrites.push(enabled);
+          window.browserState={browserGuard:enabled,browserGuardPartial:false};
+        },
         language:()=>window.lang||'ru',setLanguage:lang=>{window.lang=lang;},
-        request:(id,method,path)=>{
-          if(method==='POST' && path==='/api/rules')window.rulesSaved++;
+        launchableApps:()=>JSON.stringify([
+          {id:'dev.test.podcasts',name:'Podcasts'},
+          {id:'dev.test.photos',name:'Photos'}
+        ]),
+        request:(id,method,path,body)=>{
+          if(method==='POST' && path==='/api/rules'){
+            window.rulesSaved++;
+            window.savedAndroidRules=JSON.parse(body);
+          }
           queueMicrotask(()=>window.tempoReply(id,200,{
             limit_seconds:60, used_seconds:60, remaining_seconds:0, blocked:true,
-            day:'2026-12-30', now:0, devices:[],rules:{youtube:'all',instagram:'reels',tiktok:'all',apps:[]}
+            day:'2026-12-30', now:0, devices:[],rules:window.savedAndroidRules
           }));
         }
       };
@@ -219,35 +322,120 @@ const usb='http://127.0.0.1:38767';
       await phone.selectOption('#language',locale);
       await phone.click('#close');
       await phone.click('#manage');
-      assert.equal(await phone.isChecked('#chromeGuard'),true);
-      assert.equal(await phone.isChecked('#otherBrowsersGuard'),false);
-      assert.ok(await phone.locator('#otherBrowsersRow').innerText());
+      assert.equal(await phone.locator('#browserGuards input').count(),1);
+      assert.equal(await phone.locator('#browserGuard').evaluate(input=>input.indeterminate),true);
+      assert.equal(await phone.locator('#browserGuardPartial').isVisible(),true);
+      assert.ok(await phone.locator('#browserGuardPartial').innerText());
       assert.ok(await phone.locator('#browserGuardHelp').innerText());
+      if(locale==='ru'){
+        assert.match(await phone.innerText('#ruleBudget'),/исчерпан/);
+        assert.match(await phone.innerText('#youtubeHint'),/всё приложение/);
+        await chooseRule(phone,'youtube','block_shorts');
+        await phone.click('#instagramPicker');
+        assert.equal(await phone.evaluate(()=>window.tempoBack()),true);
+        assert.equal(await phone.isVisible('#rulePicker'),false);
+        assert.equal(await phone.inputValue('#youtube'),'block_shorts');
+        assert.match(await phone.innerText('#youtubeHint'),/без лимита/);
+        await chooseRule(phone,'instagram','block_reels');
+        assert.match(await phone.innerText('#instagramHint'),/без лимита/);
+        await chooseRule(phone,'youtube','all_no_shorts');
+        assert.match(await phone.innerText('#youtubeHint'),/кроме Shorts/);
+      }
+      assert.equal(await phone.locator('#appList select').inputValue(),'all');
+      assert.equal(await phone.locator('#appList select option').count(),2);
       assert.ok(await phone.evaluate(()=>document.body.scrollWidth <= window.innerWidth));
-      await phone.click('#close');
+      await phone.click('#manage');
     }
     await phone.click('#manage');
-    await phone.check('#otherBrowsersGuard');
-    assert.equal(await phone.evaluate(()=>window.chromeGuardEnabled),true);
-    assert.equal(await phone.evaluate(()=>window.otherBrowsersGuardEnabled),true);
-    await phone.uncheck('#chromeGuard');
-    await phone.click('#close');
+    assert.deepEqual(await phone.evaluate(()=>window.browserWrites),[]);
+    await phone.click('#browserGuard');
+    assert.deepEqual(await phone.evaluate(()=>window.browserWrites),[false]);
+    assert.equal(await phone.locator('#browserGuardPartial').isVisible(),false);
+    assert.equal(await phone.isChecked('#browserGuard'),false);
+    await phone.check('#browserGuard');
+    assert.deepEqual(await phone.evaluate(()=>window.browserWrites),[false,true]);
     await phone.click('#manage');
-    assert.equal(await phone.isChecked('#chromeGuard'),false);
-    assert.equal(await phone.isChecked('#otherBrowsersGuard'),true);
-    await phone.uncheck('#otherBrowsersGuard');
-    assert.equal(await phone.evaluate(()=>window.otherBrowsersGuardEnabled),false);
-    await phone.check('#chromeGuard');
+    await phone.click('#manage');
+    assert.equal(await phone.isChecked('#browserGuard'),true);
+    await phone.click('#manage');
+
+    // A previous Android build may offer two separate methods or only the Chrome one.
+    await phone.evaluate(()=>{
+      delete window.TempoAndroid.setBrowserGuard;
+      window.browserState={chromeGuard:false,otherBrowsersGuard:true};
+      window.TempoAndroid.setChromeGuard=enabled=>{window.browserState.chromeGuard=enabled;};
+      window.TempoAndroid.setOtherBrowsersGuard=enabled=>{window.browserState.otherBrowsersGuard=enabled;};
+    });
+    await phone.click('#manage');
+    assert.equal(await phone.locator('#browserGuard').evaluate(input=>input.indeterminate),true);
+    assert.deepEqual(await phone.evaluate(()=>window.browserState),{chromeGuard:false,otherBrowsersGuard:true});
+    await phone.click('#browserGuard');
+    assert.deepEqual(await phone.evaluate(()=>window.browserState),{chromeGuard:false,otherBrowsersGuard:false});
+    await phone.check('#browserGuard');
+    assert.deepEqual(await phone.evaluate(()=>window.browserState),{chromeGuard:true,otherBrowsersGuard:true});
+    await phone.click('#manage');
+    await phone.evaluate(()=>{
+      delete window.TempoAndroid.setOtherBrowsersGuard;
+      delete window.browserState.otherBrowsersGuard;
+    });
+    await phone.click('#manage');
+    assert.equal(await phone.isChecked('#browserGuard'),true);
+    assert.equal(await phone.locator('#browserGuardPartial').isVisible(),false);
+    await phone.uncheck('#browserGuard');
+    assert.deepEqual(await phone.evaluate(()=>window.browserState),{chromeGuard:false});
     assert.equal(await phone.evaluate(()=>window.rulesSaved),0);
-    await phone.click('#close');
-    await phone.evaluate(()=>{delete window.TempoAndroid.setOtherBrowsersGuard;});
     await phone.click('#manage');
-    assert.equal(await phone.isChecked('#chromeGuard'),true);
-    assert.equal(await phone.locator('#otherBrowsersRow').isVisible(),false);
-    await phone.click('#close');
     await phone.evaluate(()=>{delete window.TempoAndroid.setChromeGuard;});
     await phone.click('#manage');
     assert.equal(await phone.locator('#browserGuards').isVisible(),false);
-    console.log('PASS independent phone browser settings, translated controls and older Android builds');
+    console.log('PASS single browser switch, partial permission migration and older Android builds');
+
+    const appRow=name=>phone.locator('#appList .phoneChoice').filter({hasText:name});
+    const savePhoneRules=async()=>{
+      await phone.locator('#saveRules').press('Enter');
+      await phone.locator('#manage[aria-expanded=false]').waitFor();
+      return phone.evaluate(()=>window.savedAndroidRules);
+    };
+    const legacyChoice=await savePhoneRules();
+    assert.deepEqual(legacyChoice.apps,['dev.test.podcasts','dev.other.phone']);
+    assert.equal('blocked_apps' in legacyChoice,false);
+    await phone.click('#manage');
+    await appRow('Podcasts').locator('select').selectOption('always');
+    await phone.fill('#filter','photos');
+    assert.equal(await appRow('Podcasts').count(),0);
+    await appRow('Photos').locator('input').press('Space');
+    assert.equal(await appRow('Photos').locator('select').inputValue(),'all');
+    await phone.fill('#filter','');
+    assert.equal(await appRow('Podcasts').locator('select').inputValue(),'always');
+    const mixed=await savePhoneRules();
+    assert.deepEqual(mixed.apps,['dev.other.phone','dev.test.photos']);
+    assert.deepEqual(mixed.blocked_apps,['dev.test.podcasts']);
+    await phone.click('#manage');
+    assert.equal(await appRow('Podcasts').locator('select').inputValue(),'always');
+    await appRow('Podcasts').locator('select').selectOption('all');
+    await appRow('Photos').locator('input').press('Space');
+    assert.equal(await appRow('Photos').locator('select').count(),0);
+    const cleared=await savePhoneRules();
+    assert.deepEqual(cleared.apps,['dev.other.phone','dev.test.podcasts']);
+    assert.deepEqual(cleared.blocked_apps,[]);
+    // Keep 63 long package names belonging to other phones. One local block fits.
+    await phone.evaluate(()=>{
+      window.savedAndroidRules.apps=Array.from({length:63},(_,i)=>'dev.other.app'+i+'.'+'a'.repeat(85));
+      window.dispatchEvent(new Event('focus'));
+    });
+    await phone.locator('#summary').filter({hasText:'+63'}).waitFor();
+    await phone.click('#manage');
+    await appRow('Photos').locator('input').press('Space');
+    await appRow('Photos').locator('select').selectOption('always');
+    await appRow('Podcasts').locator('input').press('Space');
+    const beforeOverflow=await phone.evaluate(()=>window.rulesSaved);
+    await phone.locator('#saveRules').press('Enter');
+    await phone.locator('#toast').filter({hasText:'Too many apps'}).waitFor();
+    assert.equal(await phone.evaluate(()=>window.rulesSaved),beforeOverflow);
+    await appRow('Podcasts').locator('input').press('Space');
+    const fullSelection=await savePhoneRules();
+    assert.equal(fullSelection.apps.length,63);
+    assert.deepEqual(fullSelection.blocked_apps,['dev.test.photos']);
+    console.log('PASS per-app Android timers, permanent blocks, filtering and clearing with other phones preserved');
   } finally {await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

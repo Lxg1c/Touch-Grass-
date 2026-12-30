@@ -52,11 +52,34 @@ async function testStandalone(context, options) {
   };
   await options.getByText('This browser', { exact: true }).waitFor();
   await options.getByText('1:00:00', { exact: true }).waitFor();
-  await options.setViewportSize({ width: 360, height: 720 });
+  await options.setViewportSize({ width: 1240, height: 840 });
+  assert.equal(await options.getAttribute('#timer', 'data-state'), 'active');
+  assert(await options.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
+  await options.setViewportSize({ width: 320, height: 720 });
+  assert(!await options.isVisible('#youtube'));
+  assert.equal(await options.locator('#activeSites [data-site]:visible').count(), 3);
+  await options.focus('#siteRules summary');
+  await options.keyboard.press('Enter');
+  await options.waitForSelector('#youtube');
+  for (const site of ['youtube', 'instagram', 'tiktok']) await options.selectOption('#' + site, 'off');
+  await options.click('#siteRules summary');
+  await options.waitForSelector('#noSites');
+  assert.equal(await options.locator('#activeSites [data-site]:visible').count(), 0);
+  await options.click('#siteRules summary');
+  await options.selectOption('#youtube', 'block_shorts');
+  await options.selectOption('#instagram', 'all_no_reels');
   for (const language of ['ru', 'de', 'es', 'en']) {
     await options.selectOption('#language', language);
     await options.waitForSelector('html[lang="' + language + '"]');
     assert(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    for (const [site, section] of [['youtube', 'Shorts'], ['instagram', 'Reels']]) {
+      const copy = await options.innerText('#' + site + 'Hint');
+      assert(copy.includes(section) && !copy.includes('{section}'));
+    }
+    if (language === 'ru') {
+      assert.equal(await options.innerText('#youtube option:checked'), 'Блокировать только Shorts');
+      assert.equal(await options.innerText('#instagram option:checked'), 'По таймеру без Reels');
+    }
   }
   await options.setViewportSize({ width: 820, height: 610 });
   await options.fill('#minutes', '2');
@@ -66,6 +89,9 @@ async function testStandalone(context, options) {
   await save();
   await options.reload();
   await options.getByText('02:00', { exact: true }).waitFor();
+  assert.deepEqual(await options.locator('#activeSites [data-site]:visible').evaluateAll(nodes =>
+    nodes.map(node => node.dataset.site)), ['youtube', 'instagram']);
+  await options.click('#siteRules summary');
   assert.equal(await options.inputValue('#youtube'), 'shorts');
   assert.equal(await options.inputValue('#instagram'), 'reels');
   assert.equal(await options.inputValue('#tiktok'), 'off');
@@ -87,9 +113,11 @@ async function testStandalone(context, options) {
   assert.equal((await state()).used_seconds, 3);
   assert(await page.evaluate(() => v.paused));
   await options.bringToFront();
+  await options.locator('#youtubeHint').filter({ hasText: 'Time is up. Only Shorts are blocked.' }).waitFor();
   for (const minutes of [5, 15, 30]) {
     await options.click('#presets button[value="' + minutes + '"]');
     await notice.waitFor({ state: 'detached' });
+    await options.locator('#youtubeHint').filter({ hasText: 'during this break' }).waitFor();
     const paused = await state();
     assert(!paused.blocked && paused.paused_until - paused.now >= minutes * 60 - 1);
     await options.click('#resume');
@@ -100,6 +128,7 @@ async function testStandalone(context, options) {
   }
   await options.fill('#minutes', '2');
   await options.click('#always');
+  assert.equal(await options.innerText('#youtubeHint'), '∞ mode is on. Only Shorts are blocked.');
   await save();
   await options.locator('#budget').filter({ hasText: '∞' }).waitFor();
   await page.waitForSelector('dialog[aria-label="∞ · Always blocked"]');
@@ -119,23 +148,41 @@ async function testStandaloneCombined(context, options) {
     await options.locator('#saved').filter({ hasText: 'Saved' }).waitFor();
   };
   await options.click('#timed');
-  for (const [site, section, toggle] of [
-    ['youtube', 'shorts', '#blockShorts'], ['instagram', 'reels', '#blockReels'],
-  ]) {
-    await options.check(toggle);
-    assert.equal(await options.inputValue('#' + site), 'off');
-    assert(await options.locator('#' + site + ' option[value="' + section + '"]').isDisabled());
-    await options.selectOption('#' + site, 'always');
-    assert(!await options.isVisible(toggle));
-    await options.selectOption('#' + site, 'off');
-    assert(await options.isChecked(toggle));
+  assert.equal(await options.locator('.services input').count(), 0);
+  for (const [site, section] of [['youtube', 'shorts'], ['instagram', 'reels']]) {
+    const values = ['off', 'block_' + section, 'all', 'all_no_' + section, section, 'always'];
+    assert.deepEqual(await options.locator('#' + site + ' option').evaluateAll(nodes =>
+      nodes.map(node => node.value)), values);
+    const hints = new Set();
+    for (const value of values) {
+      await options.selectOption('#' + site, value);
+      hints.add(await options.innerText('#' + site + 'Hint'));
+    }
+    assert.equal(hints.size, values.length, 'Each choice should explain its own effect');
+    await options.selectOption('#' + site, 'all_no_' + section);
   }
+  await options.click('#always');
+  assert((await options.innerText('#instagramHint')).includes('except Reels'));
+  await options.click('#timed');
+  await save();
+  await options.reload();
+  await options.getByText('01:57', { exact: true }).waitFor();
+  await options.click('#siteRules summary');
+  assert.equal(await options.inputValue('#youtube'), 'all_no_shorts');
+  assert.equal(await options.inputValue('#instagram'), 'all_no_reels');
+  const combined = await options.evaluate(() => chrome.storage.local.get('profileBudget'));
+  assert.deepEqual(combined.profileBudget.rules, {
+    youtube: 'all', instagram: 'all', tiktok: 'off', always: false, block_shorts: true, block_reels: true,
+  });
+  await options.selectOption('#youtube', 'block_shorts');
+  await options.selectOption('#instagram', 'block_reels');
   await options.selectOption('#tiktok', 'always');
   await save();
   await options.reload();
   await options.locator('#budget').filter({ hasText: '01:57' }).waitFor();
-  assert(await options.isChecked('#blockShorts'));
-  assert(await options.isChecked('#blockReels'));
+  await options.click('#siteRules summary');
+  assert.equal(await options.inputValue('#youtube'), 'block_shorts');
+  assert.equal(await options.inputValue('#instagram'), 'block_reels');
   assert.equal(await options.inputValue('#tiktok'), 'always');
   const page = await servicePage(context, 'https://www.youtube.com/shorts/clip');
   const screen = scope => page.waitForSelector('dialog:modal[data-reason="fixed"][data-scope="' + scope + '"]');
@@ -172,8 +219,6 @@ async function testStandaloneCombined(context, options) {
   assert.deepEqual(stored.profileBudget.rules, {
     youtube: 'off', instagram: 'off', tiktok: 'always', always: false, block_shorts: true, block_reels: true,
   });
-  await options.uncheck('#blockShorts');
-  await options.uncheck('#blockReels');
   await options.selectOption('#youtube', 'shorts');
   await options.selectOption('#instagram', 'reels');
   await options.selectOption('#tiktok', 'off');

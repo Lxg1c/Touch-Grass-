@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ProfileBudget } from '../budget.mjs';
+import { ProfileBudget, siteChoice, siteRules } from '../budget.mjs';
 import { dashboard, request } from '../connection.mjs';
 
 const start = new Date(2026, 2, 1, 15, 0).getTime();
@@ -9,6 +9,35 @@ const pulse = (active = true) => ({ action: 'pulse', active });
 const pause = minutes => ({ action: 'pause', minutes });
 const save = (limit_seconds, always = false) => ({
   action: 'save', limit_seconds, rules: { youtube: 'shorts', instagram: 'reels', tiktok: 'off', always },
+});
+
+test('one choice per site round-trips every timer and permanent block in the existing protocol', () => {
+  const choices = section => [
+    ['off', 'off', false], ['block_' + section, 'off', true], ['all', 'all', false],
+    ['all_no_' + section, 'all', true], [section, section, false], ['always', 'always', false],
+  ];
+  for (const [yt, youtube, block_shorts] of choices('shorts')) {
+    for (const [ig, instagram, block_reels] of choices('reels')) {
+      for (const tiktok of ['off', 'always', 'all']) {
+        for (const always of [false, true]) {
+          const rules = siteRules({ youtube: yt, instagram: ig, tiktok, always });
+          assert.deepEqual(rules, { youtube, instagram, tiktok, always, block_shorts, block_reels });
+          const state = new ProfileBudget(null, start).apply({ ...save(120), rules }, start);
+          assert.equal(siteChoice('youtube', state.rules), yt);
+          assert.equal(siteChoice('instagram', state.rules), ig);
+          assert.equal(siteChoice('tiktok', state.rules), tiktok);
+          assert.equal(state.blocked, always);
+        }
+      }
+    }
+  }
+});
+
+test('existing settings with optional or redundant section flags map to the effective rule', () => {
+  assert.equal(siteChoice('youtube', { youtube: 'shorts' }), 'shorts');
+  assert.equal(siteChoice('youtube', { youtube: 'shorts', block_shorts: true }), 'block_shorts');
+  assert.equal(siteChoice('instagram', { instagram: 'always', block_reels: true }), 'always');
+  assert.equal(siteChoice('instagram', { instagram: 'all', block_reels: true }), 'all_no_reels');
 });
 
 test('default profile has a one-hour daily budget shared by the three sites', () => {

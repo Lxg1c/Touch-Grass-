@@ -18,7 +18,6 @@ import android.widget.FrameLayout;
 
 import org.json.JSONObject;
 
-import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -122,6 +121,16 @@ public final class MainActivity extends Activity {
 
     public final class Bridge {
         @JavascriptInterface
+        public boolean showInsight() {
+            return getPreferences(MODE_PRIVATE).getBoolean("showInsight", true);
+        }
+
+        @JavascriptInterface
+        public void setShowInsight(boolean visible) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("showInsight", visible).apply();
+        }
+
+        @JavascriptInterface
         public String status() {
             Endpoint endpoint = pairing.current();
             Map<String, Object> status = new HashMap<>();
@@ -132,12 +141,20 @@ public final class MainActivity extends Activity {
             status.put("accessibility", SystemAccess.hasGuardAccess(MainActivity.this));
             UsageMonitor monitor = UsageMonitor.get(MainActivity.this);
             status.put("guardRunning", monitor.guardConnected());
-            status.put("chromeGuard", pairing.chromeGuard());
-            status.put("otherBrowsersGuard", pairing.otherBrowsersGuard());
+            BrowserConsent consent = pairing.browserConsent();
+            status.put("browserGuard", consent.enabled());
+            status.put("browserGuardPartial", consent.partial());
+            status.put("chromeGuard", consent.chrome);
+            status.put("otherBrowsersGuard", consent.others);
             status.put("mediaRunning", monitor.mediaConnected());
             status.put("xiaomi", Build.MANUFACTURER.equalsIgnoreCase("Xiaomi")
                     || Build.BRAND.equalsIgnoreCase("POCO") || Build.BRAND.equalsIgnoreCase("Redmi"));
             return new JSONObject(status).toString();
+        }
+
+        @JavascriptInterface
+        public void setBrowserGuard(boolean enabled) {
+            pairing.setBrowserGuard(enabled);
         }
 
         @JavascriptInterface
@@ -173,6 +190,18 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String selectedAppIcon(String id) {
+            return AppPicker.selectedIcon(MainActivity.this, pairing, id);
+        }
+
+        @JavascriptInterface
+        public void openStudy() {
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) SystemAccess.study(MainActivity.this);
+            });
+        }
+
+        @JavascriptInterface
         public String language() {
             return AppLanguage.get(MainActivity.this);
         }
@@ -199,8 +228,7 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface
         public void request(String id, String method, String path, String body) {
-            if (!Endpoint.allows(method, path)
-                    || (body != null && body.getBytes(StandardCharsets.UTF_8).length > 4096)) {
+            if (!Endpoint.allows(method, path, body)) {
                 reply(id, Api.Result.error(400, "Invalid request."));
                 return;
             }

@@ -241,6 +241,8 @@ async fn rules(
     }
     input.apps.sort();
     input.apps.dedup();
+    input.blocked_apps.sort();
+    input.blocked_apps.dedup();
     s.apply(|b| {
         // Only /limit changes the policy. Saving app selection from an older
         // phone or a stale dashboard must not disable a permanent block.
@@ -252,6 +254,13 @@ async fn rules(
         if payload.get("block_reels").is_none() {
             input.block_reels = b.rules.block_reels;
         }
+        if payload.get("blocked_apps").is_none() {
+            input.blocked_apps.clone_from(&b.rules.blocked_apps);
+            input.apps.retain(|name| !input.blocked_apps.contains(name));
+            if !input.valid() {
+                return Err(Code::BAD_REQUEST);
+            }
+        }
         b.rules = input;
         Ok(())
     })
@@ -262,13 +271,14 @@ async fn desktop_apps(State(s): State<Shared>) -> Json<Value> {
     let available = sites::available();
     let b = s.budget.lock().await;
     Json(
-        json!({"os": std::env::consts::OS,"apps":b.desktop_apps,"sites":b.native_sites,"available":available}),
+        json!({"os": std::env::consts::OS,"apps":b.desktop_apps,"blocked_apps":b.blocked_desktop_apps,"sites":b.native_sites,"available":available}),
     )
 }
 
 #[derive(Deserialize)]
 struct DesktopApps {
     apps: Vec<String>,
+    blocked_apps: Option<Vec<String>>,
     sites: Option<bool>,
 }
 
@@ -276,15 +286,33 @@ async fn select_desktop_apps(
     State(s): State<Shared>,
     Json(mut input): Json<DesktopApps>,
 ) -> Result<Json<Snapshot>, Code> {
-    for name in &mut input.apps {
-        *name = name.trim().to_lowercase();
-    }
-    if input.apps.len() > 64 || !input.apps.iter().all(|name| desktop::valid_app(name)) {
+    if input.apps.len() + input.blocked_apps.as_ref().map_or(0, Vec::len) > 64 {
         return Err(Code::BAD_REQUEST);
     }
-    input.apps.sort();
-    input.apps.dedup();
+    for group in std::iter::once(&mut input.apps).chain(input.blocked_apps.iter_mut()) {
+        for name in &mut *group {
+            *name = name.trim().to_lowercase();
+            if !desktop::valid_app(name) {
+                return Err(Code::BAD_REQUEST);
+            }
+        }
+        group.sort();
+        group.dedup();
+    }
     s.apply(|b| {
+        if let Some(permanent) = input.blocked_apps {
+            if input.apps.iter().any(|name| permanent.contains(name)) {
+                return Err(Code::BAD_REQUEST);
+            }
+            b.blocked_desktop_apps = permanent;
+        } else {
+            input
+                .apps
+                .retain(|name| !b.blocked_desktop_apps.contains(name));
+            if input.apps.len() + b.blocked_desktop_apps.len() > 64 {
+                return Err(Code::BAD_REQUEST);
+            }
+        }
         b.desktop_apps = input.apps;
         if let Some(value) = input.sites {
             b.native_sites = value;
@@ -302,9 +330,14 @@ pub async fn watch_apps(s: Shared) {
     loop {
         let delay = monitor.as_ref().map_or(550, sites::Monitor::refresh_ms);
         tokio::time::sleep(Duration::from_millis(delay)).await;
-        let (selected, rules, enabled) = {
+        let (selected, permanent, rules, enabled) = {
             let b = s.budget.lock().await;
-            (b.desktop_apps.clone(), b.rules.clone(), b.native_sites)
+            (
+                b.desktop_apps.clone(),
+                b.blocked_desktop_apps.clone(),
+                b.rules.clone(),
+                b.native_sites,
+            )
         };
         let native = enabled
             && (rules.block_shorts
@@ -315,18 +348,22 @@ pub async fn watch_apps(s: Shared) {
         if !native {
             monitor = None;
         }
-        if !native && selected.is_empty() && !previous {
+        if !native && selected.is_empty() && permanent.is_empty() && !previous {
             continue;
         }
         let ext = s.extensions.lock().await.clone();
         let probe_rules = rules.clone();
         let running = monitor.take();
         let Ok((next, target, sample)) = tokio::task::spawn_blocking(move || {
-            let target = if selected.is_empty() {
+            let target = if selected.is_empty() && permanent.is_empty() {
                 None
             } else {
                 desktop::foreground()
-                    .filter(|name| selected.contains(name) && desktop::valid_app(name))
+                    .filter(|name| {
+                        (selected.contains(name) || permanent.contains(name))
+                            && desktop::valid_app(name)
+                    })
+                    .map(|name| (permanent.contains(&name), name))
             };
             let mut next = native.then(|| running.unwrap_or_default());
             let sample = next
@@ -340,8 +377,8 @@ pub async fn watch_apps(s: Shared) {
             continue;
         };
         monitor = next;
-        let active = target.is_some() || sample.active;
-        let forced = sample.needs_enforcement();
+        let active = matches!(target, Some((false, _))) || sample.active;
+        let forced = matches!(target, Some((true, _))) || sample.needs_enforcement();
         if !active && !previous && !forced {
             continue;
         }
@@ -374,11 +411,15 @@ pub async fn watch_apps(s: Shared) {
             .await
             .ok();
         }
-        if let Some(name) = target
-            && blocked
-            && s.budget.lock().await.desktop_apps.contains(&name)
-        {
-            let _ = tokio::task::spawn_blocking(move || desktop::hide_current(&name)).await;
+        if let Some((_, name)) = target {
+            let hide = {
+                let b = s.budget.lock().await;
+                b.blocked_desktop_apps.contains(&name)
+                    || (blocked && b.desktop_apps.contains(&name))
+            };
+            if hide {
+                let _ = tokio::task::spawn_blocking(move || desktop::hide_current(&name)).await;
+            }
         }
         previous = active;
     }
@@ -393,7 +434,10 @@ fn api(s: &Shared) -> Router<Shared> {
         .route("/api/state", get(state))
         .route("/api/limit", post(limit))
         .route("/api/pause", post(pause))
-        .route("/api/rules", post(rules))
+        .route(
+            "/api/rules",
+            post(rules).layer(DefaultBodyLimit::max(16384)),
+        )
         .route("/api/pulse", post(pulse))
         .route_layer(middleware::from_fn_with_state(s.clone(), authorized))
         .layer(DefaultBodyLimit::max(4096))

@@ -9,6 +9,40 @@ import java.util.Set;
 import org.junit.Test;
 
 public class BrowserAddressTest {
+    @Test public void permanentlyBlockedBrowserDoesNotRequireOrChargeAPage() {
+        String firefox = "org.mozilla.firefox";
+        AppRules rules = new AppRules("all", "off", "off", Collections.emptyList(),
+                Collections.singleton(firefox), false, true, false);
+        for (boolean blocked : new boolean[]{true, false}) {
+            assertEquals(ALL, ChromeSite.action(rules, firefox, null, blocked));
+            assertEquals(ALL, ChromeSite.action(rules, firefox, ChromeSite.YOUTUBE, blocked));
+            assertEquals(ALL, ChromeSite.action(rules, firefox, ChromeSite.SHORTS, blocked));
+            assertFalse(ChromeSite.charge(rules, firefox, ChromeSite.YOUTUBE));
+            assertEquals(OFF, ChromeSite.action(rules, CHROME, null, blocked));
+        }
+        assertTrue(ChromeSite.charge(rules, CHROME, ChromeSite.YOUTUBE));
+    }
+
+    @Test public void expiredTimerLeavesOrdinaryPagesAloneWithOnlyViewerBlocks() {
+        AppRules rules = new AppRules("off", "off", "off", Collections.emptyList(), false, true, true);
+        for (String browser : enabled(true, true)) {
+            for (String address : new String[]{"youtube.com", "m.youtube.com/watch?v=example",
+                    "youtube.com/results?search_query=shorts", "music.youtube.com",
+                    "instagram.com", "instagram.com/p/post/?next=reels", "instagram.com/direct/inbox/"}) {
+                ChromeSite site = ChromeSite.classify(address);
+                assertNotNull(site);
+                assertFalse(site.applies(rules));
+                assertFalse(ChromeSite.charge(rules, browser, site));
+                assertEquals(OFF, ChromeSite.action(rules, browser, site, true));
+            }
+            for (String address : new String[]{"m.youtube.com/shorts/watch", "instagram.com/reel/example/"}) {
+                ChromeSite site = ChromeSite.classify(address);
+                assertFalse(ChromeSite.charge(rules, browser, site));
+                assertEquals(PAGE, ChromeSite.action(rules, browser, site, true));
+            }
+        }
+    }
+
     @Test public void stableChromeAndOtherBrowserPermissionsAreIndependent() {
         assertTrue(enabled(false, false).isEmpty());
         assertEquals(Collections.singleton(CHROME), enabled(true, false));

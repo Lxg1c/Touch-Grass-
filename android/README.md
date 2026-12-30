@@ -2,7 +2,9 @@
 
 The Android companion uses the same dashboard as the desktop host. Two optional services share one timer on the phone. The Rust host owns the daily budget, app rules, resets and temporary breaks. Open **Settings → Phone protection** to check whether each service is running. Choose English, Russian, Spanish or German under **Settings → Language**.
 
-**Browser checks are optional.** Choose [Chrome, other supported browsers or both](#browser-rules-on-this-phone) on each phone. If you already enabled Chrome, updating keeps that choice. Checks in other browsers stay off until you enable them.
+**New in 0.6.6** — Expand **Apps & sites** on the home screen and tap a service to see the available modes and what each does. The circular icons show apps with active rules. A single [browser switch](#browser-rules-on-this-phone) controls site checks on this phone. Upgrading preserves your previous browser permissions.
+
+Selected app icons are read on this phone and stay local. Tap the calendar above the timer for the [source of the annual estimate](../README.md#about-the-30-days-figure). Tapping the source link opens the report in your browser.
 
 ## Upgrade from 0.5.0
 
@@ -37,31 +39,36 @@ USB forwarding works while connected. Repeat `adb reverse` after reconnecting. R
 
 Under **Daily limit**, choose **Daily timer** for your allowance or **∞ Always block** to block everything assigned to the shared timer immediately, including after midnight. Tap **Save limit**. You can pause either shared policy for 5, 15 or 30 minutes on all connected devices. **Resume limit** ends the break early. Changing modes keeps today's usage.
 
-Under **Apps & sites**, choose a setting for each service and tap **Save rules**. Each service starts on **Daily timer**. **Always block** here applies only to that service and stays active during breaks. The **Always block Shorts** and **Always block Reels** switches also stay active during breaks.
+Under **Apps & sites**, choose one option per service and tap **Save rules**. Each service starts on **Daily timer**. To lift an individual block, change that service's setting and save again.
 
-| Service setting | Short-video switch | Outside a break | During a break |
-|---|---|---|---|
-| **Daily timer** | Off | Whole service follows the shared policy | Whole service available |
-| **Daily timer** | On | Short videos blocked, rest follows the shared policy | Short videos still blocked |
-| **Time Shorts only** or **Time Reels only** | Off | Only that section follows the shared policy | Whole service available |
-| **No limit** | On | Only short videos blocked | Short videos still blocked |
-| **No limit** | Off | Whole service available | Whole service available |
-| **Always block** | Hidden | Whole service blocked | Whole service blocked |
+| Service setting | What follows the shared policy | What stays blocked during a break |
+|---|---|---|
+| **No limit** | Nothing | Nothing |
+| **Block Shorts only** or **Block Reels only** | Nothing | Shorts or Reels |
+| **Daily timer** | Whole service | Nothing |
+| **Timer without Shorts** or **Timer without Reels** | Rest of the service | Shorts or Reels |
+| **Time Shorts only** or **Time Reels only** | Just that section | Nothing |
+| **Always block** | Nothing | Whole service |
 
-For example, set YouTube to **No limit** and enable **Always block Shorts** to leave regular videos and YouTube Music unrestricted. If you turn the switch on while timing only Shorts, the menu changes to **No limit** automatically. Instagram works the same way for Reels. To lift an individual block, turn off its switch or change the service setting, then tap **Save rules**.
+For example, **Block Shorts only** leaves regular YouTube videos and music unrestricted. **Timer without Shorts** keeps Shorts blocked and uses the shared timer for regular videos and music.
 
-Whole-service YouTube includes YouTube Music. TikTok supports whole-service choices only. Apps selected under **Other Android apps** follow the shared policy.
+Whole-service YouTube includes YouTube Music. TikTok supports whole-service choices only.
+
+### Other Android apps
+
+Open **Apps & sites → Other Android apps** and search by app name. Check an app to add it. Choose **Daily timer** to follow the shared policy or **Always block** to block that app even during breaks. Uncheck it to remove the rule. Tap **Save rules** when finished.
+
+Previously selected apps stay on the timer unless you change their mode. You can select up to 64 additional apps across the two modes. Searching preserves your changes, and saving keeps rules for apps installed only on another paired phone.
 
 <a id="apply-rules-in-chrome"></a>
 
 ### Browser rules on this phone
 
-Enable **Settings → Phone protection → App blocking**. Under **Apps & sites**, choose either or both switches. Both are off by default. They use the existing Accessibility permission and take effect immediately on this phone. Use **Save rules** for shared service settings.
+Enable **Settings → Phone protection → App blocking**, then turn on **Apps & sites → Apply rules in browsers**. The switch is off on new installations. It uses the existing Accessibility permission and takes effect immediately on this phone. Use **Save rules** for shared service settings.
 
-| Switch | Browsers checked when enabled |
-|---|---|
-| **Apply rules in Chrome** | Standard Chrome for Android (`com.android.chrome`) |
-| **Apply rules in other browsers** | Chrome Beta, Dev and Canary, Edge, Brave, Chromium, Vivaldi, Opera, Samsung Internet, Firefox, Firefox Beta, Firefox Focus, DuckDuckGo and Yandex Browser |
+**An amber switch with a dash** means you previously enabled just one group, either standard Chrome or the other browsers. Leave it untouched to keep your selection. Tap once to turn all browser checks off. Tap again to enable checks in all supported browsers.
+
+The app recognizes Chrome (including Beta, Dev and Canary), Edge, Brave, Chromium, Vivaldi, Opera, Samsung Internet, Firefox, Firefox Beta, Firefox Focus, DuckDuckGo and Yandex Browser.
 
 Support depends on the browser version. Touch Grass! checks a visible, unfocused address bar only when Android exposes it under a [recognized accessibility ID](src/main/java/dev/tempo/app/BrowserAddress.java). Some Firefox layouts may omit that ID. A hidden or unrecognized bar prevents detection. If only the domain is visible, a Short or Reel can go undetected. In a device test with Yandex Browser, the YouTube timer worked but a direct Shorts link opened. The rules below include subdomains.
 
@@ -73,11 +80,11 @@ Support depends on the browser version. Touch Grass! checks a visible, unfocused
 
 Before sending Back, the app checks the foreground window and address again. It can try Back once per blocked visit. If Back fails or leads to another blocked page, the page may stay open. Site checks do not filter feed cards, inspect embedded players or control background tabs.
 
-Selecting a browser separately under **Other Android apps** times the whole browser and can send you Home when the shared limit applies, even with site checks off.
+Selecting a browser under **Other Android apps** applies its chosen mode to the whole browser, even with site checks off. A whole-browser block can send you Home.
 
 ### Shorts and Reels tabs
 
-In the YouTube and Instagram apps, look for a lock on the bottom tab in portrait mode when a switch or the shared limit blocks just Shorts or Reels. Tapping the lock shows why the section is blocked. Adjacent tabs stay usable. **Shorts cards remain visible in YouTube's feed.** The [desktop extension](../extension/README.md#youtube-shorts) can hide them in its browser profile.
+In the YouTube and Instagram apps, look for a lock on the bottom tab in portrait mode when just Shorts or Reels is blocked. Tapping the lock shows why the section is blocked. Adjacent tabs stay usable. **Shorts cards remain visible in YouTube's feed.** The [desktop extension](../extension/README.md#youtube-shorts) can hide them in its browser profile.
 
 Touch Grass! checks for a single visible, enabled, clickable tab in the current app and window. The tab must be unselected, fit entirely inside the window and have the size and position of one bottom navigation button. Instagram exposes a `clips_tab` ID. For YouTube, the app looks for a button with the exact accessibility label `Shorts` or `YouTube Shorts` inside the `pivot_bar` navigation bar.
 
@@ -87,7 +94,7 @@ If a link or swipe opens a blocked viewer, Touch Grass! still checks its view ID
 
 ### Instagram feed videos
 
-On supported layouts, **Time Reels only** includes active video posts in the home feed as well as the full-screen viewer. **Always block Reels** also applies to these posts. Instagram can expose the same identifiers for ordinary videos and Reels, so either can be covered.
+On supported layouts, **Time Reels only** includes active video posts in the home feed as well as the full-screen viewer. **Block Reels only** and **Timer without Reels** cover these posts even during breaks. Instagram can expose the same identifiers for ordinary videos and Reels, so either can be covered.
 
 While blocked, each detected video gets a card from its first visible row of pixels, including any author header or controls drawn over the video. The card follows the visible portion as you scroll. It stops at the feed toolbar, Stories strip and bottom navigation. Touches pass through to Instagram, so you can scroll and playback or audio may continue. The grass logo and a short joke appear when space allows.
 
@@ -150,7 +157,7 @@ On HyperOS, **Notifications** in App info controls messages the app posts. The b
 - Touch Grass! sends a random installation ID, the phone model and a single active flag. Overlapping foreground use and playback count only once. The host receives updates on changes and about every two seconds during use. The phone checks for changed rules about every 15 seconds while idle with the unlocked screen or an excluded YouTube player active.
 - Opening the app picker reads launchable app labels locally. Saving rules shares selected Android package IDs with the host. The full installed-app list stays on the phone.
 - App blocking checks package names, window focus, [visible Android view IDs](https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo#findAccessibilityNodeInfosByViewId(java.lang.String)) and bounds. It compares navigation button descriptions in YouTube's `pivot_bar` or its nested row locally. These descriptions stay out of storage and sync requests.
-- With a browser switch enabled and a service rule active, the app checks the displayed address locally in that browser group. This can include unrelated sites. It skips focused address fields, keeps only the category for the current check and never saves or sends the address. It does not inspect browsing history, page contents, typed input or notification text.
+- With **Apply rules in browsers** enabled and a service rule active, the app checks the displayed address locally in authorized browsers. This can include unrelated sites. It skips focused address fields, keeps only the category for the current check and never saves or sends the address. It does not inspect browsing history, page contents, typed input or notification text.
 - App updates, alternate clients, inaccessible views, split screen and battery restrictions can prevent detection. With a viewer-only rule, an unknown viewer stays available.
 - After the first successful rules sync, an unreachable host triggers the same restrictions as an expired budget. Recover the connection and reopen the app. Disconnect the pairing in Touch Grass! to suspend enforcement or disable the services in Android Settings. A work profile or device policy can restrict either permission.
 - The device stores its token in app-private preferences excluded from Android backup and transfer. The bundled WebView has no network access. The native bridge sends requests only to the configured host or to the fixed local USB pairing endpoint.
@@ -168,8 +175,9 @@ The APK is at `android/build/outputs/apk/debug/android-debug.apk`. Rebuild after
 The JVM tests exercise origin validation, bridge permissions, app rules, window and viewer checks and heartbeat timing. For a device check, use a short daily limit and try each permission separately.
 
 1. Open a selected app in a single full-size window. Check that time counts and that switching to Settings or Recents stops foreground accounting.
-2. Set YouTube to **Daily timer** and turn on **Always block Shorts**. Check that regular videos play with time remaining and that Shorts stay blocked through a five-minute break. In portrait mode, try tapping the lock and the tabs next to it. Switch apps and confirm the lock disappears. Try opening a Short from a link to check the Back fallback.
+2. Set YouTube to **Timer without Shorts**. Check that regular videos play with time remaining and that Shorts stay blocked through a five-minute break. In portrait mode, try tapping the lock and the tabs next to it. Switch apps and confirm the lock disappears. Try opening a Short from a link to check the Back fallback.
 3. Enable both services. Play a regular YouTube video and check that each second counts once. Continue in the background and confirm that a linked desktop tab also stops at the limit.
 4. With YouTube in PiP, open Android Settings and check that the phone stays there when the timer expires. Repeat in split screen. A supported media session may pause. Neither layout should send Settings away. Expand YouTube to check that its whole-app rule applies again.
-5. Set Instagram to **No limit** and enable **Always block Reels**. Scroll a video into the home feed slowly. Check the top edge and author header, then scroll past it. Verify the toolbar, Stories and adjacent tabs remain usable. Try the full-screen viewer separately.
-6. Leave browsers unchecked under **Other Android apps**. Set YouTube to **No limit** with **Always block Shorts** on. Enable only **Apply rules in Chrome** and open a Shorts link in Chrome with the path visible. Check that the app tries Back and that ordinary watch pages stay available. Switch to **Apply rules in other browsers** only and repeat in Chrome and a second supported browser.
+5. Set Instagram to **Block Reels only**. Scroll a video into the home feed slowly. Check the top edge and author header, then scroll past it. Verify the toolbar, Stories and adjacent tabs remain usable. Try the full-screen viewer separately.
+6. Leave browsers unchecked under **Other Android apps**. Set YouTube to **Block Shorts only**. Enable **Apply rules in browsers** and open a Shorts link with the path visible. Check that the app tries Back and that ordinary watch pages stay available. Repeat in a second supported browser, then disable browser checks and try again.
+7. Select two additional apps, one on **Daily timer** and one on **Always block**. Save, take a break and check that only the second app stays blocked. Uncheck it, save again and verify it opens.

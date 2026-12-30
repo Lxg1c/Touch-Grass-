@@ -13,6 +13,7 @@ final class AppRules {
     static final String YOUTUBE = "com.google.android.youtube";
     static final String MUSIC = "com.google.android.apps.youtube.music";
     static final String INSTAGRAM = "com.instagram.android";
+    static final int MAX_EXTRA_APPS = 64;
     static final Set<String> TIKTOK = new HashSet<>(Arrays.asList(
             "com.zhiliaoapp.musically", "com.ss.android.ugc.trill",
             "com.zhiliaoapp.musically.go", "com.ss.android.ugc.tiktok.lite"));
@@ -24,6 +25,7 @@ final class AppRules {
     private final boolean blockReels;
     final boolean always;
     private final Set<String> extras = new HashSet<>();
+    private final Set<String> blockedExtras = new HashSet<>();
 
     AppRules(String youtube, String instagram, String tiktok, Collection<String> apps) {
         this(youtube, instagram, tiktok, apps, false);
@@ -35,17 +37,25 @@ final class AppRules {
 
     AppRules(String youtube, String instagram, String tiktok, Collection<String> apps,
              boolean always, boolean blockShorts, boolean blockReels) {
+        this(youtube, instagram, tiktok, apps, Collections.emptySet(), always, blockShorts, blockReels);
+    }
+
+    AppRules(String youtube, String instagram, String tiktok, Collection<String> apps,
+             Collection<String> blockedApps, boolean always, boolean blockShorts, boolean blockReels) {
         this.youtube = youtube;
         this.instagram = instagram;
         this.tiktok = tiktok;
         this.always = always;
         this.blockShorts = blockShorts;
         this.blockReels = blockReels;
-        for (String id : apps) if (selectable(id)) extras.add(id);
+        if (apps.size() + blockedApps.size() <= MAX_EXTRA_APPS) {
+            for (String id : blockedApps) if (selectable(id)) blockedExtras.add(id);
+            for (String id : apps) if (selectable(id) && !blockedExtras.contains(id)) extras.add(id);
+        }
     }
 
     static boolean selectable(String id) {
-        if (id == null || !id.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")
+        if (id == null || id.length() > 200 || !id.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")
                 || YOUTUBE.equals(id) || MUSIC.equals(id) || INSTAGRAM.equals(id) || TIKTOK.contains(id)
                 || "dev.tempo.app".equals(id) || "com.google.android.apps.safetyhub".equals(id)) return false;
         // Also checked against the actual OS handlers on the device.
@@ -61,6 +71,7 @@ final class AppRules {
         if (YOUTUBE.equals(id) || MUSIC.equals(id)) return all(youtube);
         if (INSTAGRAM.equals(id)) return all(instagram);
         if (TIKTOK.contains(id)) return all(tiktok);
+        if (blockedExtras.contains(id)) return Mode.ALWAYS;
         return extras.contains(id) ? Mode.ALL : Mode.OFF;
     }
 
@@ -87,6 +98,7 @@ final class AppRules {
 
     Set<String> enabled() {
         Set<String> ids = new HashSet<>(extras);
+        ids.addAll(blockedExtras);
         ids.add(YOUTUBE);
         ids.add(MUSIC);
         ids.add(INSTAGRAM);

@@ -3,7 +3,7 @@
 <p align="center">One daily time limit across your computers and Android phone</p>
 <p align="center"><a href="https://github.com/Lxg1c/Tempo/releases">Download test builds</a> · <a href="#quick-start">Quick start</a> · <a href="#connect-without-a-cable">Wireless setup</a> · <a href="#build-from-source">Build from source</a></p>
 
-**Choose how to use Touch Grass! 0.6.3.** The desktop app can limit websites and installed programs on its own. The extension has an offline timer for one browser profile. Pair Android or link an extension to the desktop app to share a budget.
+**Choose how to use Touch Grass! 0.6.6.** The desktop app can limit websites and installed programs on its own. The extension has an offline timer for one browser profile. Pair Android or link an extension to the desktop app to share a budget.
 
 | What you want | What to use |
 |---|---|
@@ -27,24 +27,35 @@ The screenshots show the running dashboard with sample usage data. Choose Englis
 
 **Daily limit** sets the shared policy. Choose **Daily timer** for 1–1,440 minutes per day or **∞ Always block** to block everything assigned to the timer immediately, including after midnight. Select **Save limit**. You can pause either shared policy for 5, 15 or 30 minutes on all connected devices. **Resume limit** ends the break early. Changing settings keeps today's usage. The counter resets at midnight in the host's local time zone.
 
-**Apps & sites** sets each service independently. Open it on the host or phone, make your choices and select **Save rules**. YouTube, Instagram and TikTok default to **Daily timer**. A service's own **Always block** and the two short-video switches stay in force during breaks.
+**Apps & sites** shows a row of circular icons for active rules. Expand the row on the phone or desktop, tap a service, pick a mode and select **Save rules**. The note below each service explains what the choice allows at the current timer value. Existing selections are converted automatically.
 
-| Service setting | Short-video switch | What follows the shared policy | What stays blocked during a break |
-| --- | --- | --- | --- |
-| **Daily timer** | Off | Whole service | Nothing |
-| **Daily timer** | On | Rest of the service | Shorts or Reels |
-| **Time Shorts only** or **Time Reels only** | Off | Just the selected section | Nothing |
-| **No limit** | On | Nothing | Shorts or Reels |
-| **No limit** | Off | Nothing | Nothing |
-| **Always block** | Hidden | Nothing | Whole service |
+**To keep YouTube open even at zero**, choose **Block Shorts only**. To give regular videos one hour per day and block Shorts at all times, set **Daily limit** to 60 minutes and select **Timer without Shorts**. Instagram has the same choices for Reels.
 
-Use **Always block Shorts** for YouTube and **Always block Reels** for Instagram. Turning one on while timing only that section changes the menu to **No limit** for the rest of the service. To allow a section again, turn off its switch and select **Save rules**. To lift a whole-service block, change that service's menu and save. These are voluntary settings you can change at any time.
+| Service setting | What uses the shared timer | What stays blocked during a break |
+| --- | --- | --- |
+| **No limit** | Nothing | Nothing |
+| **Block Shorts only** or **Block Reels only** | Nothing | Shorts or Reels |
+| **Daily timer** | Whole service, including short videos | Nothing |
+| **Timer without Shorts** or **Timer without Reels** | Rest of the service | Shorts or Reels |
+| **Time Shorts only** or **Time Reels only** | Just the selected section | Nothing |
+| **Always block** | Nothing | Whole service |
 
-Whole-service YouTube includes YouTube Music and supported background playback. TikTok has only whole-service choices. Extra Android and desktop apps follow the shared policy.
+Whole-service YouTube includes YouTube Music and supported background playback. TikTok and other apps have whole-app controls. Each additional app can use **Daily timer** or **Always block** independently. Remove the app from the list to lift its restriction. Update the desktop host and Android app together for per-app permanent blocks.
 
-<p align="center"><img src="docs/rules.png" width="650" alt="Apps and sites controls for YouTube, Instagram and TikTok"></p>
+<p align="center">
+  <img src="docs/rules.png" width="68%" alt="Expanded app controls for YouTube, Instagram and TikTok">
+  <img src="docs/choose-rule.png" width="26%" alt="The YouTube menu with Block Shorts only selected on a phone-sized screen">
+</p>
 
-- **Android** — Select extra apps under **Other Android apps**. Enable **Touch Grass! · App limits** in Accessibility settings to count foreground use. A whole-app block can return you Home. [Website checks](android/README.md#browser-rules-on-this-phone) have separate switches for Chrome and other browsers on each phone.
+### About the 30 days figure
+
+Select **×** to hide the estimate above the timer. Turn **Settings → Show scrolling stats above the timer** back on to restore it. This preference stays on the phone or in the current browser profile and survives restarts.
+
+Tap the calendar above the timer for the calculation and source. In the [July 2025 DataReportal report](https://datareportal.com/reports/digital-2025-july-global-statshot/), GWI survey data for adult internet users put the combined average for social feeds and short videos at 13 hours and 48 minutes a week. At that rate, 13.8 hours divided by 168 hours a week is 8.2% of all time, or about 30 full days a year. With eight hours of sleep a night, the same time is 12.3% of waking hours. This is a population estimate. The app does not measure your lifetime habits.
+
+### Additional apps
+
+- **Android** — Select extra apps under **Other Android apps**. Enable **Touch Grass! · App limits** in Accessibility settings to count foreground use. A whole-app block can return you Home. [Website checks](android/README.md#browser-rules-on-this-phone) use one local switch per phone.
 - **Windows** — Choose an EXE or enter its exact process name, such as `Discord.exe`. The app uses the filename only. No binary is uploaded. At the limit, Touch Grass! minimizes the selected foreground window.
 - **macOS** — Enter a bundle identifier, for example `com.hnc.Discord`. Find one with `mdls -name kMDItemCFBundleIdentifier -raw /Applications/Discord.app`. Touch Grass! hides the selected foreground application at the limit.
 
@@ -58,7 +69,7 @@ Open **This browser → Enable without an extension** in the desktop dashboard. 
 
 - **Windows** — The app uses Windows UI Automation to check the active document in Chrome, Edge, Brave, Opera, Vivaldi, Yandex Browser and Firefox. Support depends on the window and accessible document provided by each version. A panel covers blocked pages while leaving the tabs and address bar usable. Click the panel to open the timer. The app can count and pause background media after matching a Windows media session to a limited page seen in front. Missing, changing or identical titles can cause missed or incorrect matches.
 - **macOS** — Allow Accessibility for the host if requested by macOS, then reload the dashboard. For a supported browser exposing its active document address, such as Safari or Chrome, the app hides the browser at the limit. Other windows of that browser may also hide. Native macOS protection does not control background audio.
-- **Android** — **Apps & sites** has two local switches for Chrome and other supported browsers. Both start off. With **App blocking** enabled, your phone can check a visible, unfocused address bar and go Back from a blocked page. Hidden or shortened addresses can prevent detection. [See supported links](android/README.md#browser-rules-on-this-phone).
+- **Android** — Enable **Apps & sites → Apply rules in browsers** to cover supported browsers. This switch starts off on new installs. Upgrading preserves your previous browser selection. With **App blocking** enabled, your phone can check a visible, unfocused address bar and go Back from a blocked page. Hidden or shortened addresses can prevent detection. [See supported links](android/README.md#browser-rules-on-this-phone).
 
 ### What happens to Shorts and Reels in a feed
 
@@ -142,7 +153,7 @@ Leave the cable connected for USB sync. Repeat the reverse command after reconne
 
 ### Update or remove Touch Grass!
 
-- **Upgrade to 0.6.3** — Stop the old host and run the new Windows installer or replace the portable host. Update the extension files in place, reload the extension in each browser profile and refresh open tabs. [Upgrade Android](android/README.md#upgrade-from-050) and check **Settings → Phone protection**.
+- **Upgrade to 0.6.6** — Stop the old host and run the new Windows installer or replace the portable host. Update the extension files in place, reload the extension in each browser profile and refresh open tabs. [Upgrade Android](android/README.md#upgrade-from-050) and check **Settings → Phone protection**.
 - **Uninstall on Windows** — Remove the extension in each browser and choose **Exit** in the tray. Open **Windows Settings → Apps → Installed apps → Touch Grass! → Uninstall**. Setup preserves your data in `%LOCALAPPDATA%\Tempo`. For the portable version, delete the EXE after exiting.
 
 ## Connect without a cable
@@ -162,7 +173,7 @@ Use the resulting HTTPS origin with no path. Restrict access to your own devices
 
 ## Check the shared limit
 
-1. Choose a one-minute **Daily timer** on a fresh budget. Set YouTube to **Daily timer**, turn on **Always block Shorts** and save. Play a regular video on Android. The desktop timer should drop even when the desktop browser is idle.
+1. Choose a one-minute **Daily timer** on a fresh budget. Set YouTube to **Timer without Shorts** and save. Play a regular video on Android. The desktop timer should drop even when the desktop browser is idle.
 2. Once time runs out, open a regular video in a protected desktop browser. It should be blocked. Click **5 min**, **15 min** or **30 min** on the dashboard and press play again. Regular videos should be available without spending the budget. A dedicated Shorts page should still be blocked.
 3. Click **Resume limit** to end the break early. An exhausted budget should block regular videos again. Restore your preferred limit and rules.
 

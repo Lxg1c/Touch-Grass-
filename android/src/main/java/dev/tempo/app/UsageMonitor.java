@@ -25,6 +25,7 @@ final class UsageMonitor {
     private static final long RULE_REFRESH_MS = 15_000;
     private final Context app;
     private final Pairing pairing;
+    private BrowserConsent observedConsent;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ContentObserver grantChanged = new ContentObserver(main) {
         @Override public void onChange(boolean selfChange) {
@@ -59,6 +60,7 @@ final class UsageMonitor {
     UsageMonitor(TempoApp context) {
         app = context;
         pairing = new Pairing(app);
+        observedConsent = pairing.browserConsent();
         media = new MediaMonitor(app, this);
         pairing.prefs.registerOnSharedPreferenceChangeListener(preferences);
     }
@@ -69,6 +71,11 @@ final class UsageMonitor {
 
     private void preferenceChanged(String key) {
         if (Pairing.CHROME_GUARD.equals(key) || Pairing.OTHER_BROWSERS_GUARD.equals(key)) {
+            // SharedPreferences reports each changed key separately. Both
+            // callbacks see the same post-transaction snapshot.
+            BrowserConsent next = pairing.browserConsent();
+            if (next == observedConsent) return;
+            observedConsent = next;
             if (guard != null) guard.configure(rules);
         } else {
             refreshPairing();
@@ -77,11 +84,14 @@ final class UsageMonitor {
 
     Set<String> browserPackages() {
         if (endpoint == null || !endpoint.sameAs(pairing.current())) return Collections.emptySet();
-        return BrowserAddress.enabled(pairing.chromeGuard(), pairing.otherBrowsersGuard());
+        BrowserConsent consent = pairing.browserConsent();
+        return BrowserAddress.enabled(consent.chrome, consent.others);
     }
 
     boolean browserGuard(String id) {
-        return endpoint != null && BrowserAddress.allowed(id, pairing.chromeGuard(), pairing.otherBrowsersGuard())
+        // Read live grants in case a WebView revocation preceded the main-thread callback.
+        BrowserConsent consent = pairing.browserConsent();
+        return endpoint != null && BrowserAddress.allowed(id, consent.chrome, consent.others)
                 && endpoint.sameAs(pairing.current());
     }
 
@@ -154,15 +164,24 @@ final class UsageMonitor {
         refresh();
     }
 
+    private static List<String> packages(JSONArray values) {
+        if (values == null) return Collections.emptyList();
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < values.length(); i++) {
+            Object value = values.opt(i);
+            if (value instanceof String) ids.add((String) value);
+        }
+        return ids;
+    }
+
     private void applyRules(String raw) {
         if (raw.equals(ruleJson)) return;
         try {
             JSONObject json = new JSONObject(raw);
-            JSONArray extras = json.getJSONArray("apps");
-            List<String> apps = new ArrayList<>();
-            for (int i = 0; i < extras.length(); i++) apps.add(extras.getString(i));
+            List<String> apps = packages(json.getJSONArray("apps"));
+            List<String> blockedApps = packages(json.optJSONArray("blocked_apps"));
             rules = new AppRules(json.getString("youtube"), json.getString("instagram"),
-                    json.getString("tiktok"), apps, json.optBoolean("always", false),
+                    json.getString("tiktok"), apps, blockedApps, json.optBoolean("always", false),
                     Boolean.TRUE.equals(json.opt("block_shorts")), Boolean.TRUE.equals(json.opt("block_reels")));
             ruleJson = raw;
             if (guard != null) guard.configure(rules);

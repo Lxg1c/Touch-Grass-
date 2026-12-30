@@ -1,4 +1,5 @@
 <resources>
+    <string name="study_unavailable">No browser could open the report.</string>
     <string name="app_name" translatable="false">Touch Grass!</string>
     <string name="open_settings">Enable notification access for Touch Grass! in Settings.</string>
     <string name="limit_reached">Daily limit reached. Open Touch Grass! for a temporary break.</string>

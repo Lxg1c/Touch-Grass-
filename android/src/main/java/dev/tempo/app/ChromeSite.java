@@ -33,6 +33,7 @@ enum ChromeSite {
     }
 
     static boolean charge(AppRules rules, String browser, ChromeSite site) {
+        if (rules.mode(browser) == Mode.ALWAYS) return false;
         if (rules.charge(browser, Mode.ALL)) return true;
         return BrowserAddress.resource(browser) != null && site != null && site != OTHER
                 && rules.charge(site.service, site.screen)

@@ -24,12 +24,14 @@ final class Pairing {
         }
     }
 
-    boolean chromeGuard() {
-        return prefs.getBoolean(CHROME_GUARD, false);
+    BrowserConsent browserConsent() {
+        return BrowserConsent.from(prefs.getAll());
     }
 
-    boolean otherBrowsersGuard() {
-        return prefs.getBoolean(OTHER_BROWSERS_GUARD, false);
+    void setBrowserGuard(boolean enabled) {
+        // Both existing keys change in one transaction, only on an explicit choice.
+        prefs.edit().putBoolean(CHROME_GUARD, enabled)
+                .putBoolean(OTHER_BROWSERS_GUARD, enabled).apply();
     }
 
     Endpoint current() {
