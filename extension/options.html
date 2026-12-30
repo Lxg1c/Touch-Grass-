@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <title>Tempo · YouTube</title>
+    <link rel="stylesheet" href="options.css">
+    <script type="module" src="options.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="icon-128.png" width="40" height="40" alt="">
+        <h1>Tempo</h1>
+        <span id="status"></span>
+      </header>
+      <section>
+        <h2 data-text="title">YouTube playback</h2>
+        <p data-text="info">Share one daily limit with your other devices, including when a video plays in the background.</p>
+        <a id="open" target="_blank" rel="noopener noreferrer" data-text="open">Open Tempo</a>
+        <div id="remote" hidden>
+          <strong id="budget"></strong>
+          <div id="presets">
+            <span data-text="pause">Pause for</span>
+            <button type="button" value="5">5 min</button>
+            <button type="button" value="15">15 min</button>
+            <button type="button" value="30">30 min</button>
+          </div>
+          <button type="button" id="resume" value="0" data-text="resume" hidden>Resume limit</button>
+        </div>
+        <p id="host"></p>
+      </section>
+      <details>
+        <summary data-text="manual">Connect manually</summary>
+        <form>
+          <label for="origin" data-text="origin">Server address</label>
+          <input type="url" id="origin" required spellcheck="false">
+          <label for="token" data-text="key">Connection key</label>
+          <input type="password" id="token" required autocomplete="off" maxlength="2048">
+          <p data-text="note">Only enter a key for a server you trust. Use HTTPS for a remote server.</p>
+          <button type="submit" data-text="connect">Connect</button>
+        </form>
+      </details>
+      <button type="button" id="unlink" hidden data-text="unlink">Disconnect this browser</button>
+      <output role="status" aria-live="polite"></output>
+    </main>
+  </body>
+</html>

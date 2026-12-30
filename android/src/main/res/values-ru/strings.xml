@@ -1,0 +1,5 @@
+<resources>
+    <string name="open_settings">Разрешите Tempo доступ к уведомлениям в настройках телефона.</string>
+    <string name="limit_reached">Tempo · Лимит YouTube на сегодня исчерпан. В Tempo можно временно снять ограничение.</string>
+    <string name="offline">Tempo · Воспроизведение остановлено. Проверьте подключение к серверу и повторите попытку.</string>
+</resources>

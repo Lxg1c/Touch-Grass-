@@ -1,2 +1,112 @@
-# Tempo
-A shared daily YouTube limit for Windows, macOS and Android, powered by Rust.
+<p align="center"><img src="extension/icon-128.png" width="72" alt=""></p>
+<h1 align="center">Tempo</h1>
+<p align="center">One daily YouTube limit across your computers and Android phone.</p>
+<p align="center"><a href="https://github.com/Lxg1c/Tempo/releases">Download test builds</a> · <a href="#quick-start">Quick start</a> · <a href="#connect-without-a-cable">Wireless setup</a> · <a href="#build-from-source">Build from source</a></p>
+
+Tempo counts playback, including background video. Watch 20 minutes on a phone and you have 40 minutes left on every linked device with the default one-hour limit. When time runs out, Tempo pauses the player. Search and comments remain available.
+
+<p align="center">
+  <img src="docs/dashboard.png" width="68%" alt="Tempo desktop dashboard with 32 minutes left, Chrome idle and Android playing">
+  <img src="docs/break.png" width="26%" alt="The same dashboard at phone width during a 15-minute break">
+</p>
+
+The screenshots show the running dashboard with sample usage data. The interface supports English and Russian. The glass panels and quick controls take inspiration from [Smooth](https://github.com/fursonek/smooth).
+
+## What to install
+
+| Where | Download from [Releases](https://github.com/Lxg1c/Tempo/releases) | Purpose |
+| --- | --- | --- |
+| One Windows PC | `Tempo-Windows-x64.exe` | Runs the Rust host and opens its dashboard |
+| Or one Mac | `Tempo-macOS-arm64.zip` for Apple Silicon or `Tempo-macOS-x64.zip` for Intel | Runs the same host on macOS |
+| Every desktop browser | `Tempo-Extension.zip` | Checks playback in Chrome or Edge 120+ |
+| Android 8 or newer | `Tempo-Android-debug.apk` | Controls the official YouTube and YouTube Music apps through Android media sessions |
+
+**Use one host per shared budget.** Keep it awake and online. Running a separate host on each computer creates independent budgets. There is no Tempo account or hosted sync service. The host listens only on loopback. Use a USB cable for a quick test or a private HTTPS connection for everyday use.
+
+These are preview builds. Desktop binaries are unsigned and the Mac archives are not notarized. The Android APK uses a temporary debug certificate. A different build may require uninstalling the previous APK first, which removes its saved connection. Verify downloads against `SHA256SUMS.txt` from the same release.
+
+## Quick start
+
+### 1. Start the host
+
+On Windows, run the EXE. On macOS, extract the archive and run `Tempo.command` in the same folder as `tempo`. Leave the terminal running. Close it or press Ctrl+C to stop the host. The dashboard opens in the default browser. Reopen it at [127.0.0.1:38765](http://127.0.0.1:38765/).
+
+Click **YouTube → Daily limit** to choose 1–1,440 minutes. Changing the limit keeps today's usage. The budget resets at midnight in the host's local time zone.
+
+### 2. Add the desktop browser
+
+1. Extract the extension ZIP into a permanent folder.
+2. Open `chrome://extensions` or `edge://extensions`. Enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
+3. Open or refresh the Tempo dashboard in that browser. Select **+ → Link this browser**. Start a video and confirm the browser appears under **Devices**.
+4. For another computer, use the HTTPS instructions below. Repeat for each profile you want to limit.
+
+The extension handles regular YouTube, Shorts, YouTube Music and YouTube embeds. Muted and background playback count. Multiple tabs in one profile count once. See the [extension guide](extension/README.md) for permissions and troubleshooting.
+
+### 3. Add Android by USB
+
+Install [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) on the host. Enable USB debugging on the phone and authorize your computer. With the phone unlocked, run these commands from the directory containing the APK.
+
+```sh
+adb devices
+adb install -r Tempo-Android-debug.apk
+adb reverse tcp:38765 tcp:38767
+```
+
+1. On the computer, select **+ → Start USB pairing**.
+2. Within 90 seconds, open Tempo on the phone and tap **Pair via USB**. The first successful claim closes pairing.
+3. Tap **Allow notification access**. Enable Tempo in Android settings. Android requires this permission to observe and pause other apps' [media sessions](https://developer.android.com/reference/android/media/session/MediaSessionManager). Tempo ignores notification contents.
+4. Start a YouTube video and check **Devices** on the host. The phone should appear when the first media session reports playback.
+
+Leave the cable connected for USB sync. Repeat the reverse command after reconnecting. To remove the forwarding rule run `adb reverse --remove tcp:38765`. Disconnect in the app before unplugging if you want to stop enforcing the limit. See [Android setup](android/README.md).
+
+## Connect without a cable
+
+Use a trusted HTTPS reverse proxy that points **only to `http://127.0.0.1:38766`**. This port exposes just the authenticated API. Keep the local dashboard on 38765 and USB pairing on 38767 private. Never publish those ports.
+
+For example, if you already use [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve), connect both devices to your private network. On the host, check existing Serve routes before adding one.
+
+```sh
+tailscale serve status
+tailscale serve --bg http://127.0.0.1:38766
+```
+
+Use the resulting HTTPS origin with no path. Restrict access to your own devices. On the host open **+ → Copy secret key**. Transfer it privately. On Android, disconnect USB pairing and enter the address and key under **HTTPS**. In the browser on a second computer, click the extension icon and choose **Connect manually**. Use the same address and key. The host still needs to be running.
+
+**Protect the key.** Anyone with it and access to the API can see device usage, change the budget and pause enforcement. Only use the desktop dashboard on a trusted computer. To rotate the key, stop Tempo, rename `key.json` in the data directory, restart and reconnect every device.
+
+## Check the shared limit
+
+1. Choose a one-minute limit on a fresh budget. Play a video on Android. The desktop timer should drop even when the desktop browser is idle.
+2. Once time runs out, start a desktop video. It should pause. Click **5 min**, **15 min** or **30 min** to allow playback everywhere without spending the budget. Press play again.
+3. Click **Resume limit** to end the break early. If the budget is exhausted the players should pause again. Restore your preferred daily limit.
+
+## How counting works
+
+- The Rust process owns the clock, serializes updates and saves the day, usage and pause deadline atomically. Two devices playing for a minute consume two minutes. Each client renews its playing status roughly every two seconds.
+- A disconnected client stops consuming time after at most five seconds. Linked clients pause supported players if the server is unreachable. A brief start is possible before the next check. Players never resume automatically.
+- The host saves a random device ID, device label, last contact and today's totals. It receives no video URLs, titles, audio or notification text. Inactive device entries expire after 30 days.
+- Windows stores data in `%LOCALAPPDATA%\Tempo`, macOS in `~/Library/Application Support/Tempo`. Set `TEMPO_HOME` to choose another folder. Treat this folder as private.
+- This is a voluntary tool. Other browser profiles, disabled extensions, standalone desktop players and mobile browsers are outside its scope. Android needs a controllable media session. Some Shorts, previews and OEM battery restrictions can prevent detection. No iOS client is included.
+
+## Build from source
+
+Use stable Rust with Cargo, Git and Node.js 22+ for the extension tests. Windows builds require the C++ build tools for MSVC or a complete MinGW toolchain. On macOS install Xcode Command Line Tools.
+
+```sh
+git clone https://github.com/Lxg1c/Tempo.git
+cd Tempo
+cargo test --locked
+cargo build --release --locked
+cargo run --locked
+```
+
+The host embeds `ui/` at compile time. Run `cargo run -- --headless` to skip opening a browser. Load `extension/` directly for development. The Android project bundles the same UI and uses a Java bridge for native media control. With JDK 17, Gradle 8.9, Android SDK 35 and Build Tools 35.0.0 installed and `ANDROID_HOME` set, run
+
+```sh
+gradle -p android testDebugUnitTest lintDebug assembleDebug
+node --test extension/tests/*.test.mjs
+```
+
+The APK is at `android/build/outputs/apk/debug/android-debug.apk`. The [release workflow](.github/workflows/release.yml) builds and tests the project on pushes to main and publishes the resulting archives with checksums.
+
+For browser integration tests see [the extension test guide](extension/README.md#tests). With Playwright installed and a disposable running Rust host, `node tests/dashboard.cjs` also tests port isolation, pairing, limits, language switching and pause controls. It changes the test host's settings and regenerates the screenshots in `docs/`.

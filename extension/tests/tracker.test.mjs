@@ -1,0 +1,122 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { setImmediate as flush } from 'node:timers/promises';
+import { Tracker } from '../tracker.mjs';
+import { DEFAULT_ORIGIN, dashboard, isDashboard, parseOrigin, permission, request } from '../connection.mjs';
+
+function frame() {
+  const messages = [];
+  return { messages, postMessage: value => messages.push(value) };
+}
+
+test('one activity stream across two tabs, including a closing tab', async t => {
+  const sent = [];
+  const tracker = new Tracker(async active => {
+    sent.push(active);
+    return 'ok';
+  });
+  t.after(() => clearTimeout(tracker.timer));
+  const one = frame();
+  const two = frame();
+  tracker.set(one, true);
+  await flush();
+  tracker.set(two, true);
+  tracker.set(two, true);
+  tracker.remove(one);
+  assert.deepEqual(two.messages, ['ok']);
+  assert.deepEqual(sent, [true]);
+  tracker.remove(two);
+  await flush();
+  assert.deepEqual(sent, [true, false]);
+  assert.equal(tracker.decision, null);
+});
+
+test('a late active response cannot arrive after the stop pulse', async t => {
+  const sent = [];
+  let release;
+  const tracker = new Tracker(async active => {
+    sent.push(active);
+    if (active) await new Promise(resolve => { release = resolve; });
+    return 'limit';
+  });
+  t.after(() => clearTimeout(tracker.timer));
+  const first = frame();
+  tracker.set(first, true);
+  tracker.remove(first);
+  assert.deepEqual(sent, [true]);
+  release();
+  await flush();
+  assert.deepEqual(sent, [true, false]);
+  assert.deepEqual(first.messages, []);
+});
+
+test('poll while blocked without charging, stop on dismiss and recover after an outage', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const sent = [];
+  const tracker = new Tracker(async active => {
+    sent.push(active);
+    if (sent.length === 1) return 'limit';
+    if (sent.length === 2) throw new Error('disconnected');
+    return 'ok';
+  });
+  const page = frame();
+  tracker.set(page, true);
+  await flush();
+  tracker.set(page, false);
+  await flush();
+  t.mock.timers.tick(2000);
+  await flush();
+  assert.deepEqual(page.messages, ['limit', 'network', 'ok']);
+  tracker.remove(page);
+  t.mock.timers.tick(2000);
+  await flush();
+  assert.deepEqual(sent, [true, false, false]);
+});
+
+test('only the exact local origins can link automatically, remote keys require HTTPS', () => {
+  assert(isDashboard(DEFAULT_ORIGIN));
+  assert(isDashboard('http://localhost:38765'));
+  assert(!isDashboard('http://localhost:38766'));
+  assert(!isDashboard('https://tempo.example'));
+  for (const host of ['http://192.168.1.1:38765', 'http://localhost:8000',
+    'https://name:key@host.test', 'https://host.test/config', 'https://host.test?x=3',
+    'https://host.test#token', 'https://*.test', 'file:///']) {
+    assert.throws(() => parseOrigin(host));
+  }
+  assert.equal(parseOrigin('https://tempo.example:8000/'), 'https://tempo.example:8000');
+  assert.deepEqual(permission('https://tempo.example:8000'), { origins: ['https://tempo.example/*'] });
+});
+
+test('authenticated pulse, no redirects and no cookies', async t => {
+  const config = { origin: DEFAULT_ORIGIN, token: 'test-key' };
+  const body = { device_id: 'device-id', name: 'Chrome', active: true };
+  const mock = t.mock.method(globalThis, 'fetch', async () => Response.json({ blocked: true }));
+  assert.equal(await request(config, body), 'limit');
+  const [url, init] = mock.mock.calls[0].arguments;
+  assert.equal(url, DEFAULT_ORIGIN + '/api/pulse');
+  assert.equal(init.redirect, 'error');
+  assert.equal(init.credentials, 'omit');
+  assert.equal(init.method, 'POST');
+  assert.equal(init.headers.Authorization, 'Bearer test-key');
+  assert.deepEqual(JSON.parse(init.body), body);
+  mock.mock.mockImplementation(async () => Response.json({ success: true }));
+  await assert.rejects(request(config), /network/);
+  mock.mock.mockImplementation(async () => new Response(null, { status: 401 }));
+  await assert.rejects(request(config), /token/);
+});
+
+test('remote controls use the shared pause and resume API', async t => {
+  const config = { origin: 'https://tempo.example', token: 'test-key' };
+  const state = { blocked: false, remaining_seconds: 30, paused_until: null, now: 1 };
+  const mock = t.mock.method(globalThis, 'fetch', async () => Response.json(state));
+  assert.deepEqual(await dashboard(config), state);
+  assert.equal(mock.mock.calls[0].arguments[0], config.origin + '/api/state');
+  for (const minutes of [5, 15, 30, 0]) {
+    await dashboard(config, minutes);
+    const [url, init] = mock.mock.calls.at(-1).arguments;
+    assert.equal(url, config.origin + '/api/pause');
+    assert.equal(init.method, 'POST');
+    assert.deepEqual(JSON.parse(init.body), { minutes });
+  }
+  assert.throws(() => dashboard(config, 45), /minutes/);
+});

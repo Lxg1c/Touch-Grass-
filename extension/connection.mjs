@@ -1,0 +1,53 @@
+export const DEFAULT_ORIGIN = 'http://127.0.0.1:38765';
+
+export function isDashboard(origin) {
+  return origin === DEFAULT_ORIGIN || origin === 'http://localhost:38765';
+}
+
+// Only an origin is allowed. A URL copied from a page can contain private query
+// parameters or credentials which must never end up in the extension's storage.
+export function parseOrigin(input) {
+  const url = new URL(input);
+  if (url.pathname !== '/' || url.search || url.hash || url.username || url.password ||
+      url.hostname.includes('*'))
+    throw new Error('address');
+  if (url.protocol !== 'https:' && !isDashboard(url.origin)) throw new Error('address');
+  return url.origin;
+}
+
+export function permission(origin) {
+  const { protocol, hostname } = new URL(origin);
+  return { origins: [protocol + '//' + hostname + '/*'] };
+}
+
+async function api(config, endpoint, body) {
+  const headers = { Authorization: 'Bearer ' + config.token };
+  if (body) headers['Content-Type'] = 'application/json';
+  const response = await fetch(config.origin + endpoint, {
+    method: body ? 'POST' : 'GET',
+    body: body && JSON.stringify(body),
+    credentials: 'omit',
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(3000),
+    headers,
+  });
+  if (response.status === 401 || response.status === 403) throw new Error('token');
+  if (!response.ok) throw new Error('network');
+  const state = await response.json();
+  if (typeof state.blocked !== 'boolean') throw new Error('network');
+  return state;
+}
+
+export async function request(config, body) {
+  const state = await api(config, body ? '/api/pulse' : '/api/state', body);
+  return state.blocked ? 'limit' : 'ok';
+}
+
+// Remote servers expose only the API. Keep pause controls in a trusted
+// extension page and never pass a key in a URL.
+export function dashboard(config, minutes) {
+  if (minutes === undefined) return api(config, '/api/state');
+  if (![0, 5, 15, 30].includes(minutes)) throw new Error('minutes');
+  return api(config, '/api/pause', { minutes });
+}

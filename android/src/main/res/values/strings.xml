@@ -1,0 +1,5 @@
+<resources>
+    <string name="open_settings">Open Settings and enable notification access for Tempo.</string>
+    <string name="limit_reached">Tempo · You’ve used your daily YouTube time. Open Tempo for a break.</string>
+    <string name="offline">Tempo · Playback paused. Reconnect to your host and try again.</string>
+</resources>

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#18162d">
+  <title>Tempo</title>
+  <link href="./icon.svg" rel="icon">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="clockpause" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 6.4 2.6M10 9v6M14 9v6"/></symbol>
+    <symbol id="computer" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2.4"/><path d="M12 17v3m-4 0h8"/></symbol>
+    <symbol id="phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.6"/><path d="M11 19h2"/></symbol>
+    <symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+    <symbol id="add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="yt" viewBox="0 0 24 24"><path fill="#ff5369" stroke="none" d="M23 12c0 7.6-.6 7.8-11 7.8S1 19.6 1 12s.6-7.8 11-7.8S23 4.4 23 12"/><path fill="white" stroke="none" d="M10 8.6V15.4L16 12z"/></symbol>
+  </svg>
+  <main>
+    <header>
+      <img src="./icon.svg" width="38" height="38" alt="">
+      <div class="grow"><h1>Tempo</h1><small id="date"></small></div>
+      <span class="status" id="status"><i></i><span id="stateLabel">…</span></span>
+      <button class="icon" id="settings" data-label="settings"><svg><use href="#tune"/></svg></button>
+    </header>
+    <section id="home">
+      <div class="hero">
+        <div class="dial">
+          <svg viewBox="0 0 250 250" aria-hidden="true">
+            <defs><linearGradient id="lilac" x1="0%" y1="0%" x2="90%" y2="100%"><stop stop-color="#8171fa"/><stop offset="1" stop-color="#cabdff"/></linearGradient></defs>
+            <circle class="track" cx="125" cy="125" r="112" />
+            <circle class="arc" cx="125" cy="125" r="112" pathLength="1000" transform="rotate(-90 125 125)"/>
+            <g id="ticks"></g>
+          </svg>
+          <div class="time">
+            <span id="remainingLabel" data-t="remaining"></span>
+            <strong id="remaining">–:––</strong>
+            <span id="used">…</span>
+          </div>
+        </div>
+        <button id="edit" class="row full">
+          <svg class="yt"><use href="#yt"/></svg>
+          <span class="grow"><b>YouTube</b><small data-t="daily"></small></span>
+          <b id="allowance"></b><svg class="muted"><use href="#next"/></svg>
+        </button>
+      </div>
+      <div class="pause row">
+        <svg><use href="#clockpause"/></svg><b class="grow" id="pauseLabel" data-t="pause"></b>
+        <div id="presets"><button data-pause="5"></button><button data-pause="15"></button><button data-pause="30"></button></div>
+        <button data-pause="0" id="resume" class="accent" data-t="resume" hidden></button>
+      </div>
+      <div class="row devices-heading">
+        <h2 class="grow" data-t="devices"></h2>
+        <button id="connect" class="icon" data-label="connect"><svg><use href="#add"/></svg></button>
+      </div>
+      <button id="permission" class="full accent" data-t="grant" hidden></button>
+      <div id="devices"></div>
+      <button id="empty" class="row full" hidden>
+        <svg><use href="#computer"/></svg><span class="grow" data-t="first"></span>
+        <svg><use href="#next"/></svg>
+      </button>
+    </section>
+    <section id="panel" hidden>
+      <div class="row title">
+        <button class="icon" id="close" data-label="back"><svg><use href="#back"/></svg></button>
+        <h2 id="panelTitle"></h2>
+      </div>
+      <form id="limits" hidden>
+        <label for="minutes" data-t="minutes"></label>
+        <input id="minutes" inputmode="numeric" type="number" min="1" max="1440" required>
+        <div id="choices"><button type="button">15</button><button type="button">30</button><button type="button">60</button><button type="button">90</button></div>
+        <p data-t="basis"></p>
+        <button type="submit" class="accent full" data-t="save"></button>
+      </form>
+      <div id="prefs" hidden>
+        <label for="language" data-t="language"></label>
+        <select id="language"><option value="ru">Русский</option><option value="en">English</option></select>
+        <button class="row full" id="goDevices"><span class="grow" data-t="connect"></span><svg><use href="#next"/></svg></button>
+        <button class="row full" id="goLimits"><span class="grow" data-t="daily"></span><svg><use href="#next"/></svg></button>
+        <p data-t="basis"></p>
+        <p data-t="privacy"></p>
+      </div>
+      <div id="pairing" hidden>
+        <div id="desktop">
+          <h3 data-t="browser"></h3><p data-t="install"></p>
+          <button class="accent full" id="link" data-t="link"></button>
+          <h3>Android · USB</h3><p data-t="adb"></p>
+          <button id="arm" class="full" data-t="arm"></button>
+          <h3 data-t="other"></h3><p data-t="remote"></p>
+          <button class="full" id="copy" data-t="copy"></button>
+        </div>
+        <div id="mobile" hidden>
+          <div id="linked" hidden>
+            <p id="endpoint"></p>
+            <button class="full" id="access" data-t="access"></button>
+            <button class="full danger" id="disconnect" data-t="disconnect"></button>
+          </div>
+          <div id="unlinked">
+            <h3>USB</h3><p data-t="cable"></p>
+            <button class="accent full" id="usb" data-t="usb"></button>
+            <h3>HTTPS</h3>
+            <form id="login">
+              <label for="origin" data-t="origin"></label><input id="origin" type="url" placeholder="https://tempo.example.com" required>
+              <label for="token" data-t="token"></label><input id="token" autocomplete="off" type="password" required>
+              <button type="submit" class="full" data-t="connect"></button>
+            </form>
+          </div>
+          <p data-t="listener"></p>
+        </div>
+      </div>
+    </section>
+    <output id="toast" role="status" hidden></output>
+  </main>
+</body>
+</html>

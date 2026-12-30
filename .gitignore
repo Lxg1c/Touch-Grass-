@@ -1,0 +1,15 @@
+/.tools/
+/dist/
+/target/
+/.test*/
+/node_modules/
+/android/.gradle/
+/android/build/
+/android/local.properties
+**/*.jks
+**/*.keystore
+**/.DS_Store
+*.log
+.env
+.idea/
+.vscode/

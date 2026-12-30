@@ -1,0 +1,21 @@
+[package]
+name = "tempo"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "One daily YouTube limit across your devices"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+chrono = "0.4"
+getrandom = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+open = "5"
+tempfile = "3"
+subtle = "2"
+
+[profile.release]
+strip = true
+lto = "thin"

@@ -1,0 +1,53 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  font: 14px/1.5 system-ui, sans-serif;
+  color: #f7f6fc;
+  background: radial-gradient(ellipse at 45% 28%, #312c47, transparent 64%), #100f15;
+}
+main {
+  width: min(460px, 100%);
+  min-width: 0;
+  border: 1px solid #ffffff1e;
+  border-radius: 26px;
+  padding: 24px;
+  background: #1b1b22c9;
+  box-shadow: 0 32px 120px #0005;
+}
+header { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+h1, h2 { margin: 0; font-weight: 600; letter-spacing: -.5px; }
+h1 { font-size: 23px; }
+h2 { font-size: 18px; }
+p { color: #b7b6c4; margin: 6px 0 18px; }
+#status { margin-left: auto; font-size: 13px; color: #bdbbcd; }
+#status::before { content: ''; display: inline-block; margin-right: 7px; border-radius: 100%;
+  width: 7px; height: 7px; background: #9996a3; }
+#status.linked::before { background: #89e0bb; }
+section, details { margin-top: 20px; padding: 18px; border: 1px solid #ffffff0f;
+  background: #ffffff08; border-radius: 16px; }
+details { margin-top: 10px; }
+#host { overflow-wrap: anywhere; margin: 14px 0 0; font-size: 13px; }
+summary { cursor: pointer; font-weight: 500; }
+form { display: grid; }
+input, button, a { appearance: none; font: inherit; border: 0; border-radius: 10px;
+  padding: 10px 14px; }
+label { margin: 14px 0 6px; }
+input { width: 100%; background: #121218b8; color: inherit; border: 1px solid #ffffff24; }
+form p { font-size: 13px; margin-top: 10px; }
+button, a { cursor: pointer; font-weight: 600; background: #ac9fff; color: #161028; }
+a { display: inline-block; text-decoration: none; }
+[hidden] { display: none !important; }
+#budget { display: block; font-size: 15px; margin-bottom: 12px; }
+#presets { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+#presets span { color: #b7b6c4; }
+#presets button { flex-grow: 1; }
+button:hover, a:hover { background: #bfb4ff; }
+button:disabled { opacity: .6; cursor: wait; }
+#unlink { color: #c8c6d3; font-weight: 400; margin-top: 12px; width: 100%; background: none; }
+#unlink:hover { background: #ffffff08; }
+output:not(:empty) { display: block; color: #ffc0c1; margin-top: 16px; }
+:focus-visible { outline: 2px solid #b1a3ff; outline-offset: 3px; }

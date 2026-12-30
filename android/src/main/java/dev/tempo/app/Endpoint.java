@@ -1,0 +1,44 @@
+package dev.tempo.app;
+
+import java.net.URI;
+
+/** The only permitted cleartext origin is the local end of adb reverse. */
+final class Endpoint {
+    static final String USB = "http://127.0.0.1:38765";
+    final String origin;
+    final String token;
+
+    Endpoint(String input, String secret) {
+        origin = normalizeOrigin(input);
+        token = secret == null ? "" : secret.trim();
+        if (!token.matches("[!-~]{1,2048}")) {
+            throw new IllegalArgumentException("Enter a valid pairing token.");
+        }
+    }
+
+    private static String normalizeOrigin(String input) {
+        try {
+            URI uri = URI.create(input == null ? "" : input.trim());
+            String host = uri.getHost();
+            int port = uri.getPort();
+            if (host != null && uri.getUserInfo() == null && uri.getQuery() == null
+                    && uri.getFragment() == null && ("".equals(uri.getPath()) || "/".equals(uri.getRawPath()))
+                    && port != 0 && port <= 65535 && !uri.getRawAuthority().endsWith(":")) {
+                String origin = uri.getScheme() + "://" + uri.getRawAuthority();
+                if (USB.equals(origin) || "https".equalsIgnoreCase(uri.getScheme())) return origin;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Avoid echoing potentially sensitive URI components back to the WebView.
+        }
+        throw new IllegalArgumentException("Use an HTTPS origin or " + USB + " for USB.");
+    }
+
+    static boolean allows(String method, String path) {
+        return ("GET".equals(method) && ("/api/state".equals(path) || "/api/usb".equals(path)))
+                || ("POST".equals(method) && ("/api/pause".equals(path) || "/api/limit".equals(path)));
+    }
+
+    boolean sameAs(Endpoint other) {
+        return other != null && origin.equals(other.origin) && token.equals(other.token);
+    }
+}

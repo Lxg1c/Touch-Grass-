@@ -1,0 +1,137 @@
+name: Build and publish Tempo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Rust / ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows-x64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+          - name: macOS-arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
+          - name: macOS-x64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
+      - run: cargo +stable test --locked --target ${{ matrix.target }}
+      - run: cargo +stable build --locked --release --target ${{ matrix.target }}
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        run: |
+          New-Item -ItemType Directory -Path dist
+          Copy-Item target/${{ matrix.target }}/release/tempo.exe dist/Tempo-${{ matrix.name }}.exe
+      - name: Package macOS with a Finder launcher
+        if: runner.os == 'macOS'
+        run: |
+          mkdir dist
+          cp target/${{ matrix.target }}/release/tempo .
+          cat > Tempo.command <<'LAUNCHER'
+          #!/bin/sh
+          cd "$(dirname "$0")" || exit 1
+          exec ./tempo "$@"
+          LAUNCHER
+          chmod +x Tempo.command tempo
+          zip -q dist/Tempo-${{ matrix.name }}.zip Tempo.command tempo
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: tempo-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+        with:
+          gradle-version: '8.9'
+          cache-provider: basic
+      - name: Ensure Android 35 is installed
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - run: gradle -p android :assembleDebug :testDebugUnitTest --no-daemon
+      - name: Verify the debug APK and dashboard
+        run: |
+          cp android/build/outputs/apk/debug/android-debug.apk Tempo-Android-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify Tempo-Android-debug.apk
+          for file in index.html app.js style.css; do
+            test -s "ui/$file"
+            unzip -p Tempo-Android-debug.apk "assets/$file" | cmp - "ui/$file"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: tempo-android
+          path: Tempo-Android-debug.apk
+          if-no-files-found: error
+
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - run: node --test extension/tests/*.test.mjs
+      - name: Package extension with manifest at the archive root
+        working-directory: extension
+        run: |
+          zip -qr ../Tempo-Extension.zip . -x 'tests/*' '*.md' 'node_modules/*' 'package*.json' '.*'
+          unzip -p ../Tempo-Extension.zip manifest.json | cmp - manifest.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: tempo-extension
+          path: Tempo-Extension.zip
+          if-no-files-found: error
+
+  publish:
+    needs: [desktop, android, extension]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: tempo-*
+          merge-multiple: true
+          path: dist
+      - name: Create checksums and publish a prerelease
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum Tempo-Windows-x64.exe Tempo-macOS-arm64.zip Tempo-macOS-x64.zip \
+            Tempo-Android-debug.apk Tempo-Extension.zip > SHA256SUMS.txt
+          gh release create "build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Tempo · Build $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
+            --notes "Test build from $GITHUB_SHA. See the [installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md). Desktop binaries are unsigned. The APK uses a temporary debug signing key. An older APK may need to be uninstalled before installation." \
+            Tempo-* SHA256SUMS.txt
