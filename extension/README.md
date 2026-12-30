@@ -1,8 +1,8 @@
 # Touch Grass! browser extension
 
-Touch Grass! runs in Chrome and Edge on Windows and macOS. By default, YouTube, Instagram and TikTok share one daily hour in this browser profile. **No desktop app, account or server is required.** Install it in each profile where you want limits.
+Touch Grass! limits YouTube, Instagram and TikTok on the web. By default, they share one daily hour in this browser profile. **No desktop app, account or server is required.** Install the extension in each profile where you want limits.
 
-## Start in this browser
+## Chrome, Edge and compatible Chromium browsers
 
 1. Extract `TouchGrass-Extension.zip` to a permanent folder. If using the source checkout, use the `extension` folder.
 2. Visit `chrome://extensions` in Chrome or `edge://extensions` in Edge. Enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
@@ -11,13 +11,25 @@ Touch Grass! runs in Chrome and Edge on Windows and macOS. By default, YouTube, 
 
 Time resets at local midnight. Settings, time spent and the pause deadline survive browser restarts. Changing a limit preserves today's usage. Removing the extension removes its local data. Private windows require separate permission in the browser's extension settings.
 
+Other Chromium browsers need support for unpacked Manifest V3 extensions and site access. The extension recognizes Brave, Opera, Vivaldi and Yandex Browser when their browser identifiers are available. A browser that reports itself as Chrome may be labeled Chrome. Browser detection alone does not guarantee support for extensions.
+
+## Firefox desktop and Android preview
+
+`TouchGrass-Firefox.zip` is an **unsigned developer preview** targeting Firefox 140 or newer on desktop and Android. It shares the same website rules, scripts and permissions with the Chromium package. It uses a Firefox background event page.
+
+- **Desktop** — Open `about:debugging`, select **This Firefox**, choose **Load Temporary Add-on** and select `TouchGrass-Firefox.zip`. Grant access to the relevant sites and reload open tabs. [Temporary installation](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) ends when you restart Firefox or remove the add-on.
+- **Android** — The ZIP is intended for [testing with Mozilla’s developer tools](https://extensionworkshop.com/documentation/develop/developing-extensions-for-firefox-for-android/). Firefox for Android has additional limitations around Manifest V3 site permissions. The archive is not a one-tap Android installer. It affects websites open in Firefox only.
+- **Distribution** — Normal installation in Firefox release builds requires [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/). This preview has no signature or store listing. Before submitting it to Mozilla, review the optional sync feature against [Firefox data collection and consent requirements](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/) and implement the applicable declarations and consent flow.
+
+To package the Firefox preview from source, copy the extension’s runtime files, replace the top-level `manifest.json` with `tests/firefox-manifest.json` in the copy, then zip the contents with `manifest.json` at the root. Keep the JavaScript modules, both style sheets, HTML and icons. Exclude the `tests` folder.
+
 ## Optional sync across devices
 
 1. Start the [desktop host](../README.md). Select **Sync with other devices** in extension settings, then **Open dashboard**. Link the browser from the dashboard's device controls. For a remote server, enter the HTTPS address and key in extension settings and select **Connect**.
 2. Check for **Linked**. While connected, the host controls limits and rules. Open a covered site and confirm the browser appears in the dashboard. The host must stay reachable.
 3. To return to the standalone timer, click **Disconnect this browser**. Your saved local rules and remaining time for the day return. Local usage is kept separate and is never uploaded or merged.
 
-Existing linked profiles keep their connection on upgrade. Open tabs may need reloading. The language selector supports English, Russian, German and Spanish. Linking the desktop dashboard also applies its language.
+For an unpacked upgrade, replace the files in the same folder and click **Reload** on the extension card in Chrome or Edge. Refresh any YouTube or Instagram tabs that were already open. Existing linked profiles keep their connection. The language selector supports English, Russian, German and Spanish. Linking the desktop dashboard also applies its language.
 
 ## What counts
 
@@ -37,7 +49,23 @@ Turning on a permanent section block while that same section is the only one bei
 
 Within the selected scope, a focused, visible page counts even when the player is paused. Switching tabs or windows stops that charge unless media keeps playing. Muted and background playback count. Several active tabs in one browser profile share one activity signal. An embedded player counts only during playback, including YouTube privacy-enhanced embeds.
 
-Short video rules apply on YouTube `/shorts` pages, Instagram Reel pages and profile Reels tabs. Within feeds, YouTube Shorts are identified by their player container or the player's own Shorts link or thumbnail. Instagram detection uses a player's own Reel link, the post's timestamp link or explicit media metadata. Short-video-only timers count a visible clip or its background playback. Blocking covers just the player and leaves comments and other posts usable. Feed detection skips Instagram direct messages and never reads caption or message text. Ambiguous or unmarked clips, regular watch URLs and generic embeds without a short-video identifier can escape section-only detection.
+### YouTube Shorts
+
+To hide Shorts while keeping ordinary YouTube videos available, set YouTube to **No limit**, turn on **Always block Shorts** and select **Save limits**. Choose **Entire site** instead if regular browsing and playback should use the daily timer.
+
+The extension collapses identifiable Shorts shelves, search results, recommendations, sidebar entries and channel tabs while **Always block Shorts** is on or the **Shorts only** timer has run out. It also checks items loaded while scrolling. Mixed shelves keep their regular videos, channels and playlists. Links inside descriptions and comments remain visible. Opening a direct `/shorts/…` link still stops playback and shows the block screen.
+
+Turning off the block restores the hidden items in the current page. A break restores them only for a timer-based restriction. YouTube changes its layout periodically. Unmarked clips, regular watch URLs and generic embeds without a Shorts identifier may escape detection.
+
+### Instagram Reels
+
+Reel rules apply on Reel pages, profile Reels tabs and identifiable clips in feeds. With a block in effect, the extension collapses identifiable Reel cards in feeds, recommendations and mixed profile grids, including still thumbnails and items loaded while scrolling. Ordinary photos, posts and text links remain available. A break from a timer or turning off the rule restores the cards.
+
+Detection uses a thumbnail or player's own Reel link, the post's timestamp link or explicit media metadata. If the player can be identified but the whole post is ambiguous or has recognizable comment controls, only the player gets a cover. Hidden players are paused, including in background tabs. Direct Reel links still show the full block screen. Detection skips direct messages and never reads caption or message text. Unmarked clips and unfamiliar layouts can escape detection.
+
+### Playback and controls
+
+Short-video-only timers count a visible clip or its background playback.
 
 When time runs out, the extension pauses players and covers pages in scope. Embedded players show a smaller notice so the surrounding page remains usable. Select **Open Touch Grass!** to manage the limit. On a covered Reel in your feed, select the green **TOUCH GRASS!** badge. Both open extension controls or, when linked to the local desktop host, the dashboard. When the block lifts, press play to resume media.
 
@@ -57,7 +85,7 @@ Run the unit tests from the project root with Node.js 22 or newer.
 node --test extension/tests/*.test.mjs
 ```
 
-The browser test launches an isolated Chromium profile and local synthetic video fixtures. Its disposable extension bundle uses a random local port, so a running desktop host stays untouched.
+The browser test launches an isolated Chromium profile and local synthetic video fixtures. Its disposable extension bundle uses a random local port, so a running desktop host stays untouched. The unit tests check Firefox manifest parity and mock Firefox APIs. The tests do not launch desktop or Android Firefox.
 
 ```sh
 npm install --no-save playwright
@@ -65,6 +93,6 @@ npx playwright install chromium --no-shell
 node extension/tests/browser.cjs
 ```
 
-The test exercises standalone blocking without server requests, saving settings, local and shared pauses, linking, disconnecting, invalid keys, background playback, tab aggregation, independent permanent blocks during breaks, combined timers, mixed feeds, single-page navigation, all four languages, permanent mode, delayed checks, server failure, recovery and an embed. Player pages are local fixtures. It opens no social media accounts.
+The test exercises standalone blocking without server requests, saving settings, local and shared pauses, linking, disconnecting, invalid keys, background playback, tab aggregation, independent permanent blocks during breaks, combined timers, mixed feeds, single-page navigation, all four languages, permanent mode, delayed checks, server failure, recovery and an embed. It also checks Shorts layout, dynamically loaded cards, channel tabs, ordinary results and restoration after a rule change. Player pages are local fixtures. It opens no social media accounts.
 
 For the full desktop integration test, start the Rust host with `--headless` and set `TEMPO_HOME` to an empty temporary directory before launch. Run `node extension/tests/host.cjs` in another terminal. It links Chromium through the real dashboard, exhausts the shared limit, checks pause and cancellation, and simulates a phone exhausting the budget. This test modifies usage and returns the limit to 3,600 seconds. Use a disposable host.

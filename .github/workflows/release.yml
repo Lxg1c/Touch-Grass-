@@ -106,10 +106,15 @@ jobs:
         run: |
           zip -qr ../TouchGrass-Extension.zip . -x 'tests/*' '*.md' 'node_modules/*' 'package*.json' '.*'
           unzip -p ../TouchGrass-Extension.zip manifest.json | cmp - manifest.json
+          cp tests/firefox-manifest.json manifest.json
+          zip -qr ../TouchGrass-Firefox.zip . -x 'tests/*' '*.md' 'node_modules/*' 'package*.json' '.*'
+          unzip -p ../TouchGrass-Firefox.zip manifest.json | cmp - tests/firefox-manifest.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: tempo-extension
-          path: TouchGrass-Extension.zip
+          path: |
+            TouchGrass-Extension.zip
+            TouchGrass-Firefox.zip
           if-no-files-found: error
 
   publish:
@@ -137,9 +142,9 @@ jobs:
         run: |
           sha256sum TouchGrass-Windows-Setup.zip TouchGrass-Windows-x64.exe \
             TouchGrass-macOS-arm64.zip TouchGrass-macOS-x64.zip \
-            TouchGrass-Android-debug.apk TouchGrass-Extension.zip > SHA256SUMS.txt
+            TouchGrass-Android-debug.apk TouchGrass-Extension.zip TouchGrass-Firefox.zip > SHA256SUMS.txt
           gh release create "build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Touch Grass! Android 0.6.1 · Desktop and extension 0.6.0 · Build $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
+            --title "Touch Grass! 0.6.3 · Build $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
             --notes "Test build from $GITHUB_SHA. See the [installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md). On Windows, extract TouchGrass-Windows-Setup.zip, run Install.cmd and choose This browser → Enable without an extension. For websites only, the extension can run on its own. Desktop binaries lack publisher signatures. The APK uses a temporary debug signing key. An older APK may need to be uninstalled before installation." \
             TouchGrass-* SHA256SUMS.txt

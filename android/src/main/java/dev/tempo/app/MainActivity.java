@@ -132,10 +132,24 @@ public final class MainActivity extends Activity {
             status.put("accessibility", SystemAccess.hasGuardAccess(MainActivity.this));
             UsageMonitor monitor = UsageMonitor.get(MainActivity.this);
             status.put("guardRunning", monitor.guardConnected());
+            status.put("chromeGuard", pairing.chromeGuard());
+            status.put("otherBrowsersGuard", pairing.otherBrowsersGuard());
             status.put("mediaRunning", monitor.mediaConnected());
             status.put("xiaomi", Build.MANUFACTURER.equalsIgnoreCase("Xiaomi")
                     || Build.BRAND.equalsIgnoreCase("POCO") || Build.BRAND.equalsIgnoreCase("Redmi"));
             return new JSONObject(status).toString();
+        }
+
+        @JavascriptInterface
+        public void setChromeGuard(boolean enabled) {
+            // Changes are visible to status() immediately. UsageMonitor's
+            // preference listener reconfigures the service on the main thread.
+            pairing.prefs.edit().putBoolean(Pairing.CHROME_GUARD, enabled).apply();
+        }
+
+        @JavascriptInterface
+        public void setOtherBrowsersGuard(boolean enabled) {
+            pairing.prefs.edit().putBoolean(Pairing.OTHER_BROWSERS_GUARD, enabled).apply();
         }
 
         @JavascriptInterface

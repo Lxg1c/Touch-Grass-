@@ -27,3 +27,31 @@ globalThis.grassScope = function (service, path, topLevel, rules) {
   }
   return scope;
 };
+
+// Both sites recycle cards. Declarative filters.css collapses only the nodes
+// selected in the latest DOM scan. Never delete or rewrite the site's content.
+globalThis.grassLayout = function (mark, collect) {
+  let hidden = new Set();
+  let onlyClips = false;
+  let dirty = true;
+  function update() {
+    if (!dirty) return;
+    dirty = false;
+    const result = collect();
+    for (const node of hidden) if (!result.items.has(node)) node.removeAttribute(mark);
+    for (const node of result.items) if (!node.hasAttribute(mark)) node.setAttribute(mark, '');
+    hidden = result.items;
+    onlyClips = result.onlyClips;
+  }
+  function stop() {
+    for (const node of hidden) node.removeAttribute(mark);
+    hidden.clear();
+    onlyClips = false;
+    dirty = true;
+  }
+  return {
+    update, stop, invalidate() { dirty = true; },
+    get onlyClips() { return onlyClips; },
+    hidden: node => Boolean(node.closest('[' + mark + ']')),
+  };
+};

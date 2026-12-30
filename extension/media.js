@@ -4,6 +4,7 @@
   if (!service) return;
   if (globalThis.tempoPlayer) return;
   globalThis.tempoPlayer = true;
+  const api = globalThis.browser ?? chrome;
 
   let text = globalThis.grassLabels();
   let port, lastActive, notice, shield, decision;
@@ -118,7 +119,7 @@
       panel.append(globalThis.grassReels.message(root, text));
     } else {
       const icon = document.createElement('img');
-      icon.src = chrome.runtime.getURL('icon.svg');
+      icon.src = api.runtime.getURL('icon.svg');
       icon.alt = '';
       panel.append(icon, label);
     }
@@ -155,7 +156,7 @@
   }
 
   function connect() {
-    const client = chrome.runtime.connect({ name: 'tempo:player' });
+    const client = api.runtime.connect({ name: 'tempo:player' });
     port = client;
     client.onDisconnect.addListener(() => {
       if (client !== port) return;
@@ -174,7 +175,7 @@
   }
 
   function sync() {
-    if (suspended || !chrome.runtime?.id) {
+    if (suspended || !api.runtime?.id) {
       hold(false);
       hide();
       feed?.stop();
@@ -191,7 +192,11 @@
       const reason = scope.feed === 'fixed' ? 'fixed' :
         blocked && decision.status === 'limit' && decision.rules.always ? 'always' : blocked && decision.status;
       clips = feed.update(reason, text, focus);
-    } else feed?.stop();
+    } else if (decision) {
+      // Retain a filtered layout while a background tab reconnects. A fresh
+      // decision restores the original cards when the rule no longer applies.
+      feed?.stop();
+    }
     // Scan after stopping covered feed players. An autoplay attempt inside a
     // permanent block must never produce a billable background pulse.
     const playing = [...document.querySelectorAll('video,audio')].filter(media =>
@@ -222,7 +227,18 @@
   }
   for (const event of ['focus', 'blur', 'popstate', 'hashchange'])
     window.addEventListener(event, sync);
-  window.navigation?.addEventListener('currententrychange', sync);
+  if (window.navigation) window.navigation.addEventListener('currententrychange', sync);
+  else {
+    // Older Firefox releases lack the Navigation API. History.pushState does
+    // not fire popstate. Check just the path locally between budget refreshes.
+    let path = location.pathname;
+    setInterval(() => {
+      if (!suspended && path !== location.pathname) {
+        path = location.pathname;
+        sync();
+      }
+    }, 350);
+  }
   window.addEventListener('pagehide', () => { suspended = true; sync(); release(); });
   window.addEventListener('pageshow', () => { if (suspended) initial = true; suspended = false; sync(); });
   sync();

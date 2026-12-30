@@ -183,6 +183,218 @@ async function testStandaloneCombined(context, options) {
   console.log('PASS local independent section and site locks stay active during breaks without spending time');
 }
 
+async function testShortsLayout(context, options) {
+  const command = data => options.evaluate(async data => {
+    const result = await chrome.runtime.sendMessage({ type: 'profile', ...data });
+    if (!result.ok) throw new Error(result.error);
+    return result.state;
+  }, data);
+  const initial = await command({ action: 'read' });
+  const save = (limit_seconds, changes) => command({
+    action: 'save', limit_seconds, rules: { ...initial.rules, ...changes },
+  });
+  // The earlier stopwatch test spent exactly three seconds in this profile.
+  await save(3, { always: false, youtube: 'shorts' });
+  const page = await servicePage(context, 'https://www.youtube.com/results?search_query=fixture');
+  await page.evaluate(() => {
+    document.body.innerHTML = `
+      <style>
+        main{display:flex;flex-direction:column;gap:0}
+        .item{display:block;padding:4px} a{display:inline-block} video{width:128px}
+      </style>
+      <main>
+        <ytd-video-renderer id="before" class="item"><a id="thumbnail" href="/watch?v=one">Video one</a></ytd-video-renderer>
+        <ytd-item-section-renderer><div>
+          <grid-shelf-view-model id="grid" class="item">
+            <yt-section-header-view-model><h2>Shorts</h2></yt-section-header-view-model>
+            <div><div><div><ytm-shorts-lockup-view-model-v2><ytm-shorts-lockup-view-model>
+              <a href="/shorts/one">Thumb</a><h3><a href="/shorts/one">Title</a></h3>
+            </ytm-shorts-lockup-view-model></ytm-shorts-lockup-view-model-v2></div></div></div>
+            <div class="ytGridShelfViewModelGridShelfBottomButtonContainer">More</div>
+          </grid-shelf-view-model>
+        </div></ytd-item-section-renderer>
+        <ytd-video-renderer id="after" class="item"><a id="video-title" href="/watch?v=two">Video two</a></ytd-video-renderer>
+        <ytd-rich-section-renderer id="home" class="item"><ytd-rich-shelf-renderer is-shorts>
+          <h2>Shorts</h2><ytd-rich-item-renderer><a id="thumbnail" href="/shorts/home">Short</a></ytd-rich-item-renderer>
+        </ytd-rich-shelf-renderer></ytd-rich-section-renderer>
+        <ytd-reel-shelf-renderer id="reels" class="item">Shorts shelf</ytd-reel-shelf-renderer>
+        <ytd-guide-entry-renderer id="nav" class="item"><a href="/shorts">Shorts</a></ytd-guide-entry-renderer>
+        <ytd-mini-guide-entry-renderer id="mini" class="item"><a href="/shorts/">Shorts</a></ytd-mini-guide-entry-renderer>
+        <yt-tab-group-shape>
+          <yt-tab-shape id="tab" role="tab"><div>Shorts</div></yt-tab-shape>
+          <yt-tab-shape id="videos" role="tab"><div>Videos</div></yt-tab-shape>
+          <tp-yt-paper-tab id="linked" role="tab"><a href="/@user/shorts">Clips</a></tp-yt-paper-tab>
+        </yt-tab-group-shape>
+        <ytd-video-renderer id="search" class="item"><a id="video-title" href="/shorts/search?feature=share">Search</a></ytd-video-renderer>
+        <ytd-compact-video-renderer id="related" class="item"><a id="thumbnail" href="https://www.youtube.com/shorts/related">Related</a></ytd-compact-video-renderer>
+        <grid-shelf-view-model id="mixed" class="item">
+          <h2>Recommended</h2>
+          <yt-lockup-view-model id="new"><a class="yt-lockup-view-model__content-image" href="/shorts/new">New</a></yt-lockup-view-model>
+          <yt-lockup-view-model id="ordinary"><a class="yt-lockup-view-model__content-image" href="/watch?v=three">Regular</a></yt-lockup-view-model>
+        </grid-shelf-view-model>
+        <ytd-rich-item-renderer id="long" class="item">
+          <a id="thumbnail" href="/watch?v=long">Long</a><div id="description"><a href="/shorts/unrelated">See this</a></div>
+        </ytd-rich-item-renderer>
+        <ytd-channel-renderer id="author"><a href="/@user/shorts">Shorts</a></ytd-channel-renderer>
+        <ytd-playlist-renderer id="playlist"><a id="thumbnail" href="/shorts/entry?list=123">Playlist</a></ytd-playlist-renderer>
+        <div id="comments"><a href="/shorts/comment">Shorts in a comment</a></div>
+        <ytd-guide-entry-renderer id="subscription"><a href="/@Shorts">Shorts</a></ytd-guide-entry-renderer>
+        <ytd-video-renderer id="outside"><a id="thumbnail" href="https://example.test/shorts/external">External</a></ytd-video-renderer>
+      </main>`;
+    document.querySelector('#ordinary').append(v);
+  });
+  const clips = ['grid', 'home', 'reels', 'nav', 'mini', 'tab', 'linked', 'search', 'related', 'new'];
+  const regular = ['before', 'after', 'long', 'author', 'playlist', 'comments', 'description',
+    'mixed', 'ordinary', 'videos', 'subscription', 'outside'];
+  const visible = (ids, expected) => until(() => page.evaluate(({ ids, expected }) => ids.every(id => {
+    const node = document.getElementById(id);
+    return node && (node.getClientRects().length > 0) === expected;
+  }), { ids, expected }), 'Expected visible=' + expected + ' for ' + ids);
+  await visible(clips, false);
+  await visible(regular, true);
+  assert(await page.evaluate(() => document.getElementById('before').getBoundingClientRect().bottom ===
+    document.getElementById('after').getBoundingClientRect().top), 'A collapsed shelf left a gap');
+  await page.evaluate(() => {
+    document.querySelector('#tab div').firstChild.data = 'Community';
+    const item = document.createElement('a');
+    item.id = 'extra';
+    item.href = '/watch?v=ordinary';
+    item.textContent = 'New renderer';
+    document.querySelector('#grid').append(item);
+  });
+  await visible(['extra', 'grid', 'tab'], true);
+  await page.evaluate(() => {
+    document.querySelector('#extra').remove();
+    document.querySelector('#tab div').firstChild.data = 'Shorts';
+  });
+  await visible(['grid', 'tab'], false);
+  await page.evaluate(() => v.play());
+  await page.evaluate(() => {
+    history.pushState({}, '', '/watch?v=three');
+    const tile = document.createElement('ytd-rich-item-renderer');
+    tile.id = 'late';
+    tile.style.display = 'flex';
+    tile.innerHTML = '<a id="thumbnail" href="/shorts/later">Lazy tile</a>';
+    document.querySelector('main').append(tile);
+  });
+  await visible(['late'], false);
+  await page.evaluate(() => document.querySelector('#late a').href = '/watch?v=reused');
+  await visible(['late'], true);
+  assert.equal(await page.locator('#late').evaluate(node => getComputedStyle(node).display), 'flex');
+  await page.evaluate(() => document.querySelector('#late a').href = '/shorts/again');
+  await visible(['late'], false);
+  assert(!await page.evaluate(() => v.paused), 'Ordinary mixed-shelf video was affected');
+  await command({ action: 'pause', minutes: 5 });
+  await visible([...clips, 'late'], true);
+  await save(120, { always: false, youtube: 'off', block_shorts: true });
+  await visible([...clips, 'late'], false);
+  await visible(regular, true);
+  await command({ action: 'pause', minutes: 0 });
+  await page.evaluate(() => history.pushState({}, '', '/shorts/direct'));
+  await page.waitForSelector('dialog:modal[data-scope="shorts"][data-reason="fixed"]');
+  assert(await page.evaluate(() => v.paused));
+  await page.evaluate(() => history.back());
+  await page.waitForSelector('dialog', { state: 'detached' });
+  await visible(clips, false);
+  await save(120, { always: false, youtube: 'off', block_shorts: false });
+  await visible([...clips, 'late', ...regular], true);
+  assert.equal(await page.locator('[data-grass-hidden-short]').count(), 0);
+  await page.close();
+  await save(initial.limit_seconds, initial.rules);
+  assert.equal((await command({ action: 'read' })).used_seconds, initial.used_seconds);
+  console.log('PASS Shorts shelves collapse, mixed results, navigation, channel tabs, recycling, timer, direct links and restoration');
+}
+
+async function testReelLayout(context, options) {
+  const command = data => options.evaluate(async data => {
+    const result = await chrome.runtime.sendMessage({ type: 'profile', ...data });
+    if (!result.ok) throw new Error(result.error);
+    return result.state;
+  }, data);
+  const initial = await command({ action: 'read' });
+  const save = changes => command({ action: 'save', limit_seconds: initial.limit_seconds,
+    rules: { ...initial.rules, ...changes } });
+  const page = await servicePage(context, 'https://www.instagram.com/explore/');
+  await page.evaluate(() => {
+    document.body.innerHTML = `
+      <style>main {display:flex;flex-direction:column} img, video{display:block;width:94px;height:60px}</style>
+      <nav id="nav"><a href="/reels/">Reels</a></nav>
+      <main>
+        <article id="ordinary">
+          <a href="/p/ordinary/"><time>Now</time></a>
+          <a id="caption" href="/reel/unrelated/">Caption link</a>
+        </article>
+        <article id="static"><a href="/creator/reel/example/"><img></a></article>
+        <div id="next" role="article"><a href="/p/next"><img></a></div>
+        <article id="marked" data-product-type="clips"><img></article>
+        <article id="profile">
+          <div role="gridcell" id="profile-clip"><a href="/creator/reel/card"><img></a><span>123</span></div>
+          <div role="gridcell" id="profile-photo"><a href="/p/photo"><img></a><span>456</span></div>
+        </article>
+        <div id="mixed" role="grid">
+          <div id="cell" role="gridcell"><div><a href="/reel/short/"><img></a></div></div>
+          <div id="photo" role="gridcell"><a href="/p/post/"><img></a></div>
+          <div id="other" role="gridcell"><a href="https://example.test/reel/other"><img></a></div>
+          <div id="inline"><a href="/reels/video/"><video muted playsinline></video></a></div>
+        </div>
+        <article id="comments-post"><a href="/reel/comments/"><time>Today</time></a>
+          <video muted playsinline></video><button aria-label="Comment">Reply</button>
+        </article>
+        <aside id="suggestions"><a id="text" href="/reel/just-text/">A text link</a></aside>
+      </main>`;
+    document.querySelector('#ordinary').append(v);
+    for (const media of document.querySelectorAll('video')) media.srcObject = v.srcObject;
+  });
+  const visible = (ids, expected) => until(() => page.evaluate(({ ids, expected }) => ids.every(id => {
+    const node = document.getElementById(id);
+    return node && (node.getClientRects().length > 0) === expected;
+  }), { ids, expected }), 'Expected visible=' + expected + ' for ' + ids);
+  const reels = ['cell', 'static', 'marked', 'inline', 'profile-clip'];
+  const ordinary = ['ordinary', 'caption', 'next', 'mixed', 'photo', 'other', 'comments-post',
+    'text', 'nav', 'profile', 'profile-photo'];
+  await visible(reels, false);
+  await visible(ordinary, true);
+  assert(await page.evaluate(() => document.getElementById('ordinary').getBoundingClientRect().bottom ===
+    document.getElementById('next').getBoundingClientRect().top), 'Hidden Reel left a gap');
+  await page.waitForSelector('#comments-post [data-grass-reel]');
+  await page.evaluate(() => Promise.all([...document.querySelectorAll('video')].map(v => v.play().catch(() => {}))));
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('video')].map(v => v.paused)),
+    [false, true, true]);
+  await page.evaluate(() => {
+    const tile = document.createElement('a');
+    tile.id = 'late';
+    tile.href = '/reel/lazy/';
+    document.querySelector('#suggestions').append(tile);
+    tile.append(new Image());
+  });
+  await visible(['late'], false);
+  await page.evaluate(() => document.querySelector('#late').href = '/p/ordinary/');
+  await visible(['late'], true);
+  await page.evaluate(() => document.querySelector('#late').href = '/reels/another/');
+  await visible(['late'], false);
+  await command({ action: 'pause', minutes: 5 });
+  await visible([...reels, 'late'], true);
+  await save({ instagram: 'off', block_reels: true, always: false });
+  await visible([...reels, 'late'], false);
+  await options.bringToFront();
+  await page.evaluate(() => document.querySelector('#inline video').play().catch(() => {}));
+  await until(() => page.evaluate(() => document.querySelector('#inline video').paused),
+    'Hidden background video started');
+  assert(!await page.evaluate(() => v.paused));
+  await page.bringToFront();
+  await page.evaluate(() => history.pushState({}, '', '/direct/inbox/'));
+  await visible([...reels, 'late'], true);
+  await page.evaluate(() => history.pushState({}, '', '/'));
+  await visible(reels, false);
+  await save({ instagram: 'off', block_reels: false, always: false });
+  await visible([...reels, 'late', ...ordinary], true);
+  assert.equal(await page.locator('[data-grass-hidden-reel], [data-grass-reel]').count(), 0);
+  await page.close();
+  await command({ action: 'pause', minutes: 0 });
+  await save(initial.rules);
+  console.log('PASS Reel thumbnails, mixed feeds, comments, background autoplay, lazy loading, recycling and restoration');
+}
+
 async function testReelDesign(context, options) {
   await options.selectOption('#language', 'ru');
   await options.waitForSelector('html[lang=ru]');
@@ -519,10 +731,11 @@ async function testCombined(context, dashboard) {
     document.body.append(article);
     article.append(v);
   });
-  await page.waitForSelector('[data-grass-reel="fixed"]');
+  await page.waitForSelector('article[data-grass-hidden-reel]', { state: 'attached' });
+  assert(!await page.isVisible('article'));
   await attempt();
   await page.evaluate(() => document.querySelector('#link').href = '/p/ordinary/');
-  await page.waitForSelector('[data-grass-reel]', { state: 'detached' });
+  await page.waitForSelector('article');
   await page.evaluate(() => v.play());
   await page.goto('https://www.tiktok.com/');
   await screen('all');
@@ -555,19 +768,20 @@ async function testCombined(context, dashboard) {
     document.body.append(card);
     card.append(v);
   });
-  await page.waitForSelector('[data-grass-short="fixed"]');
+  await page.waitForSelector('ytd-rich-item-renderer[data-grass-hidden-short]', { state: 'attached' });
+  assert(!await page.isVisible('ytd-rich-item-renderer'));
   await active(false);
   await attempt();
   await page.evaluate(() => document.querySelector('#thumbnail').href = '/watch?v=regular');
-  await page.waitForSelector('[data-grass-short]', { state: 'detached' });
+  await page.waitForSelector('ytd-rich-item-renderer');
   await active(true);
   await page.evaluate(() => v.play());
   await page.evaluate(() => document.querySelector('#thumbnail').href = '/shorts/another');
-  await page.waitForSelector('[data-grass-short="fixed"]');
+  await page.waitForSelector('ytd-rich-item-renderer[data-grass-hidden-short]', { state: 'attached' });
   await active(false);
   assert(await page.evaluate(() => v.paused));
   rules.block_shorts = false;
-  await page.waitForSelector('[data-grass-short]', { state: 'detached' });
+  await page.waitForSelector('ytd-rich-item-renderer');
   await active(true);
   rules.youtube = 'always';
   await screen('all');
@@ -589,6 +803,8 @@ async function run() {
     await options.goto(new URL('/options.html', worker.url()).href);
     await testStandalone(context, options);
     await testStandaloneCombined(context, options);
+    await testShortsLayout(context, options);
+    await testReelLayout(context, options);
     await testReelDesign(context, options);
     assert.equal(await options.title(), 'Touch Grass!');
     assert.equal(await options.locator('h1').innerText(), 'Touch Grass!');

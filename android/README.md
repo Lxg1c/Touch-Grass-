@@ -2,17 +2,17 @@
 
 The Android companion uses the same dashboard as the desktop host. Two optional services share one timer on the phone. The Rust host owns the daily budget, app rules, resets and temporary breaks. Open **Settings → Phone protection** to check whether each service is running. Choose English, Russian, Spanish or German under **Settings → Language**.
 
-**Already running 0.6.0?** Install Android 0.6.1 over the existing app to lock Shorts on YouTube versions that nest the tab buttons inside an extra row. Keep the 0.6.0 host and extension.
+**Browser checks are optional.** Choose [Chrome, other supported browsers or both](#browser-rules-on-this-phone) on each phone. If you already enabled Chrome, updating keeps that choice. Checks in other browsers stay off until you enable them.
 
 ## Upgrade from 0.5.0
 
 Version 0.5.0 could mistake a floating YouTube picture-in-picture (PiP) player for the foreground app and repeatedly send you Home while you tried to use another app. **If this is happening, close the floating video first.** Tap the player and use its close button. If necessary, set YouTube to **No limit** on the connected computer and select **Save rules**, or turn off **Touch Grass! · App limits** in Android Accessibility settings.
 
-1. Update the desktop host and any linked extensions to 0.6.0. Download the matching Android APK from [Releases](https://github.com/Lxg1c/Tempo/releases).
+1. Update the desktop host and any linked extensions. Download the matching Android APK from [Releases](https://github.com/Lxg1c/Tempo/releases).
 2. Install the APK over the old version to keep your connection. If this computer already has USB debugging access, you can run `adb install -r TouchGrass-Android-debug.apk` even if you cannot keep the dashboard open. If Android rejects a different signing key, uninstalling the old build removes the saved pairing. Pair again after installing.
 3. Open Touch Grass! once. Check **Settings → Phone protection**, re-enable the features you want and confirm **Running**. For **Stopped**, follow the [recovery instructions](#phone-protection). Restore any rules you changed on the host.
 
-Version 0.6.0 [checks the window before navigating](#window-checks-and-picture-in-picture). The PiP player itself cannot trigger Home or Back.
+Touch Grass! [checks the window before navigating](#window-checks-and-picture-in-picture) and skips the PiP player itself.
 
 ## Install and pair over USB
 
@@ -52,9 +52,32 @@ For example, set YouTube to **No limit** and enable **Always block Shorts** to l
 
 Whole-service YouTube includes YouTube Music. TikTok supports whole-service choices only. Apps selected under **Other Android apps** follow the shared policy.
 
+<a id="apply-rules-in-chrome"></a>
+
+### Browser rules on this phone
+
+Enable **Settings → Phone protection → App blocking**. Under **Apps & sites**, choose either or both switches. Both are off by default. They use the existing Accessibility permission and take effect immediately on this phone. Use **Save rules** for shared service settings.
+
+| Switch | Browsers checked when enabled |
+|---|---|
+| **Apply rules in Chrome** | Standard Chrome for Android (`com.android.chrome`) |
+| **Apply rules in other browsers** | Chrome Beta, Dev and Canary, Edge, Brave, Chromium, Vivaldi, Opera, Samsung Internet, Firefox, Firefox Beta, Firefox Focus, DuckDuckGo and Yandex Browser |
+
+Support depends on the browser version. Touch Grass! checks a visible, unfocused address bar only when Android exposes it under a [recognized accessibility ID](src/main/java/dev/tempo/app/BrowserAddress.java). Some Firefox layouts may omit that ID. A hidden or unrecognized bar prevents detection. If only the domain is visible, a Short or Reel can go undetected. In a device test with Yandex Browser, the YouTube timer worked but a direct Shorts link opened. The rules below include subdomains.
+
+| Service | Domains | Recognized section paths |
+|---|---|---|
+| YouTube | `youtube.com`, `youtu.be`, `youtube-nocookie.com` | `/shorts` and paths under it |
+| Instagram | `instagram.com` | `/reel`, `/reels` and paths under either, including after a profile name |
+| TikTok | `tiktok.com` | Whole site only |
+
+Before sending Back, the app checks the foreground window and address again. It can try Back once per blocked visit. If Back fails or leads to another blocked page, the page may stay open. Site checks do not filter feed cards, inspect embedded players or control background tabs.
+
+Selecting a browser separately under **Other Android apps** times the whole browser and can send you Home when the shared limit applies, even with site checks off.
+
 ### Shorts and Reels tabs
 
-When a switch or the shared limit blocks just Shorts or Reels, look for a lock on its bottom tab in portrait mode. Tapping the lock shows why the section is blocked. Only that button intercepts taps. You can still use the adjacent tabs and scroll the feed.
+In the YouTube and Instagram apps, look for a lock on the bottom tab in portrait mode when a switch or the shared limit blocks just Shorts or Reels. Tapping the lock shows why the section is blocked. Adjacent tabs stay usable. **Shorts cards remain visible in YouTube's feed.** The [desktop extension](../extension/README.md#youtube-shorts) can hide them in its browser profile.
 
 Touch Grass! checks for a single visible, enabled, clickable tab in the current app and window. The tab must be unselected, fit entirely inside the window and have the size and position of one bottom navigation button. Instagram exposes a `clips_tab` ID. For YouTube, the app looks for a button with the exact accessibility label `Shorts` or `YouTube Shorts` inside the `pivot_bar` navigation bar.
 
@@ -88,7 +111,7 @@ Use **notification access** for YouTube background playback. Android requires it
 
 ## Window checks and picture-in-picture
 
-In 0.6.0, **App blocking** requires a single full-size application window that Android reports as both active and focused. The visible root must belong to that same window. Touch Grass! checks again just before sending Home or Back.
+**App blocking** requires a single full-size application window that Android reports as both active and focused. The visible root must belong to that same window. Touch Grass! checks again just before sending Home or Back.
 
 - A whole-app block can send Home once per visit. For YouTube, Touch Grass! first tries to pause supported playback and skips Home if it still detects a playing YouTube session.
 - A section-only block can send Back once when you enter a recognized full-screen Shorts or Reels viewer. It never escalates to Home if Back fails.
@@ -126,8 +149,9 @@ On HyperOS, **Notifications** in App info controls messages the app posts. The b
 
 - Touch Grass! sends a random installation ID, the phone model and a single active flag. Overlapping foreground use and playback count only once. The host receives updates on changes and about every two seconds during use. The phone checks for changed rules about every 15 seconds while idle with the unlocked screen or an excluded YouTube player active.
 - Opening the app picker reads launchable app labels locally. Saving rules shares selected Android package IDs with the host. The full installed-app list stays on the phone.
-- App blocking checks package names, window focus, [visible Android view IDs](https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo#findAccessibilityNodeInfosByViewId(java.lang.String)) and bounds. To identify the Shorts button, it also compares the accessibility descriptions of the navigation buttons directly inside YouTube's `pivot_bar` or in its single nested row. These comparisons run locally. The descriptions are neither saved nor sent to the host. The services do not read notification contents, messages, typed input, captions, video titles or browsing URLs.
-- App updates, alternate clients, inaccessible views, split screen and device battery restrictions can prevent detection. With a viewer-only rule, an unknown viewer stays available. Selecting a mobile browser as an extra app covers that entire browser.
+- App blocking checks package names, window focus, [visible Android view IDs](https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo#findAccessibilityNodeInfosByViewId(java.lang.String)) and bounds. It compares navigation button descriptions in YouTube's `pivot_bar` or its nested row locally. These descriptions stay out of storage and sync requests.
+- With a browser switch enabled and a service rule active, the app checks the displayed address locally in that browser group. This can include unrelated sites. It skips focused address fields, keeps only the category for the current check and never saves or sends the address. It does not inspect browsing history, page contents, typed input or notification text.
+- App updates, alternate clients, inaccessible views, split screen and battery restrictions can prevent detection. With a viewer-only rule, an unknown viewer stays available.
 - After the first successful rules sync, an unreachable host triggers the same restrictions as an expired budget. Recover the connection and reopen the app. Disconnect the pairing in Touch Grass! to suspend enforcement or disable the services in Android Settings. A work profile or device policy can restrict either permission.
 - The device stores its token in app-private preferences excluded from Android backup and transfer. The bundled WebView has no network access. The native bridge sends requests only to the configured host or to the fixed local USB pairing endpoint.
 
@@ -148,3 +172,4 @@ The JVM tests exercise origin validation, bridge permissions, app rules, window 
 3. Enable both services. Play a regular YouTube video and check that each second counts once. Continue in the background and confirm that a linked desktop tab also stops at the limit.
 4. With YouTube in PiP, open Android Settings and check that the phone stays there when the timer expires. Repeat in split screen. A supported media session may pause. Neither layout should send Settings away. Expand YouTube to check that its whole-app rule applies again.
 5. Set Instagram to **No limit** and enable **Always block Reels**. Scroll a video into the home feed slowly. Check the top edge and author header, then scroll past it. Verify the toolbar, Stories and adjacent tabs remain usable. Try the full-screen viewer separately.
+6. Leave browsers unchecked under **Other Android apps**. Set YouTube to **No limit** with **Always block Shorts** on. Enable only **Apply rules in Chrome** and open a Shorts link in Chrome with the path visible. Check that the app tries Back and that ordinary watch pages stay available. Switch to **Apply rules in other browsers** only and repeat in Chrome and a second supported browser.

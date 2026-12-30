@@ -24,7 +24,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
-/** Optional foreground enforcement. Only the Shorts navigation label needs a string match. */
+/** Foreground enforcement with separately opted-in browser address checks. */
 public final class AppGuard extends AccessibilityService {
     private static final String[] SHORTS = {
             "reel_player_page_container", "reel_recycler", "reel_watch_player", "reel_watch_fragment_root"
@@ -37,6 +37,7 @@ public final class AppGuard extends AccessibilityService {
     private UsageMonitor monitor;
     private AppRules rules = AppRules.NONE;
     private Set<String> selected = Collections.emptySet();
+    private Set<String> browsers = Collections.emptySet();
     private Match matching;
     private ReelCover cover;
     private TabLock tab;
@@ -50,16 +51,27 @@ public final class AppGuard extends AccessibilityService {
         final int window;
         final AppRules.Mode screen;
         final List<Rect> areas;
+        final ChromeSite site;
 
         Match(String id, int window, AppRules.Mode screen) {
             this(id, window, screen, Collections.emptyList());
         }
 
         Match(String id, int window, AppRules.Mode screen, List<Rect> areas) {
+            this(id, window, screen, areas, null);
+        }
+
+        Match(String id, int window, AppRules.Mode screen, List<Rect> areas, ChromeSite site) {
             this.id = id;
             this.window = window;
             this.screen = screen;
             this.areas = areas;
+            this.site = site;
+        }
+
+        AppRules.Mode action(AppRules rules, boolean blocked) {
+            return site != null ? ChromeSite.action(rules, id, site, blocked)
+                    : rules.restriction(id, screen, blocked);
         }
 
         boolean feed() {
@@ -68,7 +80,7 @@ public final class AppGuard extends AccessibilityService {
 
         boolean sameScreen(Match other) {
             return other != null && id.equals(other.id) && window == other.window
-                    && screen == other.screen && feed() == other.feed();
+                    && screen == other.screen && site == other.site && feed() == other.feed();
         }
     }
 
@@ -103,6 +115,9 @@ public final class AppGuard extends AccessibilityService {
         clearCover();
         rules = updated;
         selected = rules.enabled();
+        browsers = monitor != null && ChromeSite.hasRules(rules)
+                ? monitor.browserPackages() : Collections.emptySet();
+        selected.addAll(browsers);
         if (!selected.isEmpty()) {
             AppPicker picker = new AppPicker(this);
             selected.removeIf(id -> !picker.allowed(id));
@@ -116,8 +131,8 @@ public final class AppGuard extends AccessibilityService {
                     | AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
             boolean viewers = selected.stream().anyMatch(id -> rules.viewer(id) != AppRules.Mode.OFF);
             info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-                    | (viewers ? AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
-                            | AccessibilityEvent.TYPE_VIEW_SELECTED | AccessibilityEvent.TYPE_VIEW_CLICKED : 0)
+                    | (viewers || !browsers.isEmpty() ? AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED : 0)
+                    | (viewers ? AccessibilityEvent.TYPE_VIEW_SELECTED | AccessibilityEvent.TYPE_VIEW_CLICKED : 0)
                     | (rules.viewer(AppRules.INSTAGRAM) == AppRules.Mode.REELS ? AccessibilityEvent.TYPE_VIEW_SCROLLED : 0);
             info.notificationTimeout = 0;
             setServiceInfo(info);
@@ -142,7 +157,7 @@ public final class AppGuard extends AccessibilityService {
         String id = event.getPackageName().toString();
         if (!selected.contains(id)) return;
         if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
-                && rules.viewer(id) == AppRules.Mode.OFF) return;
+                && rules.viewer(id) == AppRules.Mode.OFF && !browsers.contains(id)) return;
         if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
             if (!AppRules.INSTAGRAM.equals(id)) return;
             // Track the frame through the scroll instead of uncovering it until scrolling stops.
@@ -166,7 +181,9 @@ public final class AppGuard extends AccessibilityService {
     }
 
     boolean active() {
-        return matching != null && rules.charge(matching.id, matching.screen);
+        if (matching == null) return false;
+        return matching.site != null ? ChromeSite.charge(rules, matching.id, matching.site)
+                : rules.charge(matching.id, matching.screen);
     }
 
     private void inspect() {
@@ -221,6 +238,16 @@ public final class AppGuard extends AccessibilityService {
                 return null;
             }
             int window = root.getWindowId();
+            if (browsers.contains(id)) {
+                ChromeSite site = browserSite(root, id);
+                // A hidden or focused bar drops the sample without rearming Back.
+                navigation.observe(id, site == null
+                        || ChromeSite.action(rules, id, site, monitor.blockedNow()) == AppRules.Mode.PAGE);
+                if (site != null && site.applies(rules)) {
+                    return new Match(id, window, AppRules.Mode.ALL, Collections.emptyList(), site);
+                }
+                return rules.mode(id) == AppRules.Mode.ALL ? new Match(id, window, AppRules.Mode.ALL) : null;
+            }
             AppRules.Mode viewer = rules.viewer(id);
             if (viewer != AppRules.Mode.OFF) {
                 if (viewer(root, id, viewer == AppRules.Mode.SHORTS ? SHORTS : REELS)) {
@@ -251,6 +278,30 @@ public final class AppGuard extends AccessibilityService {
                     ? new Match(id, window, AppRules.Mode.ALL) : null;
         } finally {
             root.recycle();
+        }
+    }
+
+    @SuppressWarnings("deprecation") // recycle is required before API 33.
+    private ChromeSite browserSite(AccessibilityNodeInfo root, String id) {
+        String resource = BrowserAddress.resource(id);
+        if (resource == null || !monitor.browserGuard(id)) return null;
+        List<AccessibilityNodeInfo> bars = root.findAccessibilityNodeInfosByViewId(resource);
+        try {
+            if (bars.size() != 1) return null;
+            AccessibilityNodeInfo bar = bars.get(0);
+            if (!bar.refresh() || !BrowserAddress.matches(id, root.getWindowId(),
+                    String.valueOf(bar.getPackageName()), bar.getWindowId(), bar.getViewIdResourceName())
+                    || !bar.isVisibleToUser() || !bar.isEnabled()
+                    || bar.isFocused() || bar.isAccessibilityFocused() || bar.isPassword()
+                    || bar.isShowingHintText()) return null;
+            Rect bounds = new Rect(), window = new Rect();
+            bar.getBoundsInScreen(bounds);
+            root.getBoundsInScreen(window);
+            if (bounds.isEmpty() || !window.contains(bounds) || !monitor.browserGuard(id)) return null;
+            // Read no event text, page nodes, input fields or navigation history.
+            return ChromeSite.classify(bar.getText());
+        } finally {
+            for (AccessibilityNodeInfo bar : bars) bar.recycle();
         }
     }
 
@@ -317,7 +368,7 @@ public final class AppGuard extends AccessibilityService {
 
     void enforce() {
         AppRules.Mode action = monitor == null || matching == null ? AppRules.Mode.OFF
-                : rules.restriction(matching.id, matching.screen, monitor.blockedNow());
+                : matching.action(rules, monitor.blockedNow());
         if (pending != null && pendingAction != action) cancelExit();
         if (action == AppRules.Mode.REELS && matching.feed()) {
             cover.show(matching.areas);
@@ -337,17 +388,22 @@ public final class AppGuard extends AccessibilityService {
         Match expected = pending;
         pending = null;
         if (monitor == null || expected == null || !expected.sameScreen(matching)) return;
-        if (pendingAction != rules.restriction(expected.id, expected.screen, monitor.blockedNow())) return;
+        if (pendingAction != expected.action(rules, monitor.blockedNow())) return;
         if (!new AppPicker(this).allowed(expected.id)) return;
         boolean home = pendingAction == AppRules.Mode.ALL;
         if (home && AppRules.YOUTUBE.equals(expected.id) && monitor.youtubePlaying()) return;
         Match current = matchForeground();
+        // The second inspection must independently confirm a visible restricted
+        // address in the same foreground window. Never reuse a previous URL.
+        if (pendingAction == AppRules.Mode.PAGE && (!monitor.browserGuard(expected.id) || current == null
+                || current.site == null || current.action(rules, monitor.blockedNow()) != pendingAction)) return;
         if (!expected.sameScreen(current) || !navigation.claim(expected.id, pendingAction,
                 SystemClock.elapsedRealtime())) return;
         // Never repeat Home on the same visit, even if Android rejected the
         // action. A viewer restriction can only go Back, never Home.
         if (performGlobalAction(home ? GLOBAL_ACTION_HOME : GLOBAL_ACTION_BACK)) {
-            monitor.exited(expected.id, expected.screen);
+            if (pendingAction == AppRules.Mode.PAGE) monitor.exited(expected.site.service, expected.site.screen);
+            else monitor.exited(expected.id, expected.screen);
             launchUntil = SystemClock.uptimeMillis() + 1800;
         }
     }

@@ -171,6 +171,7 @@ const usb='http://127.0.0.1:38767';
       await page.setViewportSize({width,height:760});
       assert.ok(await page.evaluate(()=>document.body.scrollWidth <= window.innerWidth));
       await page.click('#manage');
+      assert.equal(await page.locator('#browserGuards').isVisible(),false);
       assert.ok(await page.evaluate(()=>document.body.scrollWidth <= window.innerWidth));
       await page.click('#close');
     }
@@ -179,14 +180,23 @@ const usb='http://127.0.0.1:38767';
     phone.setDefaultTimeout(4000);
     await phone.addInitScript(()=>{
       localStorage.clear();
+      // Simulate an upgrade with Chrome already enabled and no other-browser preference.
+      window.chromeGuardEnabled=true;
+      window.rulesSaved=0;
       window.TempoAndroid={
         status:()=>JSON.stringify({connected:true,deviceId:'android',permission:true,accessibility:true,
-          guardRunning:!!window.guard,mediaRunning:true,xiaomi:true}),
+          guardRunning:!!window.guard,mediaRunning:true,xiaomi:true,chromeGuard:window.chromeGuardEnabled,
+          otherBrowsersGuard:window.otherBrowsersGuardEnabled}),
+        setChromeGuard:enabled=>{window.chromeGuardEnabled=enabled;},
+        setOtherBrowsersGuard:enabled=>{window.otherBrowsersGuardEnabled=enabled;},
         language:()=>window.lang||'ru',setLanguage:lang=>{window.lang=lang;},
-        request:(id)=>queueMicrotask(()=>window.tempoReply(id,200,{
-          limit_seconds:60, used_seconds:60, remaining_seconds:0, blocked:true,
-          day:'2026-12-30', now:0, devices:[],rules:{youtube:'all',instagram:'reels',tiktok:'all',apps:[]}
-        }))
+        request:(id,method,path)=>{
+          if(method==='POST' && path==='/api/rules')window.rulesSaved++;
+          queueMicrotask(()=>window.tempoReply(id,200,{
+            limit_seconds:60, used_seconds:60, remaining_seconds:0, blocked:true,
+            day:'2026-12-30', now:0, devices:[],rules:{youtube:'all',instagram:'reels',tiktok:'all',apps:[]}
+          }));
+        }
       };
     });
     await phone.goto(host);
@@ -203,5 +213,41 @@ const usb='http://127.0.0.1:38767';
     await phone.click('#close');
     assert.equal(await phone.locator('#health').isVisible(),false);
     console.log('PASS stopped Android service detected despite active permission, recovery and translation');
+    await phone.setViewportSize({width:320,height:760});
+    for (const locale of ['de','es','ru','en']) {
+      await phone.click('#settings');
+      await phone.selectOption('#language',locale);
+      await phone.click('#close');
+      await phone.click('#manage');
+      assert.equal(await phone.isChecked('#chromeGuard'),true);
+      assert.equal(await phone.isChecked('#otherBrowsersGuard'),false);
+      assert.ok(await phone.locator('#otherBrowsersRow').innerText());
+      assert.ok(await phone.locator('#browserGuardHelp').innerText());
+      assert.ok(await phone.evaluate(()=>document.body.scrollWidth <= window.innerWidth));
+      await phone.click('#close');
+    }
+    await phone.click('#manage');
+    await phone.check('#otherBrowsersGuard');
+    assert.equal(await phone.evaluate(()=>window.chromeGuardEnabled),true);
+    assert.equal(await phone.evaluate(()=>window.otherBrowsersGuardEnabled),true);
+    await phone.uncheck('#chromeGuard');
+    await phone.click('#close');
+    await phone.click('#manage');
+    assert.equal(await phone.isChecked('#chromeGuard'),false);
+    assert.equal(await phone.isChecked('#otherBrowsersGuard'),true);
+    await phone.uncheck('#otherBrowsersGuard');
+    assert.equal(await phone.evaluate(()=>window.otherBrowsersGuardEnabled),false);
+    await phone.check('#chromeGuard');
+    assert.equal(await phone.evaluate(()=>window.rulesSaved),0);
+    await phone.click('#close');
+    await phone.evaluate(()=>{delete window.TempoAndroid.setOtherBrowsersGuard;});
+    await phone.click('#manage');
+    assert.equal(await phone.isChecked('#chromeGuard'),true);
+    assert.equal(await phone.locator('#otherBrowsersRow').isVisible(),false);
+    await phone.click('#close');
+    await phone.evaluate(()=>{delete window.TempoAndroid.setChromeGuard;});
+    await phone.click('#manage');
+    assert.equal(await phone.locator('#browserGuards').isVisible(),false);
+    console.log('PASS independent phone browser settings, translated controls and older Android builds');
   } finally {await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

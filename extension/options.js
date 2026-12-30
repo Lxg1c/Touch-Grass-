@@ -2,6 +2,7 @@ import { DEFAULT_ORIGIN, dashboard, isDashboard, parseOrigin, permission } from 
 
 import './labels.js';
 
+const api = globalThis.browser ?? chrome;
 const $ = selector => document.querySelector(selector);
 let connection, timer, version = 0;
 let editing = false;
@@ -25,7 +26,7 @@ function translate(language) {
 }
 
 async function profile(action, data = {}) {
-  const result = await chrome.runtime.sendMessage({ type: 'profile', action, ...data });
+  const result = await api.runtime.sendMessage({ type: 'profile', action, ...data });
   if (!result?.ok) throw new Error(result?.error);
   return result.state;
 }
@@ -194,12 +195,12 @@ async function submit(link) {
     let message = { type: 'unlink' };
     if (link) {
       const origin = parseOrigin($('#origin').value);
-      if (!isDashboard(origin) && !await chrome.permissions.request(permission(origin))) {
+      if (!isDashboard(origin) && !await api.permissions.request(permission(origin))) {
         throw new Error('permission');
       }
       message = { type: 'link', origin, token: $('#token').value.trim() };
     }
-    const result = await chrome.runtime.sendMessage(message);
+    const result = await api.runtime.sendMessage(message);
     if (!result?.ok) throw new Error(result?.error);
     $('#token').value = '';
   } catch (error) {
@@ -211,10 +212,10 @@ async function submit(link) {
 $('form').addEventListener('submit', event => { event.preventDefault(); submit(true); });
 $('#unlink').onclick = () => submit(false);
 $('#sync').onclick = () => panel($('#connection').hidden);
-$('#language').onchange = () => chrome.runtime.sendMessage({
+$('#language').onchange = () => api.runtime.sendMessage({
   type: 'language', language: $('#language').value,
 });
-chrome.storage.onChanged.addListener((changes, area) => {
+api.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if (changes.language) translate(changes.language.newValue);
   if (changes.config) render(changes.config.newValue);
@@ -224,6 +225,6 @@ chrome.storage.onChanged.addListener((changes, area) => {
     refresh();
   }
 });
-const saved = await chrome.storage.local.get(['config', 'language']);
+const saved = await api.storage.local.get(['config', 'language']);
 translate(saved.language);
 render(saved.config);

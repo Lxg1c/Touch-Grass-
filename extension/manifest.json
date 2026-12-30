@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Touch Grass!",
   "description": "Limit YouTube, Instagram and TikTok in this browser, even offline. Sync with your other devices optionally.",
-  "version": "0.6.0",
+  "version": "0.6.3",
   "icons": {
     "16": "icon-16.png",
     "32": "icon-32.png",
@@ -36,7 +36,8 @@
         "https://*.youtube.com/*", "https://*.youtube-nocookie.com/*",
         "https://*.instagram.com/*", "https://*.tiktok.com/*"
       ],
-      "js": ["labels.js", "policy.js", "reels.js", "media.js"],
+      "css": ["filters.css"],
+      "js": ["labels.js", "policy.js", "shorts.js", "reels.js", "media.js"],
       "all_frames": true,
       "run_at": "document_start"
     },

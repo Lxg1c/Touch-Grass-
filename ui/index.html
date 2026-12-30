@@ -125,6 +125,17 @@
           <select id="tiktok"><option value="all" data-t="timedApp"></option><option value="always" data-t="denyApp"></option><option value="off" data-t="off"></option></select>
         </div>
         <p class="lockHint" data-t="lockHint"></p>
+        <div id="browserGuards" hidden>
+          <label class="sectionLock" id="chromeRow" hidden>
+            <b class="grow" data-t="chromeGuard"></b>
+            <input id="chromeGuard" type="checkbox" role="switch" aria-describedby="browserGuardHelp">
+          </label>
+          <label class="sectionLock" id="otherBrowsersRow" hidden>
+            <b class="grow" data-t="otherBrowsersGuard"></b>
+            <input id="otherBrowsersGuard" type="checkbox" role="switch" aria-describedby="browserGuardHelp">
+          </label>
+          <small id="browserGuardHelp" data-t="browserGuardHelp"></small>
+        </div>
         </div>
         <div id="pcRules" hidden>
           <h3 data-t="localApps"></h3>

@@ -3,18 +3,18 @@
 <p align="center">One daily time limit across your computers and Android phone</p>
 <p align="center"><a href="https://github.com/Lxg1c/Tempo/releases">Download test builds</a> · <a href="#quick-start">Quick start</a> · <a href="#connect-without-a-cable">Wireless setup</a> · <a href="#build-from-source">Build from source</a></p>
 
-**Pick one installation on your computer.** The desktop app can limit websites and installed programs on its own. For websites only, the extension has its own offline timer. You can also connect an Android phone to the desktop app for a shared budget.
+**Choose how to use Touch Grass! 0.6.3.** The desktop app can limit websites and installed programs on its own. The extension has an offline timer for one browser profile. Pair Android or link an extension to the desktop app to share a budget.
 
 | What you want | What to use |
 |---|---|
 | Websites and installed apps | Desktop app → **This browser → Enable without an extension** |
-| Websites in one Chrome or Edge profile | [Standalone extension](extension/README.md) |
+| Websites in one supported browser profile | [Standalone extension](extension/README.md) |
 | One timer for websites, apps and Android | Desktop app with website limits enabled + paired Android phone |
-| Embedded players, marked feed Reels and per-tab controls with the same shared timer | Optional linked extension |
+| Hide recognized Shorts and Reels in the page layout and limit embedded players | Extension in each supported browser profile. Link it to share the desktop timer. |
 
 With the default one-hour shared limit, spending 20 minutes on your phone leaves 40 minutes for all linked devices. You can keep regular YouTube videos on that timer, block Shorts even during breaks and leave the rest of Instagram available while blocking Reels.
 
-> **Upgrading from Android 0.5.0?** If a floating YouTube video keeps sending you Home, dismiss the picture-in-picture player and [follow the recovery steps](android/README.md#upgrade-from-050). Version 0.6.0 skips foreground actions when another app might receive them.
+> **Upgrading from Android 0.5.0?** If a floating YouTube video keeps sending you Home, dismiss the picture-in-picture player and [follow the recovery steps](android/README.md#upgrade-from-050).
 
 <p align="center">
   <img src="docs/dashboard.png" width="68%" alt="Touch Grass! desktop dashboard with a daily countdown and device usage">
@@ -44,25 +44,32 @@ Whole-service YouTube includes YouTube Music and supported background playback. 
 
 <p align="center"><img src="docs/rules.png" width="650" alt="Apps and sites controls for YouTube, Instagram and TikTok"></p>
 
-- **Android** — Select extra apps under **Other Android apps**. Enable **Touch Grass! · App limits** in Accessibility settings to count foreground use. A whole-app block can return you Home. When only Shorts or Reels is blocked, a visible lock can intercept taps on that tab in portrait mode. Other tabs stay usable. If a clip opens another way, Touch Grass! can go Back from a recognized viewer. [See how Android identifies the tab](android/README.md#shorts-and-reels-tabs).
+- **Android** — Select extra apps under **Other Android apps**. Enable **Touch Grass! · App limits** in Accessibility settings to count foreground use. A whole-app block can return you Home. [Website checks](android/README.md#browser-rules-on-this-phone) have separate switches for Chrome and other browsers on each phone.
 - **Windows** — Choose an EXE or enter its exact process name, such as `Discord.exe`. The app uses the filename only. No binary is uploaded. At the limit, Touch Grass! minimizes the selected foreground window.
 - **macOS** — Enter a bundle identifier, for example `com.hnc.Discord`. Find one with `mdls -name kMDItemCFBundleIdentifier -raw /Applications/Discord.app`. Touch Grass! hides the selected foreground application at the limit.
 
 Desktop application choices apply only on the machine running the Rust host. Minimizing or hiding a window preserves unsaved work and may leave background audio running. System tools, browsers and terminals are excluded from the program picker. Use the website control below for browsers.
 
-**Android window checks in 0.6.0** — Touch Grass! checks for one active, focused, full-size app window before sending Home or Back. A floating picture-in-picture (PiP) player cannot trigger either action. A clearly identified full-size app underneath it keeps its own rules. Split screen and ambiguous windows can bypass foreground limits. **Background YouTube** can still count or pause supported playback separately. See [Android window checks](android/README.md#window-checks-and-picture-in-picture).
+**Android window checks** — Touch Grass! checks for one active, focused, full-size app window before sending Home or Back. It skips a floating picture-in-picture (PiP) player. A clearly identified full-size app underneath it keeps its own rules. Split screen and ambiguous windows can bypass foreground limits. **Background YouTube** can still count or pause supported playback separately. See [Android window checks](android/README.md#window-checks-and-picture-in-picture).
 
 ### Websites without an extension
 
-Open **This browser → Enable without an extension** in the desktop dashboard. This opt-in applies to supported browsers on this computer. Use the same control to turn it off. It checks the current page locally and never saves or transmits page addresses or titles.
+Open **This browser → Enable without an extension** in the desktop dashboard. This opt-in applies to supported browsers on this computer. Use the same control to turn it off. The app checks the active document address for YouTube, Instagram and TikTok. A page may briefly appear before the check completes.
 
-- **Windows** — In Chrome and Edge, a native panel covers the active page while leaving the tab strip and address bar usable. Click the panel to open the timer. The app can count background playback and pause a Windows media session when it has matched the player title to a limited page that was in front. Missing or changing metadata, autoplay in an unseen tab or an unsupported player can prevent detection. Another app gaining focus hides the panel.
+- **Windows** — The app uses Windows UI Automation to check the active document in Chrome, Edge, Brave, Opera, Vivaldi, Yandex Browser and Firefox. Support depends on the window and accessible document provided by each version. A panel covers blocked pages while leaving the tabs and address bar usable. Click the panel to open the timer. The app can count and pause background media after matching a Windows media session to a limited page seen in front. Missing, changing or identical titles can cause missed or incorrect matches.
 - **macOS** — Allow Accessibility for the host if requested by macOS, then reload the dashboard. For a supported browser exposing its active document address, such as Safari or Chrome, the app hides the browser at the limit. Other windows of that browser may also hide. Native macOS protection does not control background audio.
-- **Scope** — The app recognizes YouTube, Instagram and TikTok by the active document URL. Shorts and Reels rules cover their dedicated pages. In-feed players, embedded videos and some browser layouts need the optional extension. A page may briefly appear while the app checks it.
+- **Android** — **Apps & sites** has two local switches for Chrome and other supported browsers. Both start off. With **App blocking** enabled, your phone can check a visible, unfocused address bar and go Back from a blocked page. Hidden or shortened addresses can prevent detection. [See supported links](android/README.md#browser-rules-on-this-phone).
 
-**Instagram on Android** — **Time Reels only** includes detected active video posts in the home feed. **Always block Reels** covers these posts even during a break. Each card follows the video as you scroll, starting at its visible top edge and covering any author header drawn over it. The card leaves the toolbar, Stories strip and bottom navigation clear. Playback and audio may continue underneath. Instagram can identify ordinary videos the same way as Reels, so both may be covered.
+### What happens to Shorts and Reels in a feed
 
-**Instagram in the browser** — The extension identifies Reels by post links and player metadata. It pauses and covers each detected player while leaving comments and other posts available. Unmarked clips can go undetected.
+| Where the rule runs | When the section is blocked |
+| --- | --- |
+| Windows app with website checks enabled | On the active YouTube or Instagram page, UI Automation checks visible link targets and bounds locally. Up to 12 opaque panels cover recognized video-sized Shorts or Reels links. The layout stays in place. Missing link data or scrolling can leave cards visible. |
+| Browser extension | Hides recognized Shorts shelves, individual cards, navigation entries and Instagram Reels in the page layout. Turning off the restriction restores them. When comments need to stay accessible, a cover can hide just the player. Unmarked clips can slip through. |
+| Android apps | A [lock on a recognized bottom tab](android/README.md#shorts-and-reels-tabs) can intercept taps in portrait mode. Touch Grass! can also go Back from a recognized viewer. YouTube feed cards remain visible. Instagram gets the video covers shown below. |
+| macOS app or Android browser checks | Dedicated Shorts and Reels pages can be blocked. Feed cards stay in place. |
+
+On Android, Instagram covers follow detected active videos as you scroll, including any author header over the video. The toolbar, Stories and bottom navigation stay clear. Audio and video may continue underneath. Instagram can expose ordinary video posts and Reels in the same way, so either may be covered.
 
 <p align="center">
   <img src="docs/reel-android.png" width="290" alt="Android feed cover with the grass logo and a reminder that tea is getting cold">
@@ -78,12 +85,11 @@ The Android and browser cards above use the Russian interface. The browser card 
 | One Windows PC | `TouchGrass-Windows-Setup.zip` | Installs the app and a Start menu shortcut for your Windows account |
 | Portable Windows option | `TouchGrass-Windows-x64.exe` | Runs the app directly, including website controls. |
 | Or one Mac | `TouchGrass-macOS-arm64.zip` for Apple Silicon or `TouchGrass-macOS-x64.zip` for Intel | Runs the same host on macOS |
-| Browser only | `TouchGrass-Extension.zip` | Independent site timer in Chrome or Edge 120+. Sync is optional. |
-| Android 8 or newer | `TouchGrass-Android-debug.apk` | Foreground app limits and YouTube media controls |
+| Browser only | `TouchGrass-Extension.zip` | Standalone or linked site timer for Chrome and Edge 120+ and compatible Chromium browsers. |
+| Firefox preview | `TouchGrass-Firefox.zip` | Unsigned developer package for Firefox 140+. [Desktop and Android testing instructions](extension/README.md#firefox-desktop-and-android-preview). |
+| Android 8 or newer | `TouchGrass-Android-debug.apk` | App limits, optional browser checks and YouTube media controls |
 
 **Use one host per shared budget.** Keep it awake and online for synchronization. Each independent desktop host and standalone extension has a separate timer. To share time with another computer, link its extension to the same host over private HTTPS. The host listens only on loopback. Use a USB cable for a quick Android test or a private HTTPS connection for everyday use.
-
-**Android 0.6.1 works with desktop and extension 0.6.0.** If the Shorts tab lacked a lock in 0.6.0, update just the Android APK. It now recognizes the extra row inside YouTube’s navigation bar.
 
 The desktop builds lack publisher signatures and the Mac archives are not notarized. The Android APK uses a temporary debug certificate. A different build may require uninstalling the previous APK first, which removes its saved connection. Verify downloads against `SHA256SUMS.txt` from the same release.
 
@@ -136,7 +142,7 @@ Leave the cable connected for USB sync. Repeat the reverse command after reconne
 
 ### Update or remove Touch Grass!
 
-- **Upgrade** — Stop the old host and run the new Windows installer or replace the portable host. Reload the extension in each browser profile. If you used a separate extension folder, update its files first. [Upgrade Android](android/README.md#upgrade-from-050) and check **Settings → Phone protection**. Update all linked components to 0.6.0 or later before saving independent blocks.
+- **Upgrade to 0.6.3** — Stop the old host and run the new Windows installer or replace the portable host. Update the extension files in place, reload the extension in each browser profile and refresh open tabs. [Upgrade Android](android/README.md#upgrade-from-050) and check **Settings → Phone protection**.
 - **Uninstall on Windows** — Remove the extension in each browser and choose **Exit** in the tray. Open **Windows Settings → Apps → Installed apps → Touch Grass! → Uninstall**. Setup preserves your data in `%LOCALAPPDATA%\Tempo`. For the portable version, delete the EXE after exiting.
 
 ## Connect without a cable
@@ -160,13 +166,14 @@ Use the resulting HTTPS origin with no path. Restrict access to your own devices
 2. Once time runs out, open a regular video in a protected desktop browser. It should be blocked. Click **5 min**, **15 min** or **30 min** on the dashboard and press play again. Regular videos should be available without spending the budget. A dedicated Shorts page should still be blocked.
 3. Click **Resume limit** to end the break early. An exhausted budget should block regular videos again. Restore your preferred limit and rules.
 
-## How counting works
+## Counting and privacy
 
 - The Rust process owns the clock, serializes updates and saves the day, usage and pause deadline atomically. Two devices playing for a minute consume two minutes. Each client renews its playing status roughly every two seconds.
 - A disconnected client stops consuming time after at most five seconds. Linked clients pause supported players if the server is unreachable. A brief start is possible before the next check. Players never resume automatically.
-- The host saves device IDs, labels, last contact, today's totals and selected app identifiers. Paired clients can retrieve the selected Android package IDs. The full list of installed apps remains on the phone. The host receives no video URLs, titles, audio or notification text. Inactive device entries expire after 30 days.
+- The host saves device IDs, labels, last contact, today's totals and selected app identifiers. Paired clients can retrieve the selected Android package IDs. The full installed-app list stays on the phone. Inactive device entries expire after 30 days.
+- Website checks run locally. Windows can inspect the active document URL, visible feed links and media titles. It keeps temporary title fingerprints in memory for matching. Android browser checks use the displayed address. The extension checks page elements and players in its own profile. Addresses and titles stay out of saved usage data and sync requests.
 - Windows stores data in `%LOCALAPPDATA%\Tempo`, macOS in `~/Library/Application Support/Tempo`. Set `TEMPO_HOME` to choose another folder. Treat this folder as private.
-- This is a voluntary tool. Other profiles and disabled extensions are outside its scope. Mobile browser tabs have no site-specific controls. Android needs a controllable media session for background YouTube. OEM battery restrictions can prevent detection. No iOS client is included.
+- Protection is voluntary. Each extension installation covers its own profile. On Android a browser that shows only the domain may support a site timer without identifying individual Shorts or Reels. Background YouTube needs a controllable media session. Battery restrictions can prevent detection. No iOS client is included.
 
 ## Build from source
 

@@ -9,7 +9,7 @@ const labels = {
   nativeOn:["Desktop app · Site limits on","Приложение · Лимиты сайтов включены","App de escritorio · Límites activos","Desktop-App · Weblimits aktiv"],
   nativeStart:["Enable without an extension","Включить без расширения","Activar sin extensión","Ohne Erweiterung aktivieren"],
   nativeStop:["Turn off website blocking in the app","Отключить блокировку сайтов в приложении","Desactivar bloqueo web en la app","Websperre der App ausschalten"],
-  nativeWin:["The app checks the active Chrome or Edge page locally. It covers restricted pages and pauses matching Windows media sessions. Addresses and titles stay private.","Приложение проверяет адрес активной вкладки Chrome или Edge на компьютере, закрывает страницу заглушкой и ставит на паузу распознанный плеер Windows. Адреса и заголовки не сохраняются.","La app comprueba la página activa en Chrome o Edge, cubre los sitios bloqueados y pausa los reproductores identificados en Windows. No guarda direcciones ni títulos.","Die App prüft die aktive Seite in Chrome oder Edge lokal, verdeckt gesperrte Seiten und pausiert erkannte Windows-Player. Adressen und Titel werden nicht gespeichert."],
+  nativeWin:["In Chrome, Edge, Brave, Vivaldi, Opera and Firefox, the app checks the active page address and feed links when available. It covers blocked pages and clips locally without saving addresses or titles.","В Chrome, Edge, Brave, Vivaldi, Opera и Firefox приложение проверяет адрес активной страницы и ссылки в ленте, если они доступны. Закрывает запрещённые страницы и ролики заглушками. Адреса и заголовки не сохраняются.","En Chrome, Edge, Brave, Vivaldi, Opera y Firefox, la app comprueba la dirección de la página activa y los enlaces del feed si están disponibles. Cubre las páginas y los vídeos bloqueados sin guardar direcciones ni títulos.","In Chrome, Edge, Brave, Vivaldi, Opera und Firefox prüft die App die Adresse der aktiven Seite und Links im Feed, sofern verfügbar. Sie verdeckt gesperrte Seiten und Clips, ohne Adressen oder Titel zu speichern."],
   nativeMac:["With Accessibility access, the app checks the active browser page locally and hides the browser at the limit. Background audio may continue.","С разрешением «Универсальный доступ» приложение проверяет активную страницу и скрывает браузер при блокировке. Звук в фоне может продолжаться.","Con permiso de Accesibilidad, la app comprueba la página activa y oculta el navegador al alcanzar el límite. El audio puede continuar.","Mit Bedienungshilfen prüft die App die aktive Seite lokal und blendet den Browser beim Limit aus. Ton kann weiterlaufen."],
   nativePermission:["Allow Accessibility in macOS, then reload","Разрешите универсальный доступ в macOS и обновите страницу","Permite Accesibilidad en macOS y recarga","Bedienungshilfen in macOS erlauben und neu laden"],
   manage:["Apps & sites","Приложения и сайты","Apps y sitios","Apps und Websites"],
@@ -20,6 +20,9 @@ const labels = {
   denyApp:["Always block","Запретить всегда","Bloquear siempre","Immer sperren"],
   denyShorts:["Always block Shorts","Всегда закрывать Shorts","Bloquear siempre Shorts","Shorts immer sperren"],
   denyReels:["Always block Reels","Всегда закрывать Reels","Bloquear siempre Reels","Reels immer sperren"],
+  chromeGuard:["Apply rules in Chrome","Применять правила в Chrome","Aplicar reglas en Chrome","Regeln in Chrome anwenden"],
+  otherBrowsersGuard:["Apply rules in other browsers","Применять правила в других браузерах","Aplicar reglas en otros navegadores","Regeln in anderen Browsern anwenden"],
+  browserGuardHelp:["Changes apply immediately on this phone. With Accessibility permission, the app checks visible addresses without saving them. Site detection varies by browser.","Изменения действуют сразу на этом телефоне. С доступом к спецвозможностям приложение проверяет видимый адрес без сохранения. Распознавание сайтов зависит от браузера.","Los cambios se aplican al instante en este teléfono. Con permiso de Accesibilidad, la app comprueba las direcciones visibles sin guardarlas. La detección de sitios depende del navegador.","Änderungen gelten sofort auf diesem Handy. Mit Zugriff auf die Bedienungshilfen prüft die App sichtbare Adressen, ohne sie zu speichern. Die Erkennung von Websites hängt vom Browser ab."],
   lockHint:["A break pauses the timer. Individual permanent blocks stay on until you turn them off.","Пауза останавливает таймер. Отдельные постоянные запреты действуют, пока вы их не выключите.","Una pausa detiene el temporizador. Los bloqueos permanentes individuales siguen activos.","Pausen stoppen den Timer. Einzelne Dauersperren bleiben aktiv, bis du sie ausschaltest."],
   all:["Entire app","Всё приложение","Toda la app","Ganze App"],
   off:["No limit","Без лимита","Sin límite","Kein Limit"],
@@ -236,6 +239,13 @@ function show(next='') {
   if (next==='limits') {
     $('minutes').value = Math.max(1,Math.ceil(state.limit_seconds/60));
     setMode(!!state.rules?.always);
+  }
+  if (next==='rules') {
+    $('chromeRow').hidden=typeof android?.setChromeGuard!=='function';
+    $('otherBrowsersRow').hidden=typeof android?.setOtherBrowsersGuard!=='function';
+    $('browserGuards').hidden=$('chromeRow').hidden && $('otherBrowsersRow').hidden;
+    $('chromeGuard').checked=info?.chromeGuard===true;
+    $('otherBrowsersGuard').checked=info?.otherBrowsersGuard===true;
   }
   $('desktop').hidden = !!info;
   $('mobile').hidden = !info;
@@ -489,6 +499,8 @@ async function openRules(){
   show('rules');
 }
 $('manage').onclick=openRules;
+$('chromeGuard').onchange=e=>android.setChromeGuard(e.target.checked);
+$('otherBrowsersGuard').onchange=e=>android.setOtherBrowsersGuard(e.target.checked);
 $('filter').oninput=renderPhoneChoices;
 $('browse').onclick=()=>$('pickFile').click();
 $('pickFile').onchange=e=>{

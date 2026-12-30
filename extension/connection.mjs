@@ -1,5 +1,16 @@
 export const DEFAULT_ORIGIN = 'http://127.0.0.1:38765';
 
+export function browserInfo({ userAgent, platform, brave }) {
+  const name = /Firefox\//i.test(userAgent) ? 'Firefox' :
+    /YaBrowser\//i.test(userAgent) ? 'Yandex' :
+    /Edg(?:A|iOS)?\//i.test(userAgent) ? 'Edge' :
+    /OPR\//i.test(userAgent) ? 'Opera' : /Vivaldi\//i.test(userAgent) ? 'Vivaldi' :
+    brave ? 'Brave' : 'Chrome';
+  const system = /Android/i.test(userAgent) ? 'Android' :
+    /Mac/.test(platform) ? 'macOS' : /Win/.test(platform) ? 'Windows' : 'Linux';
+  return { id: name.toLowerCase(), label: name + ' · ' + system };
+}
+
 export function isDashboard(origin) {
   return origin === DEFAULT_ORIGIN || origin === 'http://localhost:38765';
 }

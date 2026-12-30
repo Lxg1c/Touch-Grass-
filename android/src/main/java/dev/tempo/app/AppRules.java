@@ -8,7 +8,7 @@ import java.util.Set;
 
 /** Package policies are evaluated locally. No foreground package is sent in a pulse. */
 final class AppRules {
-    enum Mode { OFF, ALL, SHORTS, REELS, ALWAYS }
+    enum Mode { OFF, ALL, SHORTS, REELS, ALWAYS, PAGE }
 
     static final String YOUTUBE = "com.google.android.youtube";
     static final String MUSIC = "com.google.android.apps.youtube.music";

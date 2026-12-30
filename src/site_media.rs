@@ -47,6 +47,8 @@ fn source(id: &str) -> Option<&'static str> {
         "brave" => Some("brave"),
         "opera" => Some("opera"),
         "vivaldi" => Some("vivaldi"),
+        "firefox" | "waterfox" | "librewolf" | "floorp" | "zen" => Some("firefox"),
+        "yandexbrowser" | "yandex" => Some("yandex"),
         _ => None,
     }
 }

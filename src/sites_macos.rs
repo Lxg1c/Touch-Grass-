@@ -134,47 +134,39 @@ fn web_url(url: &str) -> bool {
         && !url.chars().any(|c| c.is_control() || c.is_whitespace())
 }
 
-fn browser_path(path: &str) -> bool {
-    let Some((bundle, executable)) = path.rsplit_once(".app/Contents/MacOS/") else {
-        return false;
-    };
-    !bundle.is_empty()
-        && matches!(
-            executable,
-            "Safari"
-                | "Safari Technology Preview"
-                | "Google Chrome"
-                | "Google Chrome Beta"
-                | "Google Chrome Dev"
-                | "Google Chrome Canary"
-                | "Chromium"
-                | "Microsoft Edge"
-                | "Microsoft Edge Beta"
-                | "Microsoft Edge Dev"
-                | "Microsoft Edge Canary"
-                | "Brave Browser"
-                | "Brave Browser Beta"
-                | "Brave Browser Nightly"
-                | "Vivaldi"
-                | "Opera"
-                | "Opera GX"
-                | "Arc"
-                | "firefox"
-                | "firefox-bin"
-        )
+fn browser_id(path: &str) -> Option<&'static str> {
+    let (bundle, executable) = path.rsplit_once(".app/Contents/MacOS/")?;
+    if bundle.is_empty() {
+        return None;
+    }
+    match executable {
+        "Safari" | "Safari Technology Preview" => Some("safari"),
+        "Google Chrome"
+        | "Google Chrome Beta"
+        | "Google Chrome Dev"
+        | "Google Chrome Canary"
+        | "Chromium"
+        | "Arc" => Some("chrome"),
+        "Microsoft Edge"
+        | "Microsoft Edge Beta"
+        | "Microsoft Edge Dev"
+        | "Microsoft Edge Canary" => Some("edge"),
+        "Brave Browser" | "Brave Browser Beta" | "Brave Browser Nightly" => Some("brave"),
+        "Vivaldi" => Some("vivaldi"),
+        "Opera" | "Opera GX" => Some("opera"),
+        "Yandex" | "Yandex Browser" => Some("yandex"),
+        "firefox" | "firefox-bin" | "waterfox" | "librewolf" | "floorp" | "zen" => Some("firefox"),
+        _ => None,
+    }
 }
 
-fn is_browser(pid: i32) -> bool {
+fn browser_for_pid(pid: i32) -> Option<&'static str> {
     let mut path = [0u8; 4096];
     if unsafe { proc_pidpath(pid, path.as_mut_ptr().cast(), path.len() as u32) } <= 0 {
-        return false;
+        return None;
     }
-    CStr::from_bytes_until_nul(&path)
-        .ok()
-        .and_then(|path| path.to_str().ok())
-        .is_some_and(browser_path)
+    browser_id(CStr::from_bytes_until_nul(&path).ok()?.to_str().ok()?)
 }
-
 // Some browsers only expose the current URL on the web area. Walk up from
 // focus to the same window and use the outermost web area, skipping links,
 // controls and nested frames. Only inspect roles and parent relationships.
@@ -204,14 +196,15 @@ pub fn available() -> bool {
     unsafe { AXIsProcessTrusted() != 0 }
 }
 
-fn document() -> Option<(i32, String)> {
+fn document(extensions: Option<&crate::sites::Extensions>) -> Option<(i32, String)> {
     if !available() {
         return None;
     }
     let system = Owned::created(unsafe { AXUIElementCreateSystemWide() })?;
     let app = system.element(c"AXFocusedApplication")?;
     let pid = app.pid()?;
-    if !is_browser(pid) {
+    let browser = browser_for_pid(pid)?;
+    if extensions.is_some_and(|ext| ext.covers(browser)) {
         return None;
     }
     let window = app.element(c"AXFocusedWindow")?;
@@ -234,8 +227,8 @@ fn document() -> Option<(i32, String)> {
 static SAMPLED_PID: AtomicI32 = AtomicI32::new(0);
 
 /// Call from a blocking worker. Discard the result after classification.
-pub fn foreground_url() -> Option<String> {
-    let sample = document();
+pub fn foreground_url(extensions: &crate::sites::Extensions) -> Option<String> {
+    let sample = document(Some(extensions));
     SAMPLED_PID.store(sample.as_ref().map_or(0, |s| s.0), Ordering::Release);
     sample.map(|s| s.1)
 }
@@ -259,7 +252,7 @@ pub fn hide_if_current(expected_url: &str) -> bool {
     if expected_pid == 0 || !web_url(expected_url) {
         return false;
     }
-    let Some((pid, url)) = document() else {
+    let Some((pid, url)) = document(None) else {
         return false;
     };
     if pid != expected_pid || url != expected_url {
@@ -277,6 +270,7 @@ mod tests {
 
     #[test]
     fn restricts_reads_to_browser_executables() {
+        let browser_path = |path: &str| browser_id(path).is_some();
         assert!(browser_path(
             "/Applications/Safari.app/Contents/MacOS/Safari"
         ));

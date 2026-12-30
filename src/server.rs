@@ -300,7 +300,8 @@ pub async fn watch_apps(s: Shared) {
     let mut previous = false;
     let mut monitor: Option<sites::Monitor> = None;
     loop {
-        tokio::time::sleep(Duration::from_millis(550)).await;
+        let delay = monitor.as_ref().map_or(550, sites::Monitor::refresh_ms);
+        tokio::time::sleep(Duration::from_millis(delay)).await;
         let (selected, rules, enabled) = {
             let b = s.budget.lock().await;
             (b.desktop_apps.clone(), b.rules.clone(), b.native_sites)

@@ -38,7 +38,7 @@ impl Site {
     }
 }
 
-fn classify(url: &str) -> Option<Site> {
+pub(crate) fn classify(url: &str) -> Option<Site> {
     let uri = url.parse::<axum::http::Uri>().ok()?;
     if !matches!(uri.scheme_str(), Some("https" | "http"))
         || uri.authority()?.as_str().contains('@')
@@ -76,13 +76,13 @@ impl Extensions {
     pub fn renew(&mut self, browser: &str) {
         if matches!(
             browser,
-            "chrome" | "edge" | "brave" | "vivaldi" | "opera" | "chromium"
+            "chrome" | "edge" | "brave" | "vivaldi" | "opera" | "chromium" | "yandex" | "firefox"
         ) {
             self.0
                 .insert(browser.into(), Instant::now() + Duration::from_secs(5));
         }
     }
-    #[cfg(any(windows, test))]
+    #[cfg(any(windows, target_os = "macos", test))]
     pub fn covers(&self, browser: &str) -> bool {
         self.0.get(browser).is_some_and(|end| *end > Instant::now())
     }
@@ -142,6 +142,10 @@ pub struct Sample {
     enforce: bool,
     #[cfg(windows)]
     document: Option<crate::sites_windows::Document>,
+    #[cfg(windows)]
+    timed_document: bool,
+    #[cfg(windows)]
+    permanent_cards: bool,
     #[cfg(target_os = "macos")]
     url: Option<String>,
 }
@@ -158,24 +162,37 @@ impl Sample {
 }
 
 impl Monitor {
+    pub fn refresh_ms(&self) -> u64 {
+        #[cfg(windows)]
+        if self.covered {
+            return 180;
+        }
+        550
+    }
+
     #[cfg(windows)]
     pub fn sample(&mut self, r: &Rules, extensions: &Extensions) -> Sample {
-        let doc = crate::sites_windows::foreground_document()
-            .filter(|doc| !extensions.covers(doc.browser))
-            .and_then(|doc| Some((classify(&doc.url)?, doc)))
-            .filter(|(site, _)| site.applies(r));
-        let playing = self.media.scan(doc.as_ref(), r, extensions);
-        let mut sample = playing.sample(doc.as_ref().map(|(site, _)| *site), r);
+        let doc = crate::sites_windows::foreground_document(r, extensions)
+            .and_then(|doc| Some((classify(&doc.url)?, doc)));
+        let watched = doc.as_ref().filter(|(site, _)| site.applies(r));
+        let playing = self.media.scan(watched, r, extensions);
+        let mut sample = playing.sample(watched.map(|(site, _)| *site), r);
+        sample.timed_document = watched.is_some();
+        if let Some((site, d)) = &doc {
+            sample.permanent_cards = match site {
+                Site::Youtube => r.block_shorts,
+                Site::Instagram => r.block_reels,
+                _ => false,
+            };
+            sample.enforce |= !d.cards.is_empty();
+        }
         sample.document = doc.map(|(_, d)| d);
         sample.enforce |= self.covered;
         sample
     }
     #[cfg(target_os = "macos")]
     pub fn sample(&mut self, r: &Rules, extensions: &Extensions) -> Sample {
-        if extensions.0.values().any(|end| *end > Instant::now()) {
-            return Sample::default();
-        }
-        let url = crate::sites_macos::foreground_url();
+        let url = crate::sites_macos::foreground_url(extensions);
         let site = url.as_deref().and_then(classify).filter(|s| s.applies(r));
         let mut sample = Activity::default().sample(site, r);
         sample.url = url.filter(|_| site.is_some());
@@ -189,12 +206,19 @@ impl Monitor {
     pub fn enforce(&mut self, sample: Sample, blocked: bool) {
         #[cfg(windows)]
         {
-            let cover = sample
-                .document
-                .as_ref()
-                .filter(|_| sample.block_page(blocked));
-            self.cover.update(cover);
-            self.covered = cover.is_some();
+            self.covered = true;
+            match sample.document.as_ref() {
+                Some(doc) if sample.timed_document && sample.block_page(blocked) => {
+                    self.cover.update(Some(doc))
+                }
+                Some(doc) if !doc.cards.is_empty() && (sample.permanent_cards || blocked) => {
+                    self.cover.update_cards(doc, &doc.cards)
+                }
+                _ => {
+                    self.covered = false;
+                    self.cover.update(None);
+                }
+            }
             if blocked || sample.needs_enforcement() {
                 self.media.pause(blocked);
             }
@@ -357,6 +381,9 @@ mod tests {
     fn linked_browser_takes_over_then_expires() {
         let mut ext = Extensions::default();
         ext.renew("chrome");
+        ext.renew("firefox");
+        ext.renew("yandex");
+        assert!(ext.covers("firefox") && ext.covers("yandex") && !ext.covers("safari"));
         ext.renew("other");
         assert!(ext.covers("chrome") && !ext.covers("edge") && !ext.covers("other"));
         ext.0.insert("chrome".into(), Instant::now());

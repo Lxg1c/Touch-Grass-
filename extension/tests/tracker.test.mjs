@@ -5,6 +5,7 @@ import { Tracker } from '../tracker.mjs';
 import { DEFAULT_ORIGIN, dashboard, isDashboard, parseOrigin, permission, request, webRules } from '../connection.mjs';
 import '../labels.js';
 import '../policy.js';
+import '../shorts.js';
 import '../reels.js';
 
 function frame() {
@@ -173,7 +174,7 @@ test('a whole-site permanent block supersedes every section and works on embedde
 });
 
 test('recognize only canonical YouTube Shorts links in video cards', () => {
-  const { shortLink } = globalThis.grassReels;
+  const { shortLink } = globalThis.grassShorts;
   for (const link of ['/shorts/AbC_123', 'https://m.youtube.com/shorts/123-?x=3', '/shorts/abc/'])
     assert(shortLink(link));
   for (const link of ['/shorts', 'https://notyoutube.com/shorts/id', '/watch?v=/shorts/id',

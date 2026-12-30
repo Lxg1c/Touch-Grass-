@@ -168,6 +168,11 @@ i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;bo
 #panel .sectionLock input:checked:before{transform:translateX(18px);background:#193318}
 #panel .sectionLock:has(:checked){color:var(--mint)}
 #panel .services p.lockHint{margin-top:1rem;font-size:.88rem;color:var(--dim)}
+#browserGuards{padding:.3rem 1rem 1rem;border-radius:1.1rem;background:var(--panel)}
+#panel #browserGuards .sectionLock{padding:.5rem 0;border:0;color:var(--text);min-height:48px;line-height:1.35}
+#panel #browserGuards .sectionLock:has(:checked){color:var(--mint)}
+#panel #browserGuards .sectionLock:not([hidden])+.sectionLock{border-top:1px solid var(--line)}
+#browserGuardHelp{line-height:1.45;overflow-wrap:anywhere}
 #panel #rules .rule select{width:54%}
 .ig{color:#ff88b4}
 .tt{color:#f5f2ff;filter:drop-shadow(-1px -1px 0 #5ce5ec) drop-shadow(1px 1px 0 #ff4161)}

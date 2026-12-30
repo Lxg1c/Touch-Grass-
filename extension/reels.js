@@ -3,6 +3,13 @@
 (() => {
   const postSelector = 'article, [role="article"]';
   const mediaSelector = 'video, time, a[href], [data-product-type], [data-media-type]';
+  const clipMarker = '[data-product-type="clips"], [data-media-type="reel"]';
+  const preview = 'img, picture, video, canvas, [role="img"]';
+  const comments = '#comments, [role="comment"], [data-testid*="comment" i], ' +
+    ':is(button,[role="button"],svg):is([aria-label*="comment" i],[aria-label*="коммент" i],' +
+    '[aria-label*="kommentar" i],[aria-label*="comentario" i])';
+  const protectedArea = 'header, footer, nav, [role="navigation"], [role="dialog"], form, ' +
+    '[contenteditable], [role="textbox"], figcaption, ' + comments;
 
   function permalink(href) {
     let url;
@@ -13,45 +20,84 @@
     return match[1].toLowerCase() === 'p' ? 'post' : 'reel';
   }
 
+  function timestamp(article) {
+    // A timeline post can link to another Reel from a caption. Only use
+    // canonical timestamp links for this article, never arbitrary anchors.
+    let identified = null;
+    for (const time of article.querySelectorAll('a[href] time')) {
+      if (time.closest(postSelector) !== article || time.closest(comments)) continue;
+      const type = permalink(time.closest('a[href]').getAttribute('href'));
+      if (type === 'post') return 'post';
+      if (type === 'reel') identified = 'reel';
+    }
+    return identified;
+  }
+
   function isReel(video) {
     const playerLink = video.closest('a[href]');
     if (playerLink) return permalink(playerLink.getAttribute('href')) === 'reel';
     const article = video.closest(postSelector);
-    if (!article) return false;
-    // A timeline post can link to another Reel from a caption. Only use
-    // canonical timestamp links for this article, never arbitrary anchors.
-    let identified = false;
-    for (const time of article.querySelectorAll('a[href] time')) {
-      if (time.closest(postSelector) !== article) continue;
-      const type = permalink(time.closest('a[href]').getAttribute('href'));
-      if (type === 'post') return false;
-      if (type === 'reel') identified = true;
-    }
-    const marker = video.closest('[data-product-type="clips"], [data-media-type="reel"]');
+    const marker = video.closest(clipMarker);
+    if (!article) return Boolean(marker && !marker.closest(protectedArea));
+    const type = timestamp(article);
+    if (type === 'post') return false;
     if (marker && article.contains(marker)) return true;
     // Ambiguous carousels are left alone unless a player is marked explicitly.
-    return identified && article.querySelectorAll('video').length === 1;
+    return type === 'reel' && article.querySelectorAll('video').length === 1;
   }
 
-  function shortLink(href) {
-    let url;
-    try { url = new URL(href, 'https://www.youtube.com'); } catch { return false; }
-    return url.protocol === 'https:' && /(^|\.)youtube\.com$/i.test(url.hostname) &&
-      /^\/shorts\/[\w-]+\/?$/i.test(url.pathname);
+  function reelTile(link) {
+    return permalink(link.getAttribute('href')) === 'reel' &&
+      !link.closest(protectedArea) && Boolean(link.querySelector(preview));
   }
 
-  function isShort(video) {
-    if (video.closest('ytd-reel-video-renderer, ytd-reel-item-renderer, ytm-reel-item-renderer, ' +
-      'ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2, yt-shorts-lockup-view-model')) return true;
-    const playerLink = video.closest('a[href]');
-    if (playerLink) return shortLink(playerLink.getAttribute('href'));
-    // Hover playback can be a sibling of the thumbnail link. A Shorts link
-    // elsewhere in a title, description or neighboring card is insufficient.
-    const card = video.closest('ytd-rich-item-renderer, ytd-video-renderer, yt-lockup-view-model, ' +
-      'ytm-video-with-context-renderer, ytd-compact-video-renderer');
-    if (!card || card.querySelectorAll('video').length !== 1) return false;
-    const link = card.querySelector('a#thumbnail[href], a.yt-lockup-view-model__content-image[href]');
-    return Boolean(link && shortLink(link.getAttribute('href')));
+  function standaloneTile(link) {
+    // Collapse a one-item cell with the thumbnail. Never climb into a mixed
+    // grid, a second link, an article, or controls belonging to another post.
+    const cell = link.closest('[role="gridcell"], [role="listitem"], li, figure');
+    if (cell && cell.querySelectorAll('a[href]').length === 1 && !cell.querySelector(comments) &&
+        [...cell.querySelectorAll(preview)].every(node => link.contains(node))) return cell;
+    let tile = link;
+    while (tile.parentElement?.matches('div:not([role]), [role="presentation"], [role="gridcell"], ' +
+      '[role="listitem"], li, figure') && tile.parentElement.children.length === 1) {
+      tile = tile.parentElement;
+      if (tile.matches('li, figure, [role="gridcell"], [role="listitem"]')) break;
+    }
+    return tile;
+  }
+
+  function collectReels() {
+    const items = new Set();
+    const articles = [...document.querySelectorAll(postSelector)];
+    for (const article of articles) {
+      if (article.closest(protectedArea) || article.querySelector(comments + ', ' + postSelector)) continue;
+      const type = timestamp(article);
+      if (type === 'post') continue;
+      const links = [...article.querySelectorAll('a[href]')].filter(link =>
+        !link.closest(protectedArea) && link.querySelector(preview) && permalink(link.getAttribute('href')));
+      // Some profile grids are a single <article> with many independent tiles.
+      // Never collapse the grid merely because one thumbnail links to a Reel.
+      if (!type && links.length > 1) {
+        for (const link of links) if (reelTile(link)) items.add(standaloneTile(link));
+        continue;
+      }
+      if (links.some(link => !reelTile(link)) || article.querySelectorAll('video').length > 1) continue;
+      const media = [...article.querySelectorAll(preview)].filter(node => !node.closest(protectedArea));
+      if (!media.length) continue;
+      const marked = article.matches(clipMarker) || article.querySelector(clipMarker);
+      // Without a canonical destination, keep a video in place and use its
+      // player-only cover. A timestamp or a linked thumbnail confirms a Reel.
+      if (type === 'reel' || (links.length && media.every(node => links[0].contains(node))) ||
+          (marked && !article.querySelector('video')))
+        items.add(article);
+    }
+    for (const link of document.querySelectorAll('a[href*="/reel/" i], a[href*="/reels/" i]')) {
+      if (link.closest(postSelector) || !reelTile(link)) continue;
+      items.add(standaloneTile(link));
+    }
+    const onlyClips = items.size > 0 && articles.every(node => items.has(node)) &&
+      !document.querySelector('a[href*="/p/"] :is(img,video,picture)');
+    return { items, onlyClips };
   }
 
   function inView(video) {
@@ -142,7 +188,7 @@
     const logo = document.createElement('div');
     logo.className = 'grass-logo';
     const icon = document.createElement('img');
-    icon.src = chrome.runtime.getURL('icon.svg');
+    icon.src = (globalThis.browser ?? chrome).runtime.getURL('icon.svg');
     icon.alt = '';
     logo.append(icon);
     const [first, second] = jokes[nextJoke];
@@ -205,7 +251,7 @@
       shadow.append(message(shadow, text, open));
     } else {
       const icon = document.createElement('img');
-      icon.src = chrome.runtime.getURL('icon.svg');
+      icon.src = (globalThis.browser ?? chrome).runtime.getURL('icon.svg');
       icon.alt = '';
       const label = document.createElement('b');
       label.textContent = cover.ariaLabel;
@@ -223,6 +269,11 @@
 
   function monitor(service, sync, open) {
     const youtube = service === 'youtube';
+    const layout = youtube ? globalThis.grassShorts.filter() :
+      globalThis.grassLayout('data-grass-hidden-reel', collectReels);
+    const identify = youtube ? globalThis.grassShorts.isShort : isReel;
+    const relevant = mediaSelector + ', ' + (youtube ? globalThis.grassShorts.elements :
+      [postSelector, preview, comments, 'button', '[role="gridcell"]'].join(', '));
     const items = new Map();
     let frame = 0;
     let watching = false;
@@ -230,12 +281,21 @@
       if (!frame) frame = requestAnimationFrame(() => { frame = 0; sync(); });
     };
     const resize = new ResizeObserver(schedule);
+    const layoutChanged = () => {
+      layout.invalidate();
+      schedule();
+    };
     const changes = new MutationObserver(records => {
       for (const record of records) {
-        if (record.type === 'attributes') return schedule();
+        const element = record.target.nodeType === 1 ? record.target : record.target.parentElement;
+        if (youtube && element?.closest(globalThis.grassShorts.tab)) return layoutChanged();
+        if (record.type === 'attributes') {
+          if (youtube && (record.attributeName === 'aria-label' || record.attributeName === 'title')) continue;
+          return layoutChanged();
+        }
         for (const node of [...record.addedNodes, ...record.removedNodes]) {
-          if (node.nodeType === 1 && (node.matches(mediaSelector) || node.querySelector(mediaSelector)))
-            return schedule();
+          if (node.nodeType === 1 && (node.matches(relevant) || node.querySelector(relevant)))
+            return layoutChanged();
         }
       }
     });
@@ -244,6 +304,7 @@
       watching = false;
       changes.disconnect();
       resize.disconnect();
+      layout.stop();
       window.removeEventListener('scroll', schedule, true);
       window.removeEventListener('resize', schedule);
       cancelAnimationFrame(frame);
@@ -255,14 +316,17 @@
       if (!watching) {
         watching = true;
         changes.observe(document, {
-          childList: true, subtree: true, attributes: true,
-          attributeFilter: ['href', 'src', 'role', 'data-media-type', 'data-product-type'],
+          childList: true, subtree: true, attributes: true, characterData: youtube,
+          attributeFilter: youtube ? ['href', 'src', 'role', 'is-shorts', 'tab-title', 'pivot-identifier', 'title', 'aria-label'] :
+            ['href', 'src', 'role', 'data-media-type', 'data-product-type', 'aria-label', 'data-testid'],
         });
         window.addEventListener('scroll', schedule, { capture: true, passive: true });
         window.addEventListener('resize', schedule);
       }
+      if (reason) layout.update();
+      else layout.stop();
       const videos = [...document.querySelectorAll('video')];
-      const players = new Set(videos.filter(youtube ? isShort : isReel));
+      const players = new Set(videos.filter(video => layout.hidden(video) || identify(video)));
       for (const [video, item] of items) {
         if (players.has(video)) continue;
         resize.unobserve(video);
@@ -285,6 +349,11 @@
           continue;
         }
         if (!video.paused) video.pause();
+        if (layout.hidden(video)) {
+          item.cover?.remove();
+          item.cover = null;
+          continue;
+        }
         if (!item.cover || item.cover.lang !== text.language || item.reason !== reason) {
           item.cover?.remove();
           item.reason = reason;
@@ -302,11 +371,12 @@
       // A feed made up solely of covered players cannot consume the timer.
       // Ordinary browsing and mixed feeds still count in entire-site mode.
       const blockedOnly = focus && reason === 'fixed' && players.size > 0 &&
-        [...players].some(inView) && !videos.some(video => !players.has(video) && inView(video));
+        (layout.onlyClips || [...players].some(inView)) &&
+        !videos.some(video => !players.has(video) && inView(video));
       return { active, blockedOnly };
     }
     return { update, stop, get covered() { return [...items.values()].some(item => item.cover); } };
   }
 
-  globalThis.grassReels = { monitor, permalink, shortLink, message };
+  globalThis.grassReels = { monitor, permalink, message };
 })();

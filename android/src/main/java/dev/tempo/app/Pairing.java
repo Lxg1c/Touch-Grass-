@@ -11,6 +11,8 @@ final class Pairing {
     static final String TOKEN = "token";
     static final String ORIGIN = "origin";
     static final String RULES = "rules";
+    static final String CHROME_GUARD = "chromeGuard";
+    static final String OTHER_BROWSERS_GUARD = "otherBrowsersGuard";
     final SharedPreferences prefs;
     final String deviceId;
 
@@ -20,6 +22,14 @@ final class Pairing {
             deviceId = prefs.getString("device", UUID.randomUUID().toString());
             if (!prefs.contains("device")) prefs.edit().putString("device", deviceId).apply();
         }
+    }
+
+    boolean chromeGuard() {
+        return prefs.getBoolean(CHROME_GUARD, false);
+    }
+
+    boolean otherBrowsersGuard() {
+        return prefs.getBoolean(OTHER_BROWSERS_GUARD, false);
     }
 
     Endpoint current() {

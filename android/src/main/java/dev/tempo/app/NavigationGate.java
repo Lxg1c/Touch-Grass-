@@ -64,7 +64,8 @@ final class NavigationGate {
     boolean ready(String id, AppRules.Mode action, long now) {
         return id.equals(app) && now >= nextAction && !sentHome
                 && (action == AppRules.Mode.ALL || (!sentBack &&
-                (action == AppRules.Mode.SHORTS || action == AppRules.Mode.REELS)));
+                (action == AppRules.Mode.SHORTS || action == AppRules.Mode.REELS
+                        || action == AppRules.Mode.PAGE)));
     }
 
     boolean claim(String id, AppRules.Mode action, long now) {

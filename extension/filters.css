@@ -1,0 +1,11 @@
+/* Only marked cards are collapsed. Removing the marker restores every
+   original display rule, even when the site recycles a card while scrolling. */
+[data-grass-hidden-short], [data-grass-hidden-reel] {
+  display: none !important;
+}
+
+/* Let later videos fill gaps in YouTube's older nested flex rows. */
+ytd-rich-grid-renderer:has(ytd-rich-grid-row [data-grass-hidden-short]) ytd-rich-grid-row,
+ytd-rich-grid-renderer:has(ytd-rich-grid-row [data-grass-hidden-short]) ytd-rich-grid-row > #contents {
+  display: contents !important;
+}

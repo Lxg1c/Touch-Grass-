@@ -14,7 +14,9 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -32,7 +34,7 @@ final class UsageMonitor {
     private boolean watchingGrant;
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private final SharedPreferences.OnSharedPreferenceChangeListener preferences =
-            (prefs, key) -> refreshPairing();
+            (prefs, key) -> preferenceChanged(key);
     private final Runnable tick = this::refresh;
     private final Runnable timeout = this::connectionTimedOut;
     private final MediaMonitor media;
@@ -63,6 +65,24 @@ final class UsageMonitor {
 
     boolean guardConnected() {
         return guard != null;
+    }
+
+    private void preferenceChanged(String key) {
+        if (Pairing.CHROME_GUARD.equals(key) || Pairing.OTHER_BROWSERS_GUARD.equals(key)) {
+            if (guard != null) guard.configure(rules);
+        } else {
+            refreshPairing();
+        }
+    }
+
+    Set<String> browserPackages() {
+        if (endpoint == null || !endpoint.sameAs(pairing.current())) return Collections.emptySet();
+        return BrowserAddress.enabled(pairing.chromeGuard(), pairing.otherBrowsersGuard());
+    }
+
+    boolean browserGuard(String id) {
+        return endpoint != null && BrowserAddress.allowed(id, pairing.chromeGuard(), pairing.otherBrowsersGuard())
+                && endpoint.sameAs(pairing.current());
     }
 
     boolean mediaConnected() {

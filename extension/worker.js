@@ -1,18 +1,22 @@
-import { isDashboard, parseOrigin, permission, request, webRules } from './connection.mjs';
+import { browserInfo, isDashboard, parseOrigin, permission, request, webRules } from './connection.mjs';
 import { Tracker } from './tracker.mjs';
 import { ProfileBudget } from './budget.mjs';
 
-const local = chrome.storage.local;
-const settings = chrome.runtime.getURL('options.html');
-const agent = navigator.userAgent;
-const browser = /Edg\//.test(agent) ? 'Edge' : navigator.brave ? 'Brave' :
-  /OPR\//.test(agent) ? 'Opera' : /Vivaldi\//.test(agent) ? 'Vivaldi' : 'Chrome';
-const browserId = browser.toLowerCase();
-const system = /Mac/.test(navigator.platform) ? 'macOS' :
-  /Win/.test(navigator.platform) ? 'Windows' : 'Linux';
+const api = globalThis.browser ?? chrome;
+const local = api.storage.local;
+const settings = api.runtime.getURL('options.html');
+const { id: browserId, label } = browserInfo(navigator);
+
+function openSettings() {
+  if (/Android/i.test(navigator.userAgent) || !api.runtime.openOptionsPage)
+    return api.tabs.create({ url: settings });
+  return api.runtime.openOptionsPage();
+}
 
 const ready = (async () => {
-  await local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+  // setAccessLevel is Chromium-specific. Only trusted extension pages ever
+  // request the key. Content scripts receive a filtered rule snapshot.
+  await local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' });
   const saved = await local.get(['config', 'deviceId', 'rules', 'blocked', 'language', 'profileBudget']);
   saved.profile = new ProfileBudget(saved.profileBudget);
   saved.persisted = JSON.stringify(saved.profileBudget);
@@ -50,7 +54,7 @@ const tracker = new Tracker((active, previous) => ordered(async () => {
     return { status: state.blocked ? 'limit' : 'ok', rules: state.rules, language: saved.language };
   }
   // Idle and exempt pages need rule updates, but must not start a lease.
-  const body = active || previous ? { device_id: deviceId, name: browser + ' · ' + system, active } : undefined;
+  const body = active || previous ? { device_id: deviceId, name: label, active } : undefined;
   try {
     const result = await request(config, body, browserId);
     const blocked = result.status === 'limit';
@@ -70,7 +74,7 @@ const tracker = new Tracker((active, previous) => ordered(async () => {
   }
 }));
 
-chrome.runtime.onConnect.addListener(port => {
+api.runtime.onConnect.addListener(port => {
   if (port.name !== 'tempo:player' || !port.sender?.tab ||
       !/^https:\/\/([\w-]+\.)*(youtube(-nocookie)?|instagram|tiktok)\.com\//i.test(port.sender.url)) return;
   // Hold a protected page while the host checks its current budget. A cached
@@ -90,14 +94,15 @@ chrome.runtime.onConnect.addListener(port => {
     if (message === 'dashboard') {
       const { config } = await ready;
       if (config && isDashboard(config.origin) && tracker.decision?.status !== 'token')
-        chrome.tabs.create({ url: config.origin });
-      else chrome.runtime.openOptionsPage();
+        api.tabs.create({ url: config.origin });
+      else openSettings();
     }
   });
 });
 
 async function configure(input, sender) {
   const fromSettings = sender.url === settings;
+  const origin = sender.origin ?? (sender.url && new URL(sender.url).origin);
   const language = ['en', 'ru', 'de', 'es'].includes(input.language) ? input.language : null;
   if (input.type === 'profile') {
     const saved = await ready;
@@ -108,15 +113,15 @@ async function configure(input, sender) {
     return { ok: true, state };
   }
   if (input.type === 'status') {
-    if (sender.frameId !== 0 || !isDashboard(sender.origin)) throw new Error('address');
+    if (sender.frameId !== 0 || !isDashboard(origin)) throw new Error('address');
     const { config } = await ready;
-    return { linked: Boolean(config?.token && config.origin === sender.origin &&
+    return { linked: Boolean(config?.token && config.origin === origin &&
       tracker.decision?.status !== 'token') };
   }
   if (input.type === 'language') {
     const saved = await ready;
-    if (!language || (!fromSettings && (sender.frameId !== 0 || !isDashboard(sender.origin) ||
-        saved.config?.origin !== sender.origin))) throw new Error('address');
+    if (!language || (!fromSettings && (sender.frameId !== 0 || !isDashboard(origin) ||
+        saved.config?.origin !== origin))) throw new Error('address');
     if (language !== saved.language) {
       saved.language = language;
       await local.set({ language });
@@ -124,8 +129,8 @@ async function configure(input, sender) {
     }
     return { ok: true };
   }
-  if (!fromSettings && (!isDashboard(sender.origin) || sender.frameId !== 0 ||
-      input.origin !== sender.origin || input.type !== 'link')) throw new Error('address');
+  if (!fromSettings && (!isDashboard(origin) || sender.frameId !== 0 ||
+      input.origin !== origin || input.type !== 'link')) throw new Error('address');
   const saved = await ready;
   const old = saved.config;
   let config = null;
@@ -135,7 +140,7 @@ async function configure(input, sender) {
     const origin = parseOrigin(input.origin);
     if (typeof input.token !== 'string' || !/^[!-~]{1,2048}$/.test(input.token))
       throw new Error('token');
-    if (!await chrome.permissions.contains(permission(origin))) throw new Error('permission');
+    if (!await api.permissions.contains(permission(origin))) throw new Error('permission');
     config = { origin, token: input.token };
     const decision = await request(config, undefined, browserId);
     rules = decision.rules;
@@ -145,7 +150,7 @@ async function configure(input, sender) {
   // browser's original balance for this day. Never upload local history.
   if (!old) await updateProfile(saved, { action: 'pulse', active: false });
   if (old && tracker.sentActive && (!config || old.origin !== config.origin)) {
-    await request(old, { device_id: saved.deviceId, name: browser + ' · ' + system, active: false })
+    await request(old, { device_id: saved.deviceId, name: label, active: false })
       .catch(() => {}); // The host lease also expires if it is unreachable.
   }
   const changes = { config, rules, blocked };
@@ -158,12 +163,12 @@ async function configure(input, sender) {
   tracker.check();
   if (old && !isDashboard(old.origin) &&
       (!config || new URL(old.origin).hostname !== new URL(config.origin).hostname)) {
-    await chrome.permissions.remove(permission(old.origin));
+    await api.permissions.remove(permission(old.origin));
   }
   return { ok: true };
 }
 
-chrome.runtime.onMessage.addListener((message, sender, respond) => {
+api.runtime.onMessage.addListener((message, sender, respond) => {
   if (!['link', 'unlink', 'language', 'status', 'profile'].includes(message?.type)) return;
   ordered(() => configure(message, sender)).then(respond, error => {
     const errorCode = ['token', 'address', 'permission', 'invalid'].includes(error.message) ?
@@ -173,16 +178,16 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   return true;
 });
 
-chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
-chrome.runtime.onInstalled.addListener(async () => {
+api.action.onClicked.addListener(openSettings);
+api.runtime.onInstalled.addListener(async () => {
   // Declarative scripts cover new pages. Also bind to already open players.
-  for (const script of chrome.runtime.getManifest().content_scripts) {
-    for (const tab of await chrome.tabs.query({ url: script.matches })) {
-      if (!script.all_frames && !isDashboard(new URL(tab.url).origin)) continue;
-      await chrome.scripting.executeScript({
-        target: { tabId: tab.id, allFrames: Boolean(script.all_frames) },
-        files: script.js,
-      }).catch(() => {}); // Closed or navigating.
+  for (const script of api.runtime.getManifest().content_scripts) {
+    for (const tab of await api.tabs.query({ url: script.matches }).catch(() => [])) {
+      if (!tab.url || (!script.all_frames && !isDashboard(new URL(tab.url).origin))) continue;
+      const target = { tabId: tab.id, allFrames: Boolean(script.all_frames) };
+      if (script.css?.length)
+        await api.scripting.insertCSS({ target, files: script.css }).catch(() => {});
+      await api.scripting.executeScript({ target, files: script.js }).catch(() => {});
     }
   }
 });

@@ -1,0 +1,53 @@
+{
+  "manifest_version": 3,
+  "name": "Touch Grass!",
+  "description": "Limit YouTube, Instagram and TikTok in this browser, even offline. Sync with your other devices optionally.",
+  "version": "0.6.3",
+  "icons": {
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  },
+  "browser_specific_settings": {
+    "gecko": { "id": "touchgrass@lxg1c.github.io", "strict_min_version": "140.0" },
+    "gecko_android": { "strict_min_version": "140.0" }
+  },
+  "permissions": ["storage", "scripting"],
+  "host_permissions": [
+    "https://*.youtube.com/*",
+    "https://*.youtube-nocookie.com/*",
+    "https://*.instagram.com/*",
+    "https://*.tiktok.com/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "optional_host_permissions": ["https://*/*"],
+  "background": { "scripts": ["worker.js"], "type": "module" },
+  "action": { "default_title": "Touch Grass!" },
+  "web_accessible_resources": [{
+    "resources": ["icon.svg"],
+    "matches": [
+      "https://*.youtube.com/*", "https://*.youtube-nocookie.com/*",
+      "https://*.instagram.com/*", "https://*.tiktok.com/*"
+    ]
+  }],
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.youtube.com/*", "https://*.youtube-nocookie.com/*",
+        "https://*.instagram.com/*", "https://*.tiktok.com/*"
+      ],
+      "css": ["filters.css"],
+      "js": ["labels.js", "policy.js", "shorts.js", "reels.js", "media.js"],
+      "all_frames": true,
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["http://127.0.0.1/*", "http://localhost/*"],
+      "js": ["link.js"],
+      "run_at": "document_start"
+    }
+  ]
+}
