@@ -12,7 +12,9 @@
 | One timer for websites, apps and Android | Desktop app with website limits enabled + paired Android phone |
 | Embedded players, marked feed Reels and per-tab controls with the same shared timer | Optional linked extension |
 
-With the default one-hour shared limit, spending 20 minutes on your phone leaves 40 minutes for all linked devices. Choose whole apps or just Shorts and Reels. You can also block them all day and take a break for 5, 15 or 30 minutes.
+With the default one-hour shared limit, spending 20 minutes on your phone leaves 40 minutes for all linked devices. You can keep regular YouTube videos on that timer, block Shorts even during breaks and leave the rest of Instagram available while blocking Reels.
+
+> **Upgrading from Android 0.5.0?** If a floating YouTube video keeps sending you Home, dismiss the picture-in-picture player and [follow the recovery steps](android/README.md#upgrade-from-050). Version 0.6.0 skips foreground actions when another app might receive them.
 
 <p align="center">
   <img src="docs/dashboard.png" width="68%" alt="Touch Grass! desktop dashboard with a daily countdown and device usage">
@@ -23,23 +25,32 @@ The screenshots show the running dashboard with sample usage data. Choose Englis
 
 ## Choose what counts
 
-Open **Apps & sites** on the host or phone. The three services default to **Entire app**. Choose **No limit** to exclude a service.
+**Daily limit** sets the shared policy. Choose **Daily timer** for 1–1,440 minutes per day or **∞ Always block** to block everything assigned to the timer immediately, including after midnight. Select **Save limit**. You can pause either shared policy for 5, 15 or 30 minutes on all connected devices. **Resume limit** ends the break early. Changing settings keeps today's usage. The counter resets at midnight in the host's local time zone.
 
-Under **Daily limit**, choose **Daily timer** for a budget of 1–1,440 minutes or **∞ Always block**, then select **Save limit**. **Always block** applies immediately to all selected services, sections and apps. It stays on across midnight until you switch back to **Daily timer**. Both modes allow shared breaks. Changing the mode, duration or selection preserves today's usage. The usage counter resets at midnight in the host's local time zone.
+**Apps & sites** sets each service independently. Open it on the host or phone, make your choices and select **Save rules**. YouTube, Instagram and TikTok default to **Daily timer**. A service's own **Always block** and the two short-video switches stay in force during breaks.
 
-| Service | Entire app | Short videos only |
-| --- | --- | --- |
-| YouTube | Site, Android app and YouTube Music, including supported background playback | Shorts only. Regular videos remain available. |
-| Instagram | Site and Android app | Reels pages and full-screen viewers. Android can also cover videos in the home feed. |
-| TikTok | Site and Android app | Use the whole service or turn its limit off. |
+| Service setting | Short-video switch | What follows the shared policy | What stays blocked during a break |
+| --- | --- | --- | --- |
+| **Daily timer** | Off | Whole service | Nothing |
+| **Daily timer** | On | Rest of the service | Shorts or Reels |
+| **Time Shorts only** or **Time Reels only** | Off | Just the selected section | Nothing |
+| **No limit** | On | Nothing | Shorts or Reels |
+| **No limit** | Off | Nothing | Nothing |
+| **Always block** | Hidden | Nothing | Whole service |
 
-<p align="center"><img src="docs/rules.png" width="650" alt="Apps and sites set to Shorts only, Reels only and all of TikTok"></p>
+Use **Always block Shorts** for YouTube and **Always block Reels** for Instagram. Turning one on while timing only that section changes the menu to **No limit** for the rest of the service. To allow a section again, turn off its switch and select **Save rules**. To lift a whole-service block, change that service's menu and save. These are voluntary settings you can change at any time.
 
-- **Android** — Select other installed apps under **Apps & sites**. Enable **Touch Grass! · App limits** in Accessibility settings to count foreground use. When the budget runs out, opening a selected app takes you back to the home screen. Short-video rules use the viewer's accessibility IDs. Detection depends on the app version and can miss embedded clips or new layouts.
+Whole-service YouTube includes YouTube Music and supported background playback. TikTok has only whole-service choices. Extra Android and desktop apps follow the shared policy.
+
+<p align="center"><img src="docs/rules.png" width="650" alt="Apps and sites controls for YouTube, Instagram and TikTok"></p>
+
+- **Android** — Select extra apps under **Other Android apps**. Enable **Touch Grass! · App limits** in Accessibility settings to count foreground use. A whole-app block can return you Home. When only Shorts or Reels is blocked, a visible lock can intercept taps on that tab in portrait mode. Other tabs stay usable. If a clip opens another way, Touch Grass! can go Back from a recognized viewer. [See how Android identifies the tab](android/README.md#shorts-and-reels-tabs).
 - **Windows** — Choose an EXE or enter its exact process name, such as `Discord.exe`. The app uses the filename only. No binary is uploaded. At the limit, Touch Grass! minimizes the selected foreground window.
 - **macOS** — Enter a bundle identifier, for example `com.hnc.Discord`. Find one with `mdls -name kMDItemCFBundleIdentifier -raw /Applications/Discord.app`. Touch Grass! hides the selected foreground application at the limit.
 
 Desktop application choices apply only on the machine running the Rust host. Minimizing or hiding a window preserves unsaved work and may leave background audio running. System tools, browsers and terminals are excluded from the program picker. Use the website control below for browsers.
+
+**Android window checks in 0.6.0** — Touch Grass! checks for one active, focused, full-size app window before sending Home or Back. A floating picture-in-picture (PiP) player cannot trigger either action. A clearly identified full-size app underneath it keeps its own rules. Split screen and ambiguous windows can bypass foreground limits. **Background YouTube** can still count or pause supported playback separately. See [Android window checks](android/README.md#window-checks-and-picture-in-picture).
 
 ### Websites without an extension
 
@@ -49,9 +60,16 @@ Open **This browser → Enable without an extension** in the desktop dashboard. 
 - **macOS** — Allow Accessibility for the host if requested by macOS, then reload the dashboard. For a supported browser exposing its active document address, such as Safari or Chrome, the app hides the browser at the limit. Other windows of that browser may also hide. Native macOS protection does not control background audio.
 - **Scope** — The app recognizes YouTube, Instagram and TikTok by the active document URL. Shorts and Reels rules cover their dedicated pages. In-feed players, embedded videos and some browser layouts need the optional extension. A page may briefly appear while the app checks it.
 
-**Instagram on Android** — Under **Reels only**, detected active video posts in the home feed also count. When blocked, a visual cover hides the video while you can still scroll. It does **not** mute or stop the player. Detection varies by device and Instagram version. An ordinary video post may also be covered.
+**Instagram on Android** — **Time Reels only** includes detected active video posts in the home feed. **Always block Reels** covers these posts even during a break. Each card follows the video as you scroll, starting at its visible top edge and covering any author header drawn over it. The card leaves the toolbar, Stories strip and bottom navigation clear. Playback and audio may continue underneath. Instagram can identify ordinary videos the same way as Reels, so both may be covered.
 
 **Instagram in the browser** — The extension identifies Reels by post links and player metadata. It pauses and covers each detected player while leaving comments and other posts available. Unmarked clips can go undetected.
+
+<p align="center">
+  <img src="docs/reel-android.png" width="290" alt="Android feed cover with the grass logo and a reminder that tea is getting cold">
+  <img src="docs/reel-web.png" width="164" alt="Browser feed cover with a joke about the outdoors being ad-free and a link to settings">
+</p>
+
+The Android and browser cards above use the Russian interface. The browser card opens settings through the green button. The Android card lets touches pass through so the feed still scrolls.
 
 ## What to install
 
@@ -65,7 +83,7 @@ Open **This browser → Enable without an extension** in the desktop dashboard. 
 
 **Use one host per shared budget.** Keep it awake and online for synchronization. Each independent desktop host and standalone extension has a separate timer. To share time with another computer, link its extension to the same host over private HTTPS. The host listens only on loopback. Use a USB cable for a quick Android test or a private HTTPS connection for everyday use.
 
-**Preview 0.5.0.** The desktop builds lack publisher signatures and the Mac archives are not notarized. The Android APK uses a temporary debug certificate. A different build may require uninstalling the previous APK first, which removes its saved connection. Verify downloads against `SHA256SUMS.txt` from the same release.
+**Preview 0.6.0.** The desktop builds lack publisher signatures and the Mac archives are not notarized. The Android APK uses a temporary debug certificate. A different build may require uninstalling the previous APK first, which removes its saved connection. Verify downloads against `SHA256SUMS.txt` from the same release.
 
 ## Quick start
 
@@ -106,9 +124,9 @@ adb reverse tcp:38765 tcp:38767
 1. On the computer, select **+ → Start USB pairing**.
 2. Within 90 seconds, open Touch Grass! on the phone and tap **Pair via USB**. The first successful claim closes pairing.
 3. In the phone dashboard, open **Settings → Phone protection**. Each service shows **Running**, **Off** or **Stopped**. Follow the instructions shown for the features you need. You can enable either service independently.
-4. For app and short-video rules, enable **Touch Grass! · App limits** in Android Accessibility settings. This powerful permission lets an accessibility service inspect the active window and perform navigation. Touch Grass! matches packages and viewer identifiers locally.
+4. For app and short-video rules, enable **Touch Grass! · App limits** in Android Accessibility settings. This permission lets the service inspect windows, display overlays and navigate. It checks app and view identifiers, screen bounds and, for the Shorts button, accessibility labels in YouTube's navigation bar. These checks run locally. [Read about privacy and detection limits](android/README.md#privacy-and-limitations).
 5. For background YouTube playback, grant **Notification access** to **Touch Grass!**. Android requires it to observe and pause other apps' [media sessions](https://developer.android.com/reference/android/media/session/MediaSessionManager). The app ignores notification contents. See [permission troubleshooting](android/README.md#permission-troubleshooting) if a switch is unavailable.
-6. Return to the dashboard, start a YouTube video in **Entire app** mode and check **Devices** on the host. With both services enabled, the phone still counts as a single device.
+6. Set YouTube to **Daily timer**, play a regular video with time remaining and check **Devices** on the host. With both services enabled, the phone still counts as a single device.
 
 Leave the cable connected for USB sync. Repeat the reverse command after reconnecting. To remove the forwarding rule run `adb reverse --remove tcp:38765`. Disconnect in the app before unplugging if you want to stop enforcing the limit. See [Android setup](android/README.md).
 
@@ -116,7 +134,7 @@ Leave the cable connected for USB sync. Repeat the reverse command after reconne
 
 ### Update or remove Touch Grass!
 
-- **Upgrade** — Stop the old host and run the new Windows installer or replace the portable host. Reload the extension in each browser profile. If you used a separate extension folder, update its files first. Install the new Android APK over the old one if the signing key matches, then check **Settings → Phone protection**. Upgrade all components before using **Always block**.
+- **Upgrade** — Stop the old host and run the new Windows installer or replace the portable host. Reload the extension in each browser profile. If you used a separate extension folder, update its files first. [Upgrade Android](android/README.md#upgrade-from-050) and check **Settings → Phone protection**. Update all linked components to 0.6.0 before saving independent blocks.
 - **Uninstall on Windows** — Remove the extension in each browser and choose **Exit** in the tray. Open **Windows Settings → Apps → Installed apps → Touch Grass! → Uninstall**. Setup preserves your data in `%LOCALAPPDATA%\Tempo`. For the portable version, delete the EXE after exiting.
 
 ## Connect without a cable
@@ -136,9 +154,9 @@ Use the resulting HTTPS origin with no path. Restrict access to your own devices
 
 ## Check the shared limit
 
-1. Choose a one-minute limit on a fresh budget. Play a video on Android. The desktop timer should drop even when the desktop browser is idle.
-2. Once time runs out, start a desktop video. It should pause. Click **5 min**, **15 min** or **30 min** to allow playback everywhere without spending the budget. Press play again.
-3. Click **Resume limit** to end the break early. If the budget is exhausted the players should pause again. Restore your preferred daily limit.
+1. Choose a one-minute **Daily timer** on a fresh budget. Set YouTube to **Daily timer**, turn on **Always block Shorts** and save. Play a regular video on Android. The desktop timer should drop even when the desktop browser is idle.
+2. Once time runs out, open a regular video in a protected desktop browser. It should be blocked. Click **5 min**, **15 min** or **30 min** on the dashboard and press play again. Regular videos should be available without spending the budget. A dedicated Shorts page should still be blocked.
+3. Click **Resume limit** to end the break early. An exhausted budget should block regular videos again. Restore your preferred limit and rules.
 
 ## How counting works
 

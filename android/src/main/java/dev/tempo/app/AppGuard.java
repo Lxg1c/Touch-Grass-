@@ -8,20 +8,23 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
+import android.graphics.Point;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
-/** Optional, user-enabled foreground enforcement. Never read text or input events. */
+/** Optional foreground enforcement. Only the Shorts navigation label needs a string match. */
 public final class AppGuard extends AccessibilityService {
     private static final String[] SHORTS = {
             "reel_player_page_container", "reel_recycler", "reel_watch_player", "reel_watch_fragment_root"
@@ -29,27 +32,33 @@ public final class AppGuard extends AccessibilityService {
     private static final String[] REELS = {"clips_viewer_view_pager", "clips_viewer_pager"};
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable scan = this::inspect;
-    private final Runnable retryHome = this::retryWholeApp;
+    private final Runnable exit = this::verifyAndExit;
+    private final NavigationGate navigation = new NavigationGate();
     private UsageMonitor monitor;
     private AppRules rules = AppRules.NONE;
     private Set<String> selected = Collections.emptySet();
     private Match matching;
     private ReelCover cover;
-    private long coverAfter;
-    private long nextExit;
+    private TabLock tab;
+    private boolean tabConfirmed;
+    private Match pending;
+    private AppRules.Mode pendingAction;
     private long nextScan;
     private long launchUntil;
-    private boolean triedBack;
     private static final class Match {
         final String id;
+        final int window;
+        final AppRules.Mode screen;
         final List<Rect> areas;
 
-        Match(String id) {
-            this(id, Collections.emptyList());
+        Match(String id, int window, AppRules.Mode screen) {
+            this(id, window, screen, Collections.emptyList());
         }
 
-        Match(String id, List<Rect> areas) {
+        Match(String id, int window, AppRules.Mode screen, List<Rect> areas) {
             this.id = id;
+            this.window = window;
+            this.screen = screen;
             this.areas = areas;
         }
 
@@ -58,12 +67,14 @@ public final class AppGuard extends AccessibilityService {
         }
 
         boolean sameScreen(Match other) {
-            return other != null && id.equals(other.id) && feed() == other.feed();
+            return other != null && id.equals(other.id) && window == other.window
+                    && screen == other.screen && feed() == other.feed();
         }
     }
 
     private final BroadcastReceiver display = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
+            cancelExit();
             clearCover();
             if (monitor != null && !selected.isEmpty()) rescan();
         }
@@ -79,6 +90,7 @@ public final class AppGuard extends AccessibilityService {
         // Always query the current root instead of retaining a previous window.
         if (Build.VERSION.SDK_INT >= 33) setCacheEnabled(false);
         cover = new ReelCover(this);
+        tab = new TabLock(this);
         monitor = UsageMonitor.get(this);
         IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         filter.addAction(Intent.ACTION_SCREEN_ON);
@@ -100,18 +112,19 @@ public final class AppGuard extends AccessibilityService {
             // An empty package filter means ALL apps. Use a harmless sentinel instead.
             info.packageNames = selected.isEmpty()
                     ? new String[]{getPackageName()} : selected.toArray(new String[0]);
-            boolean viewers = selected.stream().anyMatch(id -> rules.mode(id) != AppRules.Mode.ALL);
+            info.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+                    | AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
+            boolean viewers = selected.stream().anyMatch(id -> rules.viewer(id) != AppRules.Mode.OFF);
             info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-                    | (viewers ? AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED : 0)
-                    | (rules.mode(AppRules.INSTAGRAM) == AppRules.Mode.REELS ? AccessibilityEvent.TYPE_VIEW_SCROLLED : 0);
-            info.notificationTimeout = 35;
+                    | (viewers ? AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+                            | AccessibilityEvent.TYPE_VIEW_SELECTED | AccessibilityEvent.TYPE_VIEW_CLICKED : 0)
+                    | (rules.viewer(AppRules.INSTAGRAM) == AppRules.Mode.REELS ? AccessibilityEvent.TYPE_VIEW_SCROLLED : 0);
+            info.notificationTimeout = 0;
             setServiceInfo(info);
         }
         main.removeCallbacks(scan);
-        main.removeCallbacks(retryHome);
+        cancelExit();
         matching = null;
-        nextExit = 0;
-        triedBack = false;
         if (!selected.isEmpty()) rescan();
         if (monitor != null) monitor.refresh();
     }
@@ -129,11 +142,15 @@ public final class AppGuard extends AccessibilityService {
         String id = event.getPackageName().toString();
         if (!selected.contains(id)) return;
         if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
-                && rules.mode(id) == AppRules.Mode.ALL) return;
+                && rules.viewer(id) == AppRules.Mode.OFF) return;
         if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
             if (!AppRules.INSTAGRAM.equals(id)) return;
-            clearCover();
-            coverAfter = SystemClock.uptimeMillis() + 100;
+            // Track the frame through the scroll instead of uncovering it until scrolling stops.
+            nextScan = Math.min(nextScan, SystemClock.uptimeMillis() + 16);
+        } else if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SELECTED
+                || event.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            nextScan = 0;
+            launchUntil = SystemClock.uptimeMillis() + 500;
         } else if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             clearCover();
             nextScan = 0;
@@ -149,28 +166,28 @@ public final class AppGuard extends AccessibilityService {
     }
 
     boolean active() {
-        return matching != null;
+        return matching != null && rules.charge(matching.id, matching.screen);
     }
 
     private void inspect() {
         if (monitor == null) return;
+        tabConfirmed = false;
         Match current = matchForeground();
+        if (!tabConfirmed) tab.clear();
         boolean changed = current == null ? matching != null : !current.sameScreen(matching);
+        boolean wasActive = active();
         matching = current;
-        if (current == null || !current.feed() || !monitor.blockedNow()) clearCover();
-        else if (!changed) showCover(current);
         if (changed) {
-            main.removeCallbacks(retryHome);
-            triedBack = false;
-            nextExit = 0;
-            monitor.foregroundChanged();
+            cancelExit();
+            if (wasActive != active()) monitor.foregroundChanged();
         }
-        nextScan = SystemClock.uptimeMillis() + (cover.visible() ? 80 : 160);
+        enforce();
+        nextScan = SystemClock.uptimeMillis() + (cover.visible() ? 32 : 60);
         // A warm launch can produce no window event at all. Keep a low-rate local
         // fallback while unlocked, even after the launcher becomes visible.
         if (!selected.isEmpty() && interactive()) {
-            long delay = current != null && current.feed() ? 140
-                    : SystemClock.uptimeMillis() < launchUntil ? 180
+            long delay = tab.visible() || cover.visible() ? 110
+                    : SystemClock.uptimeMillis() < launchUntil ? 80
                     : current != null ? 500 : monitor.blockedNow() ? 320 : 1000;
             main.postDelayed(scan, delay);
         }
@@ -179,7 +196,7 @@ public final class AppGuard extends AccessibilityService {
     private Match matchForeground() {
         try {
             return readForeground();
-        } catch (IllegalStateException | SecurityException windowGone) {
+        } catch (IllegalArgumentException | IllegalStateException | SecurityException windowGone) {
             // A service disconnect or an app switch can invalidate a previously visible node.
             clearCover();
             return null;
@@ -194,21 +211,82 @@ public final class AppGuard extends AccessibilityService {
                 ? getRootInActiveWindow(0) : getRootInActiveWindow();
         if (root == null) return null;
         try {
-            if (!root.isVisibleToUser() || root.getPackageName() == null) return null;
+            if (!root.isVisibleToUser() || root.getPackageName() == null || !eligibleWindow(root)) return null;
             String id = root.getPackageName().toString();
-            if (!selected.contains(id)) return null;
-            switch (rules.mode(id)) {
-                case ALL: return new Match(id);
-                case SHORTS: return viewer(root, id, SHORTS) ? new Match(id) : null;
-                case REELS:
-                    if (viewer(root, id, REELS)) return new Match(id);
-                    List<Rect> areas = InstagramFeed.visibleVideos(root);
-                    return areas.isEmpty() ? null : new Match(id, areas);
-                default: return null;
+            if (id.isEmpty()) return null;
+            if (!selected.contains(id)) {
+                // A verified, unrelated foreground app ends the previous visit,
+                // even if its player is still visible as an inactive PiP.
+                navigation.observe(null, false);
+                return null;
             }
+            int window = root.getWindowId();
+            AppRules.Mode viewer = rules.viewer(id);
+            if (viewer != AppRules.Mode.OFF) {
+                if (viewer(root, id, viewer == AppRules.Mode.SHORTS ? SHORTS : REELS)) {
+                    tab.clear();
+                    navigation.observe(id, true);
+                    return new Match(id, window, viewer);
+                }
+                if (rules.restriction(id, viewer, monitor.blockedNow()) == viewer) {
+                    Rect target = TabLock.find(root, id);
+                    if (target != null) {
+                        tab.show(window, target, id, () -> {
+                            if (monitor != null) monitor.exited(id, viewer);
+                        });
+                        tabConfirmed = true;
+                    }
+                }
+                if (viewer == AppRules.Mode.REELS) {
+                    List<Rect> areas = InstagramFeed.visibleVideos(root);
+                    if (!areas.isEmpty()) {
+                        navigation.observe(id, false);
+                        return new Match(id, window, viewer, areas);
+                    }
+                }
+            }
+            navigation.observe(id, false);
+            AppRules.Mode mode = rules.mode(id);
+            return mode == AppRules.Mode.ALL || mode == AppRules.Mode.ALWAYS
+                    ? new Match(id, window, AppRules.Mode.ALL) : null;
         } finally {
             root.recycle();
         }
+    }
+
+    // getRootInActiveWindow can point at a floating YouTube player even
+    // after another app gained focus. Only inspect window metadata here.
+    @SuppressWarnings("deprecation")
+    private boolean eligibleWindow(AccessibilityNodeInfo root) {
+        Point display = new Point();
+        getSystemService(WindowManager.class).getDefaultDisplay().getRealSize(display);
+        Rect rootBounds = new Rect();
+        root.getBoundsInScreen(rootBounds);
+        if (!fullSize(display, rootBounds)) return false;
+        List<AccessibilityWindowInfo> windows = getWindows();
+        if (windows == null || windows.isEmpty()) return false;
+        try {
+            int rootId = root.getWindowId();
+            NavigationGate.WindowCheck check = new NavigationGate.WindowCheck(rootId);
+            Rect windowBounds = new Rect();
+            for (AccessibilityWindowInfo window : windows) {
+                if (window == null || window.getType() == AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER) {
+                    return false;
+                }
+                check.add(window.getId(), window.getType() == AccessibilityWindowInfo.TYPE_APPLICATION,
+                        window.isActive(), window.isFocused(), window.isInPictureInPictureMode());
+                if (window.getId() == rootId) window.getBoundsInScreen(windowBounds);
+            }
+            return check.eligible(rootBounds.equals(windowBounds)) && fullSize(display, windowBounds);
+        } finally {
+            if (Build.VERSION.SDK_INT < 33) {
+                for (AccessibilityWindowInfo window : windows) if (window != null) window.recycle();
+            }
+        }
+    }
+
+    private static boolean fullSize(Point display, Rect bounds) {
+        return NavigationGate.fullSize(display.x, display.y, bounds.left, bounds.top, bounds.right, bounds.bottom);
     }
 
     @SuppressWarnings("deprecation")
@@ -232,57 +310,57 @@ public final class AppGuard extends AccessibilityService {
         return false;
     }
 
-    // A rapid reopen can skip the transition through the launcher entirely.
-    // Retry locally only while the same whole-app screen is still blocked.
-    private void retryWholeApp() {
-        if (monitor != null && matching != null
-                && BlockCache.retryHome(monitor.blockedNow(), rules.mode(matching.id))) {
-            leaveIfStillMatching();
-        }
+    private void cancelExit() {
+        main.removeCallbacks(exit);
+        pending = null;
     }
 
-    AppRules.Mode leaveIfStillMatching() {
-        long now = SystemClock.elapsedRealtime();
-        if (matching == null) return AppRules.Mode.OFF;
+    void enforce() {
+        AppRules.Mode action = monitor == null || matching == null ? AppRules.Mode.OFF
+                : rules.restriction(matching.id, matching.screen, monitor.blockedNow());
+        if (pending != null && pendingAction != action) cancelExit();
+        if (action == AppRules.Mode.REELS && matching.feed()) {
+            cover.show(matching.areas);
+            return;
+        }
+        if (cover != null) cover.clear();
+        if (action == AppRules.Mode.OFF || pending != null
+                || !navigation.ready(matching.id, action, SystemClock.elapsedRealtime())) return;
+        boolean youtube = action == AppRules.Mode.ALL && AppRules.YOUTUBE.equals(matching.id);
+        if (youtube) monitor.pauseYouTube();
+        pending = matching;
+        pendingAction = action;
+        main.postDelayed(exit, youtube ? 350 : action == AppRules.Mode.ALL ? 100 : 0);
+    }
+
+    private void verifyAndExit() {
+        Match expected = pending;
+        pending = null;
+        if (monitor == null || expected == null || !expected.sameScreen(matching)) return;
+        if (pendingAction != rules.restriction(expected.id, expected.screen, monitor.blockedNow())) return;
+        if (!new AppPicker(this).allowed(expected.id)) return;
+        boolean home = pendingAction == AppRules.Mode.ALL;
+        if (home && AppRules.YOUTUBE.equals(expected.id) && monitor.youtubePlaying()) return;
         Match current = matchForeground();
-        if (!matching.sameScreen(current)) {
-            clearCover();
-            return AppRules.Mode.OFF;
+        if (!expected.sameScreen(current) || !navigation.claim(expected.id, pendingAction,
+                SystemClock.elapsedRealtime())) return;
+        // Never repeat Home on the same visit, even if Android rejected the
+        // action. A viewer restriction can only go Back, never Home.
+        if (performGlobalAction(home ? GLOBAL_ACTION_HOME : GLOBAL_ACTION_BACK)) {
+            monitor.exited(expected.id, expected.screen);
+            launchUntil = SystemClock.uptimeMillis() + 1800;
         }
-        if (current.feed()) {
-            showCover(current);
-            return AppRules.Mode.OFF; // An embedded player never triggers Back or Home.
-        }
-        if (now < nextExit) return AppRules.Mode.OFF;
-        // Roles such as the default phone app may have changed since configuration.
-        if (!new AppPicker(this).allowed(current.id)) return AppRules.Mode.OFF;
-        AppRules.Mode mode = rules.mode(current.id);
-        nextExit = now + (mode == AppRules.Mode.ALL ? 350 : 900);
-        if (mode == AppRules.Mode.ALL) {
-            main.removeCallbacks(retryHome);
-            main.postDelayed(retryHome, BlockCache.RETRY_HOME_MS);
-        }
-        // Exit just the short-video viewer first, so reopening still allows the normal feed.
-        if (mode != AppRules.Mode.ALL && !triedBack) {
-            triedBack = true;
-            if (performGlobalAction(GLOBAL_ACTION_BACK)) return mode;
-        }
-        if (!performGlobalAction(GLOBAL_ACTION_HOME)) return AppRules.Mode.OFF;
-        launchUntil = SystemClock.uptimeMillis() + 1800;
-        return mode;
-    }
-
-    private void showCover(Match current) {
-        if (SystemClock.uptimeMillis() >= coverAfter) cover.show(current.areas);
     }
 
     void clearCover() {
         if (cover != null) cover.clear();
+        if (tab != null) tab.clear();
     }
 
     @Override
     public void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
+        cancelExit();
         clearCover();
         if (monitor != null && !selected.isEmpty()) rescan();
     }
@@ -291,7 +369,7 @@ public final class AppGuard extends AccessibilityService {
     public void onInterrupt() {
         clearCover();
         main.removeCallbacks(scan);
-        main.removeCallbacks(retryHome);
+        cancelExit();
         matching = null;
         if (monitor != null) monitor.refresh();
         if (monitor != null && !selected.isEmpty()) main.postDelayed(scan, 600);
@@ -300,7 +378,7 @@ public final class AppGuard extends AccessibilityService {
     private void detach() {
         clearCover();
         main.removeCallbacks(scan);
-        main.removeCallbacks(retryHome);
+        cancelExit();
         if (monitor != null) {
             unregisterReceiver(display);
             monitor.detachGuard(this);

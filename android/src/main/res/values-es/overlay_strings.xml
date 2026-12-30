@@ -1,4 +1,11 @@
 <resources>
+    <string name="app_blocked">Esta aplicación sigue bloqueada durante las pausas. Cambia la regla en Touch Grass!</string>
+    <string name="shorts_blocked">YouTube Shorts sigue bloqueado durante las pausas.</string>
+    <string name="reels_blocked">Instagram Reels sigue bloqueado durante las pausas.</string>
     <string name="block_always">Bloqueo permanente activo. Abre Touch Grass! para hacer una pausa.</string>
-    <string name="reel_hidden">Vídeo oculto</string>
+    <string-array name="reel_captions">
+        <item>Afuera también hay 4K.\nY sin anuncios.</item>
+        <item>El algoritmo puede esperar.\nTu té se enfría.</item>
+        <item>Este reel salió\na tocar el césped.</item>
+    </string-array>
 </resources>

@@ -160,6 +160,15 @@ i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;bo
 #panel .rule select{padding:.6rem .7rem;width:48%;max-width:15rem;font-size:.93rem;font-weight:500}
 .rule{gap:.9rem;padding:.75rem 0;border-bottom:1px solid var(--line)}
 .rule svg{width:1.6rem;height:1.6rem}
+.rule:has(+.sectionLock:not([hidden])){border-bottom:0;padding-bottom:0}
+#panel .sectionLock{display:flex;align-items:center;justify-content:space-between;margin:0;padding:.6rem 0 .95rem 2.5rem;min-height:54px;border-bottom:1px solid var(--line);gap:.6rem;cursor:pointer}
+#panel .sectionLock input{appearance:none;display:flex;align-items:center;flex:none;width:44px;height:26px;min-height:0;border-radius:20px;cursor:pointer;background:#414544;padding:3px;margin:0}
+#panel .sectionLock input:before{content:"";width:20px;height:20px;background:#d5d9d7;border-radius:50%;transition:transform .15s}
+#panel .sectionLock input:checked{background:var(--mint)}
+#panel .sectionLock input:checked:before{transform:translateX(18px);background:#193318}
+#panel .sectionLock:has(:checked){color:var(--mint)}
+#panel .services p.lockHint{margin-top:1rem;font-size:.88rem;color:var(--dim)}
+#panel #rules .rule select{width:54%}
 .ig{color:#ff88b4}
 .tt{color:#f5f2ff;filter:drop-shadow(-1px -1px 0 #5ce5ec) drop-shadow(1px 1px 0 #ff4161)}
 #pcRules,#phoneRules{margin-top:1.75rem}
@@ -197,6 +206,8 @@ i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;bo
   #presets button{padding-inline:.4rem}
 }
 @media (max-width:759px){
+  #saveRules{position:sticky;bottom:12px;box-shadow:0 12px 0 0 var(--bg),0 0 18px 4px var(--bg)}
+  #panel .sectionLock{padding-left:30px}
   :root{--pad:clamp(16px,5vw,36px);font-size:15px}
   header{gap:.7rem;padding-block:14px;padding-top:calc(14px + env(safe-area-inset-top,0px))}
   header>img{width:2.5rem;height:2.5rem}

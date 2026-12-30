@@ -13,7 +13,14 @@ const labels = {
   nativeMac:["With Accessibility access, the app checks the active browser page locally and hides the browser at the limit. Background audio may continue.","С разрешением «Универсальный доступ» приложение проверяет активную страницу и скрывает браузер при блокировке. Звук в фоне может продолжаться.","Con permiso de Accesibilidad, la app comprueba la página activa y oculta el navegador al alcanzar el límite. El audio puede continuar.","Mit Bedienungshilfen prüft die App die aktive Seite lokal und blendet den Browser beim Limit aus. Ton kann weiterlaufen."],
   nativePermission:["Allow Accessibility in macOS, then reload","Разрешите универсальный доступ в macOS и обновите страницу","Permite Accesibilidad en macOS y recarga","Bedienungshilfen in macOS erlauben und neu laden"],
   manage:["Apps & sites","Приложения и сайты","Apps y sitios","Apps und Websites"],
-  scope:["Choose entire apps or just short videos. Rules use the same limit on all linked devices.","Выберите приложения целиком или только короткие ролики. На всех устройствах действует общий лимит.","Elige apps completas o solo vídeos cortos. Todos los dispositivos comparten el límite.","Wähle ganze Apps oder nur Kurzvideos. Für alle Geräte gilt dasselbe Limit."],
+  scope:["Choose what shares the daily timer. You can always block short videos separately.","Выберите, на что тратить общее время. Короткие ролики можно запретить отдельно.","Elige qué usa el tiempo compartido. Puedes bloquear los vídeos cortos por separado.","Wähle, was zum gemeinsamen Limit zählt. Kurzvideos kannst du separat sperren."],
+  timedApp:["Daily timer","По таймеру","Por tiempo","Tageslimit"],
+  shortsTimer:["Time Shorts only","Таймер для Shorts","Solo Shorts","Nur Shorts"],
+  reelsTimer:["Time Reels only","Таймер для Reels","Solo Reels","Nur Reels"],
+  denyApp:["Always block","Запретить всегда","Bloquear siempre","Immer sperren"],
+  denyShorts:["Always block Shorts","Всегда закрывать Shorts","Bloquear siempre Shorts","Shorts immer sperren"],
+  denyReels:["Always block Reels","Всегда закрывать Reels","Bloquear siempre Reels","Reels immer sperren"],
+  lockHint:["A break pauses the timer. Individual permanent blocks stay on until you turn them off.","Пауза останавливает таймер. Отдельные постоянные запреты действуют, пока вы их не выключите.","Una pausa detiene el temporizador. Los bloqueos permanentes individuales siguen activos.","Pausen stoppen den Timer. Einzelne Dauersperren bleiben aktiv, bis du sie ausschaltest."],
   all:["Entire app","Всё приложение","Toda la app","Ganze App"],
   off:["No limit","Без лимита","Sin límite","Kein Limit"],
   shorts:["Shorts only","Только Shorts","Solo Shorts","Nur Shorts"],
@@ -200,8 +207,8 @@ function protection(info) {
   $('powerHelp').textContent=t(info.xiaomi?'xiaomiHelp':'powerHelp');
   $('powerAction').hidden=!android.openBattery;
   const rules=state?.rules;
-  const needApps=!guard && !!rules && (rules.apps.length || Object.keys(services).some(id=>rules[id]!=='off'));
-  const needMedia=!media && rules?.youtube==='all';
+  const needApps=!guard && !!rules && (rules.block_shorts || rules.block_reels || rules.apps.length || Object.keys(services).some(id=>rules[id]!=='off'));
+  const needMedia=!media && ['all','always'].includes(rules?.youtube);
   $('health').hidden=!needApps && !needMedia;
   $('healthTitle').textContent=t(needApps?'needsGuard':'needsMedia');
   $('healthInfo').textContent=t((needApps ? info.accessibility : info.permission)?'serviceLost':'serviceIntro');
@@ -386,8 +393,18 @@ $('manage').disabled=true;
 const services={youtube:'YouTube',instagram:'Instagram',tiktok:'TikTok'};
 let desktopConfig, selectedPc = new Set(), selectedPhone = new Set(), phoneList=[];
 function renderSummary(rules) {
-  const active=Object.entries(services).filter(([id])=>rules[id]!=='off')
-    .map(([id,name])=>rules[id]==='shorts'?'Shorts':rules[id]==='reels'?'Reels':name);
+  const active=[];
+  for(const [id,name] of Object.entries(services)){
+    const lock=id==='youtube'?rules.block_shorts:id==='instagram'?rules.block_reels:false;
+    const section=id==='youtube'?'Shorts':'Reels';
+    const mode=rules[id];
+    if(mode==='always') active.push(name+' ∞');
+    else {
+      if(mode==='all')active.push(name);
+      if(lock)active.push(section+' ∞');
+      else if(mode==='shorts'||mode==='reels')active.push(section);
+    }
+  }
   const extra=rules.apps.length+(desktopConfig?.apps.length||0);
   if(extra) active.push('+'+extra);
   $('summary').textContent=active.join(' · ') || t('noRules');
@@ -428,10 +445,25 @@ function renderPhoneChoices(){
     return row;
   }));
 }
+const locks=[['youtube','shorts','blockShorts','block_shorts'],['instagram','reels','blockReels','block_reels']];
+function sectionControls(){
+  for(const [service,section,id] of locks){
+    const menu=$(service),toggle=$(id);
+    $(section+'Row').hidden=menu.value==='always';
+    // A section that is never allowed needs no time allowance of its own.
+    if(toggle.checked && menu.value===section)menu.value='off';
+    menu.querySelector('[value="'+section+'"]').disabled=toggle.checked;
+  }
+}
+for(const [service,,id] of locks){
+  $(service).onchange=$(id).onchange=sectionControls;
+}
 async function openRules(){
   if(!state?.rules) return;
   const rules=state.rules;
   for(const id of Object.keys(services)) $(id).value=rules[id];
+  for(const [,,id,field] of locks)$(id).checked=!!rules[field];
+  sectionControls();
   $('pcRules').hidden=true;
   $('phoneRules').hidden=true;
   selectedPhone=new Set(rules.apps);
@@ -470,6 +502,7 @@ $('rules').onsubmit=async e=>{
   e.preventDefault();
   const rules={apps:android?[...selectedPhone]:state.rules.apps};
   for(const id of Object.keys(services)) rules[id]=$(id).value;
+  for(const [service,,id,field] of locks)rules[field]=rules[service]!=='always' && $(id).checked;
   if(rules.apps.length>64 || JSON.stringify(rules).length>4096 || selectedPc.size>64) return toast(t('maxApps'));
   if(!android && desktopConfig) {
     if($('executable').value.trim()) {addProgram();if($('executable').value.trim())return;}

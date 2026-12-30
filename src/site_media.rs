@@ -2,7 +2,7 @@
 //! document in front. Keep a process-local fingerprint, never a title or URL.
 use crate::{
     budget::Rules,
-    sites::{Extensions, Site},
+    sites::{Activity, Extensions, Site},
     sites_windows::Document,
 };
 use std::hash::{BuildHasher, RandomState};
@@ -37,7 +37,7 @@ impl Drop for Apartment {
 pub struct Media {
     hashes: RandomState,
     known: Vec<(&'static str, Site, u64)>,
-    matched: Vec<(Session, u64)>,
+    matched: Vec<(Session, u64, bool)>,
 }
 
 fn source(id: &str) -> Option<&'static str> {
@@ -110,21 +110,27 @@ fn current_title(doc: &Document) -> Option<String> {
 }
 
 impl Media {
-    pub fn scan(&mut self, doc: Option<&(Site, Document)>, r: &Rules, ext: &Extensions) -> bool {
+    pub fn scan(
+        &mut self,
+        doc: Option<&(Site, Document)>,
+        r: &Rules,
+        ext: &Extensions,
+    ) -> Activity {
+        let mut activity = Activity::default();
         self.matched.clear();
         self.known
             .retain(|(browser, site, _)| site.applies(r) && !ext.covers(browser));
         if doc.is_none() && self.known.is_empty() {
-            return false;
+            return activity;
         }
         let Some(_apt) = Apartment::start() else {
-            return false;
+            return activity;
         };
         let Ok(sessions) = Manager::RequestAsync()
             .and_then(|op| op.join())
             .and_then(|m| m.GetSessions())
         else {
-            return false;
+            return activity;
         };
         let mut next = Vec::new();
         for session in sessions {
@@ -157,22 +163,26 @@ impl Media {
             if let Some(site) = site {
                 next.push((browser, site, id));
                 if playing(&session) {
-                    self.matched.push((session, id))
+                    activity.observe(site, r);
+                    self.matched.push((session, id, site.forced(r)));
                 }
             }
         }
         self.known = next;
-        !self.matched.is_empty()
+        activity
     }
 
-    pub fn pause(&mut self) {
+    pub fn pause(&mut self, budget_blocked: bool) {
         if self.matched.is_empty() {
             return;
         }
         let Some(_apt) = Apartment::start() else {
             return;
         };
-        for (session, key) in self.matched.drain(..) {
+        for (session, key, forced) in self.matched.drain(..) {
+            if !forced && !budget_blocked {
+                continue;
+            }
             if playing(&session) && title(&session).is_some_and(|t| self.hashes.hash_one(&t) == key)
             {
                 let _ = session.TryPauseAsync().and_then(|op| op.join());

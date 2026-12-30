@@ -1,5 +1,5 @@
-// Instagram feed markup changes without a new document. Scope detection to a
-// single player and its own post metadata. Never inspect captions or messages.
+// Feed markup changes without a new document. Scope detection to a single
+// player and its own post metadata. Never inspect captions or messages.
 (() => {
   const postSelector = 'article, [role="article"]';
   const mediaSelector = 'video, time, a[href], [data-product-type], [data-media-type]';
@@ -33,6 +33,27 @@
     return identified && article.querySelectorAll('video').length === 1;
   }
 
+  function shortLink(href) {
+    let url;
+    try { url = new URL(href, 'https://www.youtube.com'); } catch { return false; }
+    return url.protocol === 'https:' && /(^|\.)youtube\.com$/i.test(url.hostname) &&
+      /^\/shorts\/[\w-]+\/?$/i.test(url.pathname);
+  }
+
+  function isShort(video) {
+    if (video.closest('ytd-reel-video-renderer, ytd-reel-item-renderer, ytm-reel-item-renderer, ' +
+      'ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2, yt-shorts-lockup-view-model')) return true;
+    const playerLink = video.closest('a[href]');
+    if (playerLink) return shortLink(playerLink.getAttribute('href'));
+    // Hover playback can be a sibling of the thumbnail link. A Shorts link
+    // elsewhere in a title, description or neighboring card is insufficient.
+    const card = video.closest('ytd-rich-item-renderer, ytd-video-renderer, yt-lockup-view-model, ' +
+      'ytm-video-with-context-renderer, ytd-compact-video-renderer');
+    if (!card || card.querySelectorAll('video').length !== 1) return false;
+    const link = card.querySelector('a#thumbnail[href], a.yt-lockup-view-model__content-image[href]');
+    return Boolean(link && shortLink(link.getAttribute('href')));
+  }
+
   function inView(video) {
     const r = video.getBoundingClientRect();
     const height = Math.min(innerHeight, r.bottom) - Math.max(0, r.top);
@@ -42,9 +63,120 @@
       video.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
   }
 
-  function newCover(text, reason, open) {
+  const jokes = [['outside', 'adFree'], ['algorithm', 'tea'], ['wentOut', 'grass']];
+  let nextJoke = Math.floor(Math.random() * jokes.length);
+  let design;
+
+  // Create the artwork once per cover, never on a playback or timer update.
+  // Feed cards use the wordmark itself as their accessible dashboard button.
+  function message(root, text, open) {
+    if (!design) {
+      design = new CSSStyleSheet();
+      design.replaceSync(`
+        :host, :host(.screen) { background: #101410 !important; container-type: size; }
+        :host(.screen) .screen-panel { background: transparent; border: 0; gap: 14px; }
+        .grass-note {
+          --space: clamp(8px, 5cqh, 26px);
+          display: flex; flex-direction: column; align-items: center;
+          box-sizing: border-box; text-align: center; text-wrap: balance;
+          width: min(94cqw, 440px);
+          font: 400 15px/1.3 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+        }
+        .grass-logo {
+          position: relative; margin-bottom: var(--space);
+          width: min(64px, 23cqw, 24cqh); aspect-ratio: 1;
+        }
+        .grass-logo img {
+          display: block; width: 100%; height: 100%; margin: 0; transform: rotate(-7deg);
+        }
+        .grass-logo::before, .grass-logo::after {
+          content: ""; position: absolute; aspect-ratio: 1; background: #adf58d;
+          clip-path: polygon(50% 0, 60% 30%, 70% 40%, 100% 50%, 70% 60%, 60% 70%,
+            50% 100%, 40% 70%, 30% 60%, 0 50%, 30% 40%, 40% 30%);
+        }
+        .grass-logo::before { width: 19%; right: 127%; bottom: 8%; opacity: .8; }
+        .grass-logo::after { width: 26%; left: 122%; top: -4%; }
+        .grass-note strong {
+          font-size: clamp(12px, min(6.6cqw, 10cqh), 27px);
+          font-weight: 650; letter-spacing: -.025em; color: #f7faf6;
+        }
+        .grass-note p {
+          margin: .25em 0 0; color: #b0baae;
+          font-size: clamp(12px, min(5.2cqw, 8.5cqh), 20px);
+        }
+        .grass-note .grass-brand {
+          color: #adf58d; font: 700 clamp(10px, 3cqw, 12px)/1.3 system-ui, sans-serif;
+          letter-spacing: .14em; margin: var(--space) 0 0;
+        }
+        .grass-note button.grass-brand {
+          display: flex; align-items: center; gap: 9px; cursor: pointer; white-space: nowrap;
+          padding: 11px 16px; border: 1px solid #3b5036;
+          background: #192217; border-radius: 100px;
+        }
+        .grass-brand svg { width: 1.1em; height: 1.1em; }
+        .grass-note button.grass-brand:hover { background: #23351f; border-color: #628357; }
+        .grass-brand:focus-visible { outline: 2px solid #adf58d; outline-offset: 3px; }
+        @container (max-height: 190px) or (max-width: 180px) {
+          .grass-note button.grass-brand { padding: 6px 10px; font-size: 9px; gap: 5px; }
+        }
+        @container (max-height: 150px) or (max-width: 155px) {
+          .grass-note { --space: 5px; }
+          .grass-logo { width: min(28px, 23cqw, 24cqh); }
+        }
+        @container (max-height: 132px) or (max-width: 134px) {
+          .grass-note strong, .grass-note p, .grass-brand svg { display: none; }
+        }
+        @container (max-height: 74px) or (max-width: 118px) {
+          .grass-note .grass-logo { margin: 0; width: min(44px, 42cqw, 68cqh); }
+          .grass-note button.grass-brand {
+            position: absolute; inset: 0; font-size: 0; margin: 0; padding: 0;
+            border: 0; background: transparent; border-radius: 0; outline-offset: -3px;
+          }
+          .grass-note button.grass-brand:hover { background: #adf58d0d; }
+        }
+      `);
+    }
+    root.adoptedStyleSheets.push(design);
+    const note = document.createElement('div');
+    note.className = 'grass-note';
+    const logo = document.createElement('div');
+    logo.className = 'grass-logo';
+    const icon = document.createElement('img');
+    icon.src = chrome.runtime.getURL('icon.svg');
+    icon.alt = '';
+    logo.append(icon);
+    const [first, second] = jokes[nextJoke];
+    nextJoke = (nextJoke + 1) % jokes.length;
+    const headline = document.createElement('strong');
+    headline.textContent = text[first];
+    const line = document.createElement('p');
+    line.textContent = text[second];
+    const brand = document.createElement(open ? 'button' : 'small');
+    brand.className = 'grass-brand';
+    brand.textContent = 'TOUCH GRASS!';
+    if (open) {
+      brand.type = 'button';
+      brand.ariaLabel = brand.title = text.openApp;
+      brand.onclick = open;
+      const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      arrow.setAttribute('viewBox', '0 0 14 14');
+      arrow.setAttribute('aria-hidden', 'true');
+      const path = document.createElementNS(arrow.namespaceURI, 'path');
+      path.setAttribute('d', 'M2 12 12 2M3 2h9v9');
+      path.setAttribute('stroke', 'currentColor');
+      path.setAttribute('stroke-width', '1.7');
+      path.setAttribute('fill', 'none');
+      arrow.append(path);
+      brand.append(arrow);
+    }
+    note.append(logo, headline, line, brand);
+    return note;
+  }
+
+  function newCover(text, reason, open, youtube) {
     const cover = document.createElement('div');
-    cover.dataset.grassReel = reason;
+    if (youtube) cover.dataset.grassShort = reason;
+    else cover.dataset.grassReel = reason;
     cover.lang = text.language;
     const shadow = cover.attachShadow({ mode: 'closed' });
     const css = new CSSStyleSheet();
@@ -65,16 +197,23 @@
       }
     `);
     shadow.adoptedStyleSheets = [css];
-    const icon = document.createElement('img');
-    icon.src = chrome.runtime.getURL('icon.svg');
-    icon.alt = '';
-    const label = document.createElement('b');
-    label.textContent = reason === 'network' ? text.offlineTitle : reason === 'token' ?
-      text.keyTitle : (reason === 'always' ? '∞ · ' : '') + text.reel;
-    const button = document.createElement('button');
-    button.textContent = text.openApp;
-    button.onclick = open;
-    shadow.append(icon, label, button);
+    const prefix = reason === 'always' || reason === 'fixed' ? '∞ · ' : '';
+    cover.setAttribute('role', 'group');
+    cover.ariaLabel = reason === 'network' ? text.offlineTitle : reason === 'token' ?
+      text.keyTitle : prefix + (youtube ? text.short : text.reel);
+    if (!youtube && reason !== 'network' && reason !== 'token') {
+      shadow.append(message(shadow, text, open));
+    } else {
+      const icon = document.createElement('img');
+      icon.src = chrome.runtime.getURL('icon.svg');
+      icon.alt = '';
+      const label = document.createElement('b');
+      label.textContent = cover.ariaLabel;
+      const button = document.createElement('button');
+      button.textContent = text.openApp;
+      button.onclick = open;
+      shadow.append(icon, label, button);
+    }
     cover.addEventListener('click', event => {
       event.preventDefault();
       event.stopPropagation();
@@ -82,7 +221,8 @@
     return cover;
   }
 
-  function monitor(sync, open) {
+  function monitor(service, sync, open) {
+    const youtube = service === 'youtube';
     const items = new Map();
     let frame = 0;
     let watching = false;
@@ -121,7 +261,8 @@
         window.addEventListener('scroll', schedule, { capture: true, passive: true });
         window.addEventListener('resize', schedule);
       }
-      const players = new Set([...document.querySelectorAll('video')].filter(isReel));
+      const videos = [...document.querySelectorAll('video')];
+      const players = new Set(videos.filter(youtube ? isShort : isReel));
       for (const [video, item] of items) {
         if (players.has(video)) continue;
         resize.unobserve(video);
@@ -144,9 +285,10 @@
           continue;
         }
         if (!video.paused) video.pause();
-        if (!item.cover || item.cover.lang !== text.language || item.cover.dataset.grassReel !== reason) {
+        if (!item.cover || item.cover.lang !== text.language || item.reason !== reason) {
           item.cover?.remove();
-          item.cover = newCover(text, reason, open);
+          item.reason = reason;
+          item.cover = newCover(text, reason, open, youtube);
         }
         // A sibling follows the player as the feed scrolls and clips naturally
         // with it. Never cover the article header, comments, or adjacent posts.
@@ -157,10 +299,14 @@
           width: video.offsetWidth, height: video.offsetHeight,
         })) cover.style.setProperty(prop, value + 'px', 'important');
       }
-      return active;
+      // A feed made up solely of covered players cannot consume the timer.
+      // Ordinary browsing and mixed feeds still count in entire-site mode.
+      const blockedOnly = focus && reason === 'fixed' && players.size > 0 &&
+        [...players].some(inView) && !videos.some(video => !players.has(video) && inView(video));
+      return { active, blockedOnly };
     }
     return { update, stop, get covered() { return [...items.values()].some(item => item.cover); } };
   }
 
-  globalThis.grassReels = { monitor, permalink };
+  globalThis.grassReels = { monitor, permalink, shortLink, message };
 })();

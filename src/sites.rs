@@ -16,14 +16,25 @@ pub enum Site {
 }
 
 impl Site {
-    pub fn applies(self, r: &Rules) -> bool {
+    pub fn forced(self, r: &Rules) -> bool {
         match self {
-            Self::Youtube => r.youtube == "all",
-            Self::Shorts => r.youtube != "off",
-            Self::Instagram => r.instagram == "all",
-            Self::Reels => r.instagram != "off",
-            Self::Tiktok => r.tiktok == "all",
+            Self::Youtube => r.youtube == "always",
+            Self::Shorts => r.youtube == "always" || r.block_shorts,
+            Self::Instagram => r.instagram == "always",
+            Self::Reels => r.instagram == "always" || r.block_reels,
+            Self::Tiktok => r.tiktok == "always",
         }
+    }
+
+    pub fn applies(self, r: &Rules) -> bool {
+        self.forced(r)
+            || match self {
+                Self::Youtube => r.youtube == "all",
+                Self::Shorts => matches!(r.youtube.as_str(), "all" | "shorts"),
+                Self::Instagram => r.instagram == "all",
+                Self::Reels => matches!(r.instagram.as_str(), "all" | "reels"),
+                Self::Tiktok => r.tiktok == "all",
+            }
     }
 }
 
@@ -90,15 +101,60 @@ pub struct Monitor {
     cover: crate::site_cover::Cover,
     #[cfg(windows)]
     media: crate::site_media::Media,
+    #[cfg(windows)]
+    covered: bool,
+}
+
+// A permanently restricted page and an unrelated timed player may coexist.
+// Retain both decisions instead of letting one override the entire browser.
+#[derive(Default)]
+pub(crate) struct Activity {
+    timed: bool,
+    forced: bool,
+}
+
+impl Activity {
+    pub(crate) fn observe(&mut self, site: Site, r: &Rules) {
+        if site.forced(r) {
+            self.forced = true;
+        } else if site.applies(r) {
+            self.timed = true;
+        }
+    }
+
+    fn sample(mut self, site: Option<Site>, r: &Rules) -> Sample {
+        if let Some(site) = site {
+            self.observe(site, r);
+        }
+        Sample {
+            active: self.timed && !r.always,
+            force_page: site.is_some_and(|s| s.forced(r)),
+            enforce: self.forced || (self.timed && r.always),
+            ..Default::default()
+        }
+    }
 }
 
 #[derive(Default)]
 pub struct Sample {
     pub active: bool,
+    force_page: bool,
+    enforce: bool,
     #[cfg(windows)]
     document: Option<crate::sites_windows::Document>,
     #[cfg(target_os = "macos")]
     url: Option<String>,
+}
+
+impl Sample {
+    /// Also true when a previously visible panel needs to be removed.
+    pub fn needs_enforcement(&self) -> bool {
+        self.enforce
+    }
+
+    fn block_page(&self, budget_blocked: bool) -> bool {
+        self.force_page || budget_blocked
+    }
 }
 
 impl Monitor {
@@ -109,21 +165,21 @@ impl Monitor {
             .and_then(|doc| Some((classify(&doc.url)?, doc)))
             .filter(|(site, _)| site.applies(r));
         let playing = self.media.scan(doc.as_ref(), r, extensions);
-        let document = doc.map(|(_, d)| d);
-        Sample {
-            active: document.is_some() || playing,
-            document,
-        }
+        let mut sample = playing.sample(doc.as_ref().map(|(site, _)| *site), r);
+        sample.document = doc.map(|(_, d)| d);
+        sample.enforce |= self.covered;
+        sample
     }
     #[cfg(target_os = "macos")]
     pub fn sample(&mut self, r: &Rules, extensions: &Extensions) -> Sample {
-        let url = crate::sites_macos::foreground_url()
-            .filter(|url| classify(url).is_some_and(|site| site.applies(r)))
-            .filter(|_| !extensions.0.values().any(|end| *end > Instant::now()));
-        Sample {
-            active: url.is_some(),
-            url,
+        if extensions.0.values().any(|end| *end > Instant::now()) {
+            return Sample::default();
         }
+        let url = crate::sites_macos::foreground_url();
+        let site = url.as_deref().and_then(classify).filter(|s| s.applies(r));
+        let mut sample = Activity::default().sample(site, r);
+        sample.url = url.filter(|_| site.is_some());
+        sample
     }
     #[cfg(not(any(windows, target_os = "macos")))]
     pub fn sample(&mut self, _: &Rules, _: &Extensions) -> Sample {
@@ -133,15 +189,19 @@ impl Monitor {
     pub fn enforce(&mut self, sample: Sample, blocked: bool) {
         #[cfg(windows)]
         {
-            self.cover
-                .update(sample.document.filter(|_| blocked).as_ref());
-            if blocked {
-                self.media.pause();
+            let cover = sample
+                .document
+                .as_ref()
+                .filter(|_| sample.block_page(blocked));
+            self.cover.update(cover);
+            self.covered = cover.is_some();
+            if blocked || sample.needs_enforcement() {
+                self.media.pause(blocked);
             }
         }
         #[cfg(target_os = "macos")]
-        if let Some(url) = sample.url.filter(|_| blocked) {
-            crate::sites_macos::hide_if_current(&url);
+        if let Some(url) = sample.url.as_ref().filter(|_| sample.block_page(blocked)) {
+            crate::sites_macos::hide_if_current(url);
         }
         #[cfg(not(any(windows, target_os = "macos")))]
         let _ = (sample, blocked);
@@ -198,6 +258,101 @@ mod tests {
             !Site::Youtube.applies(&r) && !Site::Instagram.applies(&r) && !Site::Tiktok.applies(&r)
         );
     }
+
+    #[test]
+    fn dedicated_blocks_work_with_base_off_and_during_breaks() {
+        let r = Rules {
+            youtube: "off".into(),
+            instagram: "off".into(),
+            block_shorts: true,
+            block_reels: true,
+            ..Rules::default()
+        };
+        for site in [Site::Shorts, Site::Reels] {
+            assert!(site.applies(&r));
+            let sample = Activity::default().sample(Some(site), &r);
+            assert!(!sample.active);
+            assert!(sample.needs_enforcement() && sample.block_page(false));
+        }
+        for site in [Site::Youtube, Site::Instagram] {
+            assert!(!site.applies(&r));
+            let sample = Activity::default().sample(Some(site), &r);
+            assert!(!sample.active && !sample.needs_enforcement());
+        }
+    }
+
+    #[test]
+    fn permanent_page_does_not_change_background_player_policy() {
+        let r = Rules {
+            youtube: "all".into(),
+            instagram: "all".into(),
+            block_shorts: true,
+            ..Rules::default()
+        };
+        let mut playing = Activity::default();
+        playing.observe(Site::Youtube, &r);
+        let sample = playing.sample(Some(Site::Shorts), &r);
+        assert!(sample.active && sample.needs_enforcement() && sample.block_page(false));
+        assert!(!Site::Youtube.forced(&r));
+        assert!(!Site::Reels.forced(&r));
+
+        let mut playing = Activity::default();
+        playing.observe(Site::Shorts, &r);
+        let sample = playing.sample(Some(Site::Youtube), &r);
+        assert!(sample.active && sample.needs_enforcement());
+        assert!(!sample.block_page(false));
+        assert!(sample.block_page(true));
+
+        let mut playing = Activity::default();
+        playing.observe(Site::Shorts, &r);
+        let sample = playing.sample(None, &r);
+        assert!(!sample.active && sample.needs_enforcement() && !sample.block_page(false));
+    }
+
+    #[test]
+    fn global_always_mode_still_allows_a_break_for_regular_pages() {
+        let r = Rules {
+            youtube: "all".into(),
+            always: true,
+            block_shorts: true,
+            ..Rules::default()
+        };
+        let video = Activity::default().sample(Some(Site::Youtube), &r);
+        assert!(!video.active && video.needs_enforcement());
+        assert!(video.block_page(true) && !video.block_page(false));
+        let short = Activity::default().sample(Some(Site::Shorts), &r);
+        assert!(!short.active && short.needs_enforcement() && short.block_page(false));
+    }
+
+    #[test]
+    fn service_always_includes_its_feeds_without_spending_time_or_affecting_other_services() {
+        let r = Rules {
+            youtube: "always".into(),
+            instagram: "always".into(),
+            tiktok: "always".into(),
+            ..Rules::default()
+        };
+        for site in [
+            Site::Youtube,
+            Site::Shorts,
+            Site::Instagram,
+            Site::Reels,
+            Site::Tiktok,
+        ] {
+            assert!(site.applies(&r));
+            let sample = Activity::default().sample(Some(site), &r);
+            assert!(!sample.active && sample.needs_enforcement() && sample.block_page(false));
+        }
+        let r = Rules {
+            youtube: "all".into(),
+            ..r
+        };
+        let mut playing = Activity::default();
+        playing.observe(Site::Tiktok, &r);
+        let sample = playing.sample(Some(Site::Shorts), &r);
+        assert!(sample.active && sample.needs_enforcement() && !sample.block_page(false));
+    }
+
     #[test]
     fn linked_browser_takes_over_then_expires() {
         let mut ext = Extensions::default();

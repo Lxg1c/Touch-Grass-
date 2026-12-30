@@ -142,7 +142,8 @@ final class UsageMonitor {
             List<String> apps = new ArrayList<>();
             for (int i = 0; i < extras.length(); i++) apps.add(extras.getString(i));
             rules = new AppRules(json.getString("youtube"), json.getString("instagram"),
-                    json.getString("tiktok"), apps, json.optBoolean("always", false));
+                    json.getString("tiktok"), apps, json.optBoolean("always", false),
+                    Boolean.TRUE.equals(json.opt("block_shorts")), Boolean.TRUE.equals(json.opt("block_reels")));
             ruleJson = raw;
             if (guard != null) guard.configure(rules);
         } catch (JSONException ignored) {
@@ -159,7 +160,6 @@ final class UsageMonitor {
         if (current) {
             offline = false;
             decision.update(blocked, SystemClock.elapsedRealtime());
-            if (!blocked && guard != null) guard.clearCover();
         }
         JSONObject incoming = result.data.optJSONObject("rules");
         if (incoming != null) {
@@ -170,12 +170,14 @@ final class UsageMonitor {
             }
         }
         if (current && blocked) enforce(blockedMessage());
+        else if (current && guard != null) guard.enforce();
     }
 
     void refresh() {
         main.removeCallbacks(tick);
         if (endpoint == null) return;
-        boolean playing = media.playing();
+        if (rules.alwaysBlockMedia() && media.pausePlaying()) notifyUser(R.string.app_blocked);
+        boolean playing = !rules.alwaysBlockMedia() && media.playing();
         boolean active = rules.active(guard != null && guard.active(), playing);
         if (!active) clearTimeout();
         if (active && !timeoutArmed) {
@@ -222,15 +224,34 @@ final class UsageMonitor {
         });
     }
 
+    void pauseYouTube() {
+        if (rules.alwaysBlockMedia() || (rules.tracksMedia() && blockedNow())) media.pausePlaying();
+    }
+
+    boolean youtubePlaying() {
+        return media.youtubePlaying();
+    }
+
+    void exited(String id, AppRules.Mode screen) {
+        switch (rules.restriction(id, screen, false)) {
+            case ALL: notifyUser(R.string.app_blocked); break;
+            case SHORTS: notifyUser(R.string.shorts_blocked); break;
+            case REELS: notifyUser(R.string.reels_blocked); break;
+            default: notifyUser(blockedMessage());
+        }
+    }
+
     private void enforce(int message) {
         if (message == R.string.offline) offline = true;
-        AppRules.Mode left = guard == null ? AppRules.Mode.OFF : guard.leaveIfStillMatching();
-        boolean acted = left != AppRules.Mode.OFF;
-        if (rules.tracksMedia() || left == AppRules.Mode.SHORTS) {
-            acted |= media.pausePlaying(left == AppRules.Mode.SHORTS);
-        }
+        // A viewer exit can resume an ordinary video. Only a whole YouTube
+        // restriction authorizes pausing its background sessions.
+        if (rules.tracksMedia() && media.pausePlaying()) notifyUser(message);
+        if (guard != null) guard.enforce();
+    }
+
+    private void notifyUser(int message) {
         long now = SystemClock.elapsedRealtime();
-        if (acted && now >= nextToast) {
+        if (now >= nextToast) {
             Toast.makeText(AppLanguage.wrap(app), message, Toast.LENGTH_LONG).show();
             nextToast = now + 5000;
         }

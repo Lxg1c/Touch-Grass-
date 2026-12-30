@@ -11,6 +11,10 @@ pub const MAX_DEVICES: usize = 64;
 pub struct Rules {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub always: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub block_shorts: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub block_reels: bool,
     pub youtube: String,
     pub instagram: String,
     pub tiktok: String,
@@ -21,6 +25,8 @@ impl Default for Rules {
     fn default() -> Self {
         Self {
             always: false,
+            block_shorts: false,
+            block_reels: false,
             youtube: "all".into(),
             instagram: "all".into(),
             tiktok: "all".into(),
@@ -31,9 +37,9 @@ impl Default for Rules {
 
 impl Rules {
     pub fn valid(&self) -> bool {
-        matches!(self.youtube.as_str(), "all" | "shorts" | "off")
-            && matches!(self.instagram.as_str(), "all" | "reels" | "off")
-            && matches!(self.tiktok.as_str(), "all" | "off")
+        matches!(self.youtube.as_str(), "all" | "shorts" | "off" | "always")
+            && matches!(self.instagram.as_str(), "all" | "reels" | "off" | "always")
+            && matches!(self.tiktok.as_str(), "all" | "off" | "always")
             && self.apps.len() <= 64
             && self.apps.iter().all(|package| {
                 package.len() <= 200

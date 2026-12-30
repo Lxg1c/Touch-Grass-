@@ -8,17 +8,66 @@ import java.util.Collections;
 import org.junit.Test;
 
 public class AppRulesTest {
-    @Test public void quickRetryOnlyAppliesToWholeAppsWhileStillBlocked() {
-        BlockCache cache = new BlockCache();
-        cache.update(true, 0);
-        long retry = BlockCache.RETRY_HOME_MS;
-        assertTrue(retry >= 350 && retry <= 450);
-        assertTrue(BlockCache.retryHome(cache.blocked(retry), ALL));
-        for (AppRules.Mode mode : Arrays.asList(OFF, SHORTS, REELS)) {
-            assertFalse(BlockCache.retryHome(cache.blocked(retry), mode));
+    @Test public void independentViewerRulesSurviveBreaksWithoutCharging() {
+        for (String base : Arrays.asList("off", "shorts")) {
+            String instagram = base.equals("off") ? "off" : "reels";
+            AppRules rules = new AppRules(base, instagram, "off", Collections.emptyList(), false, true, true);
+            assertEquals(OFF, rules.mode(AppRules.YOUTUBE));
+            assertEquals(OFF, rules.mode(AppRules.INSTAGRAM));
+            assertTrue(rules.enabled().contains(AppRules.YOUTUBE));
+            assertTrue(rules.enabled().contains(AppRules.INSTAGRAM));
+            assertFalse(rules.enabled().contains(AppRules.MUSIC));
+            assertFalse(rules.charge(AppRules.YOUTUBE, SHORTS));
+            assertFalse(rules.charge(AppRules.INSTAGRAM, REELS));
+            assertFalse(rules.tracksMedia());
+            assertFalse(rules.alwaysBlockMedia());
+            for (boolean blocked : new boolean[]{true, false}) {
+                assertEquals(SHORTS, rules.restriction(AppRules.YOUTUBE, SHORTS, blocked));
+                assertEquals(REELS, rules.restriction(AppRules.INSTAGRAM, REELS, blocked));
+                assertEquals(OFF, rules.restriction(AppRules.YOUTUBE, ALL, blocked));
+                assertEquals(OFF, rules.restriction(AppRules.INSTAGRAM, ALL, blocked));
+            }
         }
-        cache.update(false, retry - 1);
-        assertFalse(BlockCache.retryHome(cache.blocked(retry), ALL));
+    }
+
+    @Test public void dailyWholeAppLimitTakesPrecedenceOverPermanentSections() {
+        AppRules rules = new AppRules("all", "all", "off", Collections.emptyList(), false, true, true);
+        assertTrue(rules.tracksMedia());
+        assertFalse(rules.alwaysBlockMedia());
+        assertTrue(rules.charge(AppRules.YOUTUBE, ALL));
+        assertTrue(rules.charge(AppRules.INSTAGRAM, REELS));
+        assertEquals(SHORTS, rules.restriction(AppRules.YOUTUBE, SHORTS, false));
+        assertEquals(REELS, rules.restriction(AppRules.INSTAGRAM, REELS, false));
+        assertEquals(OFF, rules.restriction(AppRules.YOUTUBE, ALL, false));
+        assertEquals(ALL, rules.restriction(AppRules.YOUTUBE, SHORTS, true));
+        assertEquals(ALL, rules.restriction(AppRules.INSTAGRAM, REELS, true));
+    }
+
+    @Test public void alwaysBlocksWholeServicesWithoutCharging() {
+        AppRules rules = new AppRules("always", "always", "always", Collections.emptyList(), false, true, true);
+        assertTrue(rules.alwaysBlockMedia());
+        assertFalse(rules.tracksMedia());
+        assertFalse(rules.active(false, true));
+        for (String id : Arrays.asList(AppRules.YOUTUBE, AppRules.MUSIC,
+                AppRules.INSTAGRAM, "com.zhiliaoapp.musically")) {
+            assertTrue(rules.enabled().contains(id));
+            assertEquals(ALWAYS, rules.mode(id));
+            assertFalse(rules.charge(id, ALL));
+            assertEquals(ALL, rules.restriction(id, ALL, true));
+            assertEquals(ALL, rules.restriction(id, ALL, false));
+            assertEquals(OFF, AppRules.NONE.restriction(id, ALL, true));
+        }
+    }
+
+    @Test public void timedViewersStillRespectSharedBreaks() {
+        AppRules rules = new AppRules("shorts", "reels", "off", Collections.emptyList());
+        assertEquals(SHORTS, rules.viewer(AppRules.YOUTUBE));
+        assertEquals(REELS, rules.viewer(AppRules.INSTAGRAM));
+        assertTrue(rules.charge(AppRules.YOUTUBE, SHORTS));
+        assertFalse(rules.charge(AppRules.YOUTUBE, ALL));
+        assertEquals(OFF, rules.restriction(AppRules.YOUTUBE, SHORTS, false));
+        assertEquals(SHORTS, rules.restriction(AppRules.YOUTUBE, SHORTS, true));
+        assertEquals(OFF, rules.restriction(AppRules.INSTAGRAM, ALL, true));
     }
 
     @Test public void defaultsTrackAllSupportedApps() {

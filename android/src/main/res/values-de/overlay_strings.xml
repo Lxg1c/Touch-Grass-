@@ -1,4 +1,11 @@
 <resources>
+    <string name="app_blocked">Diese App bleibt auch in Pausen gesperrt. Ändere die Regel in Touch Grass!</string>
+    <string name="shorts_blocked">YouTube Shorts bleiben auch in Pausen gesperrt.</string>
+    <string name="reels_blocked">Instagram Reels bleiben auch in Pausen gesperrt.</string>
     <string name="block_always">Dauerhafte Sperre aktiv. Öffne Touch Grass! für eine Pause.</string>
-    <string name="reel_hidden">Video ausgeblendet</string>
+    <string-array name="reel_captions">
+        <item>Draußen gibt’s auch 4K.\nUnd keine Werbung.</item>
+        <item>Der Algorithmus kann warten.\nDein Tee wird kalt.</item>
+        <item>Dieses Reel ist kurz raus.\nGras anfassen.</item>
+    </string-array>
 </resources>

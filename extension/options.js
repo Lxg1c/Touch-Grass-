@@ -39,6 +39,20 @@ function chooseMode(always) {
   $('#permanentHelp').hidden = !always;
 }
 
+const sections = [
+  { site: 'youtube', section: 'shorts', toggle: $('#blockShorts'), flag: 'block_shorts' },
+  { site: 'instagram', section: 'reels', toggle: $('#blockReels'), flag: 'block_reels' },
+];
+
+function updateSections() {
+  for (const { site, section, toggle } of sections) {
+    const menu = $('#' + site);
+    toggle.closest('label').hidden = menu.value === 'always';
+    if (toggle.checked && menu.value === section) menu.value = 'off';
+    menu.querySelector('[value="' + section + '"]').disabled = toggle.checked;
+  }
+}
+
 function fillEditor(state) {
   storedLimit = state.limit_seconds;
   chooseMode(state.rules.always);
@@ -46,6 +60,8 @@ function fillEditor(state) {
   for (const site of ['youtube', 'instagram', 'tiktok']) {
     $('#' + site).value = state.rules[site];
   }
+  for (const { toggle, flag } of sections) toggle.checked = Boolean(state.rules[flag]);
+  updateSections();
 }
 
 function edit() {
@@ -55,6 +71,7 @@ function edit() {
 $('#timed').onclick = () => { edit(); chooseMode(false); };
 $('#always').onclick = () => { edit(); chooseMode(true); };
 $('#local').addEventListener('input', edit);
+$('.services').addEventListener('change', updateSections);
 $('#minutes').onkeydown = event => {
   if (event.key === 'Enter') $('#save').click();
 };
@@ -63,10 +80,9 @@ $('#save').onclick = async () => {
   $('#save').disabled = true;
   try {
     const always = $('#always').getAttribute('aria-pressed') === 'true';
-    await profile('save', {
-      limit_seconds: Number($('#minutes').value) * 60,
-      rules: { always, youtube: $('#youtube').value, instagram: $('#instagram').value, tiktok: $('#tiktok').value },
-    });
+    const rules = { always, youtube: $('#youtube').value, instagram: $('#instagram').value, tiktok: $('#tiktok').value };
+    for (const { site, toggle, flag } of sections) rules[flag] = rules[site] !== 'always' && toggle.checked;
+    await profile('save', { limit_seconds: Number($('#minutes').value) * 60, rules });
     editing = false;
     $('#saved').textContent = text.saved;
     await refresh();

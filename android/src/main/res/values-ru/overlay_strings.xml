@@ -1,4 +1,11 @@
 <resources>
+    <string name="app_blocked">Приложение заблокировано даже во время перерыва. Измените правило в Touch Grass!</string>
+    <string name="shorts_blocked">YouTube Shorts заблокированы даже во время перерыва.</string>
+    <string name="reels_blocked">Instagram Reels заблокированы даже во время перерыва.</string>
     <string name="block_always">Включена постоянная блокировка. В Touch Grass! можно сделать перерыв.</string>
-    <string name="reel_hidden">Видео скрыто</string>
+    <string-array name="reel_captions">
+        <item>За окном тоже 4К.\nИ без рекламы.</item>
+        <item>Алгоритм подождёт.\nЧай остывает.</item>
+        <item>Этот рилс ушёл\nтрогать траву.</item>
+    </string-array>
 </resources>

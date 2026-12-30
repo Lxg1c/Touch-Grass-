@@ -5,7 +5,7 @@ final class FeedBounds {
     final int left;
     final int right;
     int top;
-    int bottom;
+    final int bottom;
 
     FeedBounds(int left, int top, int right, int bottom, int tabTop) {
         this.left = left;
@@ -14,17 +14,19 @@ final class FeedBounds {
         this.bottom = Math.min(bottom, tabTop);
     }
 
-    void exclude(int start, int end) {
-        if (start >= bottom || end <= top) return;
-        if (start <= top) top = Math.max(top, end);
-        else if (end >= bottom) bottom = Math.min(bottom, start);
-        else bottom = top; // An unrelated element bisects the candidate. Leave it alone.
+    // The toolbar and Stories sit above the scrollable feed. Clip only the
+    // top edge, even if the player extends under a translucent status bar.
+    void clipHeader(int start, int end) {
+        if (start < end && start < bottom && end > top) top = Math.min(end, bottom);
+    }
+
+    static boolean fullWidth(int width, int windowWidth) {
+        return windowWidth > 0 && width >= windowWidth * 0.8;
     }
 
     boolean visible(int windowWidth) {
-        // Exclude grid previews and tiny offscreen slivers when a post is scrolled past.
-        return windowWidth > 0 && right - left >= windowWidth * 0.8
-                && bottom - top >= windowWidth * 0.12;
+        // Even a single row of pixels can reveal the next full-width video.
+        return fullWidth(right - left, windowWidth) && bottom > top;
     }
 
     static boolean excludedParent(String id) {

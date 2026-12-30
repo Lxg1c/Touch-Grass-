@@ -232,8 +232,10 @@ async fn pulse(State(s): State<Shared>, Json(p): Json<Pulse>) -> Result<Json<Sna
 
 async fn rules(
     State(s): State<Shared>,
-    Json(mut input): Json<Rules>,
+    Json(payload): Json<Value>,
 ) -> Result<Json<Snapshot>, Code> {
+    let mut input: Rules =
+        serde_json::from_value(payload.clone()).map_err(|_| Code::BAD_REQUEST)?;
     if !input.valid() {
         return Err(Code::BAD_REQUEST);
     }
@@ -243,6 +245,13 @@ async fn rules(
         // Only /limit changes the policy. Saving app selection from an older
         // phone or a stale dashboard must not disable a permanent block.
         input.always = b.rules.always;
+        // Clients predating the two section switches send neither field.
+        if payload.get("block_shorts").is_none() {
+            input.block_shorts = b.rules.block_shorts;
+        }
+        if payload.get("block_reels").is_none() {
+            input.block_reels = b.rules.block_reels;
+        }
         b.rules = input;
         Ok(())
     })
@@ -297,7 +306,11 @@ pub async fn watch_apps(s: Shared) {
             (b.desktop_apps.clone(), b.rules.clone(), b.native_sites)
         };
         let native = enabled
-            && (rules.youtube != "off" || rules.instagram != "off" || rules.tiktok != "off");
+            && (rules.block_shorts
+                || rules.block_reels
+                || rules.youtube != "off"
+                || rules.instagram != "off"
+                || rules.tiktok != "off");
         if !native {
             monitor = None;
         }
@@ -327,16 +340,19 @@ pub async fn watch_apps(s: Shared) {
         };
         monitor = next;
         let active = target.is_some() || sample.active;
-        if !active && !previous {
+        let forced = sample.needs_enforcement();
+        if !active && !previous && !forced {
             continue;
         }
         let response = s
             .apply(|b| {
-                b.pulse(Pulse {
-                    device_id: "desktop-local".into(),
-                    name: if cfg!(windows) { "Windows" } else { "macOS" }.into(),
-                    active,
-                });
+                if active || previous {
+                    b.pulse(Pulse {
+                        device_id: "desktop-local".into(),
+                        name: if cfg!(windows) { "Windows" } else { "macOS" }.into(),
+                        active,
+                    });
+                }
                 Ok(())
             })
             .await;
@@ -347,7 +363,11 @@ pub async fn watch_apps(s: Shared) {
                 b.native_sites && b.rules == rules
             };
             monitor = tokio::task::spawn_blocking(move || {
-                m.enforce(sample, blocked && still_selected);
+                if still_selected {
+                    m.enforce(sample, blocked);
+                } else {
+                    m.enforce(sites::Sample::default(), false);
+                }
                 m
             })
             .await

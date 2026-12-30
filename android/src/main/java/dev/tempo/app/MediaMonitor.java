@@ -140,8 +140,12 @@ final class MediaMonitor {
         return checkPlayers(false, false);
     }
 
-    boolean pausePlaying(boolean shortsOnly) {
-        return checkPlayers(true, shortsOnly);
+    boolean youtubePlaying() {
+        return checkPlayers(false, true);
+    }
+
+    boolean pausePlaying() {
+        return checkPlayers(true, false);
     }
 
     enum Result { DENIED, IDLE, PLAYING }
@@ -158,7 +162,7 @@ final class MediaMonitor {
         return Result.PLAYING;
     }
 
-    private boolean checkPlayers(boolean pause, boolean shortsOnly) {
+    private boolean checkPlayers(boolean pause, boolean youtubeOnly) {
         if (manager == null) return false;
         if (players.isEmpty()) {
             if (!authorized()) stop();
@@ -168,7 +172,7 @@ final class MediaMonitor {
         try {
             for (Player player : players.values()) {
                 MediaController controller = player.controller;
-                if (shortsOnly && !AppRules.YOUTUBE.equals(controller.getPackageName())) continue;
+                if (youtubeOnly && !AppRules.YOUTUBE.equals(controller.getPackageName())) continue;
                 Result result = inspect(this::authorized, player::playing, pause ? player::pause : null);
                 if (result == Result.DENIED) {
                     stop();

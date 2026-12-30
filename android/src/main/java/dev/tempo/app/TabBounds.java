@@ -1,0 +1,17 @@
+package dev.tempo.app;
+
+/** A tab may occupy one small cell in the bottom bar, never a row or a whole window. */
+final class TabBounds {
+    static boolean safe(int width, int height, int left, int top, int right, int bottom) {
+        int w = right - left, h = bottom - top;
+        return width > 0 && height >= width && left >= 0 && right <= width
+                && top >= height * 0.81 && bottom <= height
+                && w >= width * 0.08 && w <= width * 0.29
+                && h >= width * 0.055 && h <= width * 0.17;
+    }
+
+    static boolean shortsButton(CharSequence role, CharSequence label) {
+        return "android.widget.Button".contentEquals(role == null ? "" : role)
+                && label != null && ("Shorts".contentEquals(label) || "YouTube Shorts".contentEquals(label));
+    }
+}

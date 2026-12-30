@@ -9,6 +9,7 @@ const events = [];
 const calls = [];
 let blocked = false;
 let offline = false;
+let revoked = false;
 let pausedUntil = null;
 let rules;
 let reads = 0;
@@ -19,7 +20,7 @@ const server = createServer(async (req, res) => {
     return res.end('<title>Touch Grass! test</title>');
   }
   calls.push({ path: req.url, browser: req.headers['x-touch-grass-browser'] });
-  if (req.headers.authorization !== 'Bearer test-key') return res.writeHead(401).end();
+  if (revoked || req.headers.authorization !== 'Bearer test-key') return res.writeHead(401).end();
   if (offline) return res.writeHead(503).end();
   if (req.url === '/api/pulse') {
     let data = '';
@@ -69,7 +70,7 @@ async function testStandalone(context, options) {
   assert.equal(await options.inputValue('#instagram'), 'reels');
   assert.equal(await options.inputValue('#tiktok'), 'off');
   if (process.env.TEMPO_TEST_SHOTS)
-    await options.screenshot({ path: resolve(process.env.TEMPO_TEST_SHOTS, 'standalone.png') });
+    await options.screenshot({ fullPage: true, path: resolve(process.env.TEMPO_TEST_SHOTS, 'standalone.png') });
 
   // Use the same trusted settings API with a three-second test budget.
   await options.evaluate(() => chrome.runtime.sendMessage({
@@ -110,6 +111,138 @@ async function testStandalone(context, options) {
   assert(saved.profileBudget.rules.always);
   assert.deepEqual(calls, [], 'Standalone mode must not contact a host');
   console.log('PASS standalone timer, site rules, persistence, all pauses and permanent blocking without host requests');
+}
+
+async function testStandaloneCombined(context, options) {
+  const save = async () => {
+    await options.click('#save');
+    await options.locator('#saved').filter({ hasText: 'Saved' }).waitFor();
+  };
+  await options.click('#timed');
+  for (const [site, section, toggle] of [
+    ['youtube', 'shorts', '#blockShorts'], ['instagram', 'reels', '#blockReels'],
+  ]) {
+    await options.check(toggle);
+    assert.equal(await options.inputValue('#' + site), 'off');
+    assert(await options.locator('#' + site + ' option[value="' + section + '"]').isDisabled());
+    await options.selectOption('#' + site, 'always');
+    assert(!await options.isVisible(toggle));
+    await options.selectOption('#' + site, 'off');
+    assert(await options.isChecked(toggle));
+  }
+  await options.selectOption('#tiktok', 'always');
+  await save();
+  await options.reload();
+  await options.locator('#budget').filter({ hasText: '01:57' }).waitFor();
+  assert(await options.isChecked('#blockShorts'));
+  assert(await options.isChecked('#blockReels'));
+  assert.equal(await options.inputValue('#tiktok'), 'always');
+  const page = await servicePage(context, 'https://www.youtube.com/shorts/clip');
+  const screen = scope => page.waitForSelector('dialog:modal[data-reason="fixed"][data-scope="' + scope + '"]');
+  const attempt = async () => {
+    await page.evaluate(() => v.play().catch(() => {}));
+    await until(() => page.evaluate(() => v.paused), 'Permanent block allowed autoplay');
+  };
+  await screen('shorts');
+  await attempt();
+  await page.evaluate(() => history.pushState({}, '', '/watch?v=ordinary'));
+  await page.waitForSelector('dialog', { state: 'detached' });
+  await page.evaluate(() => v.play());
+  await page.waitForTimeout(1100);
+  assert(!await page.evaluate(() => v.paused));
+  await page.goto('https://www.instagram.com/reel/clip/');
+  await screen('reels');
+  await attempt();
+  await options.bringToFront();
+  await options.click('#presets button[value="15"]');
+  await options.waitForSelector('#resume');
+  await page.bringToFront();
+  await screen('reels');
+  await attempt();
+  await page.goto('https://www.tiktok.com/');
+  await screen('all');
+  await attempt();
+  await options.bringToFront();
+  await options.click('#resume');
+  await options.waitForSelector('#presets');
+  await screen('all');
+  await page.close();
+  const stored = await options.evaluate(() => chrome.storage.local.get('profileBudget'));
+  assert.equal(stored.profileBudget.used, 3000, 'Covered clips should not consume time');
+  assert.deepEqual(stored.profileBudget.rules, {
+    youtube: 'off', instagram: 'off', tiktok: 'always', always: false, block_shorts: true, block_reels: true,
+  });
+  await options.uncheck('#blockShorts');
+  await options.uncheck('#blockReels');
+  await options.selectOption('#youtube', 'shorts');
+  await options.selectOption('#instagram', 'reels');
+  await options.selectOption('#tiktok', 'off');
+  await options.click('#always');
+  await save();
+  assert.deepEqual(calls, [], 'Standalone blocks must not contact a host');
+  console.log('PASS local independent section and site locks stay active during breaks without spending time');
+}
+
+async function testReelDesign(context, options) {
+  await options.selectOption('#language', 'ru');
+  await options.waitForSelector('html[lang=ru]');
+  const page = await servicePage(context, 'https://www.instagram.com/');
+  await page.evaluate(() => {
+    const article = document.createElement('article');
+    article.style.position = 'relative';
+    article.dataset.productType = 'clips';
+    document.body.replaceChildren(article);
+    v.style.cssText = 'display:block;width:380px;height:580px';
+    article.append(v);
+  });
+  const cover = page.locator('[data-grass-reel="always"]');
+  const session = await context.newCDPSession(page);
+  // Inspect the accessibility tree, including the closed shadow root, with
+  // the same controls and labels exposed to a screen reader.
+  async function names(role) {
+    const { nodes } = await session.send('Accessibility.getFullAXTree');
+    return nodes.filter(n => !n.ignored && n.role.value === role).map(n => n.name.value);
+  }
+  const pairs = new Map([
+    ['За окном тоже 4К.', 'И без рекламы.'],
+    ['Алгоритм подождёт.', 'Чай остывает.'],
+    ['Этот рилс ушёл', 'трогать траву.'],
+  ]);
+  const seen = new Set();
+  for (let i = 0; i < pairs.size; i++) {
+    await cover.waitFor();
+    assert((await names('group')).includes('∞ · Reel заблокирован'));
+    assert((await names('button')).includes('Открыть Touch Grass!'));
+    const copy = await names('StaticText');
+    const first = copy.find(line => pairs.has(line));
+    assert(first && copy.includes(pairs.get(first)) && copy.includes('TOUCH GRASS!'));
+    seen.add(first);
+    if (i === 0) {
+      await page.waitForTimeout(2150);
+      assert.deepEqual(await names('StaticText'), copy, 'A budget refresh changed the visible joke');
+    }
+    if (first === 'За окном тоже 4К.' && process.env.TOUCH_GRASS_REEL_PREVIEW)
+      await cover.screenshot({ path: process.env.TOUCH_GRASS_REEL_PREVIEW });
+    if (i < pairs.size - 1) {
+      await page.evaluate(() => document.querySelector('article').removeAttribute('data-product-type'));
+      await cover.waitFor({ state: 'detached' });
+      await page.evaluate(() => document.querySelector('article').dataset.productType = 'clips');
+    }
+  }
+  assert.equal(seen.size, pairs.size);
+  await page.evaluate(() => v.style.cssText = 'display:block;width:84px;height:68px');
+  await until(async () => (await cover.boundingBox())?.width === 84, 'Small cover did not resize');
+  assert((await names('button')).includes('Открыть Touch Grass!'));
+  await page.keyboard.press('Tab');
+  assert(await cover.evaluate(node => document.activeElement === node), 'Missing keyboard access');
+  await page.evaluate(() => history.pushState({}, '', '/reels/fixture'));
+  await page.waitForSelector('dialog:modal[data-scope="reels"]');
+  assert((await names('StaticText')).some(line => pairs.has(line)));
+  assert.deepEqual(await names('button'), ['Открыть Touch Grass!', 'На главную']);
+  await page.close();
+  await options.selectOption('#language', 'en');
+  await options.waitForSelector('html[lang=en]');
+  console.log('PASS Reel artwork, rotating two-line jokes, stable refresh, tiny cards and accessible controls');
 }
 
 async function testRules(context, dashboard, origin) {
@@ -316,6 +449,15 @@ async function testFeed(context, dashboard, worker) {
   await cover.waitFor();
   console.log('PASS mixed feed, caption link, canonical Reel, autoplay, SPA recycling, comments and message exclusion');
 
+  offline = true;
+  await page.waitForSelector('[data-grass-reel="network"][aria-label="Server offline"]');
+  offline = false;
+  revoked = true;
+  await page.waitForSelector('[data-grass-reel="token"][aria-label="Reconnect this browser"]');
+  revoked = false;
+  await page.waitForSelector('[data-grass-reel="always"]');
+  console.log('PASS Reel notices retain network and key errors and recover to a normal block');
+
   await options.bringToFront();
   await options.click('#presets button[value="5"]');
   await options.getByText('05:00', { exact: true }).waitFor();
@@ -333,7 +475,105 @@ async function testFeed(context, dashboard, worker) {
   await active(true);
   await page.evaluate(() => document.querySelector('#reel').remove());
   await active(false);
+  await page.close();
   console.log('PASS pausing permanent mode and counting only the visible Reel in the feed');
+}
+
+async function testCombined(context, dashboard) {
+  rules = { youtube: 'all', instagram: 'reels', tiktok: 'always', block_shorts: true, block_reels: true };
+  assert.deepEqual(await bridge(dashboard, 'tempo:link', { token: 'test-key' }), { type: 'tempo:linked', ok: true });
+  const start = events.length;
+  const page = await servicePage(context, 'https://www.youtube.com/shorts/blocked');
+  const screen = scope => page.waitForSelector('dialog:modal[data-reason="fixed"][data-scope="' + scope + '"]');
+  const clear = () => page.waitForSelector('dialog', { state: 'detached' });
+  const spa = path => page.evaluate(path => history.pushState({}, '', path), path);
+  const active = value => until(() => events.at(-1)?.active === value, 'Expected activity ' + value);
+  const attempt = async () => {
+    await page.evaluate(() => v.play().catch(() => {}));
+    await until(() => page.evaluate(() => v.paused), 'Autoplay escaped a permanent rule');
+  };
+  await screen('shorts');
+  await attempt();
+  assert.equal(events.length, start, 'The covered route created an activity signal');
+  await spa('/watch?v=ordinary');
+  await clear();
+  await active(true);
+  blocked = true;
+  await page.waitForSelector('dialog:modal[data-reason="limit"][data-scope="all"]');
+  await active(false);
+  pausedUntil = 400;
+  await clear();
+  await active(true);
+  await spa('/shorts/blocked');
+  await screen('shorts');
+  await active(false);
+  await attempt();
+  const before = events.length;
+  await page.goto('https://www.instagram.com/reel/clip');
+  await screen('reels');
+  await spa('/');
+  await clear();
+  await page.evaluate(() => {
+    const article = document.createElement('article');
+    article.innerHTML = '<a id="link" href="/reel/clip"><time>Today</time></a>';
+    document.body.append(article);
+    article.append(v);
+  });
+  await page.waitForSelector('[data-grass-reel="fixed"]');
+  await attempt();
+  await page.evaluate(() => document.querySelector('#link').href = '/p/ordinary/');
+  await page.waitForSelector('[data-grass-reel]', { state: 'detached' });
+  await page.evaluate(() => v.play());
+  await page.goto('https://www.tiktok.com/');
+  await screen('all');
+  await attempt();
+  assert.equal(events.length, before, 'Permanent rules created an activity signal');
+  console.log('PASS linked whole-site timer with fixed Shorts, Reels-only override and locked TikTok during a break');
+
+  blocked = false;
+  pausedUntil = null;
+  rules.instagram = 'all';
+  await page.goto('https://www.instagram.com/');
+  await active(true);
+  await page.evaluate(() => {
+    const article = document.createElement('article');
+    article.dataset.productType = 'clips';
+    document.body.append(article);
+    article.append(v);
+  });
+  await page.waitForSelector('[data-grass-reel="fixed"]');
+  await active(false);
+  await attempt();
+  await page.evaluate(() => document.querySelector('article').removeAttribute('data-product-type'));
+  await page.waitForSelector('[data-grass-reel]', { state: 'detached' });
+  await active(true);
+  await page.goto('https://www.youtube.com/');
+  await active(true);
+  await page.evaluate(() => {
+    const card = document.createElement('ytd-rich-item-renderer');
+    card.innerHTML = '<a id="thumbnail" href="/shorts/clip"></a>';
+    document.body.append(card);
+    card.append(v);
+  });
+  await page.waitForSelector('[data-grass-short="fixed"]');
+  await active(false);
+  await attempt();
+  await page.evaluate(() => document.querySelector('#thumbnail').href = '/watch?v=regular');
+  await page.waitForSelector('[data-grass-short]', { state: 'detached' });
+  await active(true);
+  await page.evaluate(() => v.play());
+  await page.evaluate(() => document.querySelector('#thumbnail').href = '/shorts/another');
+  await page.waitForSelector('[data-grass-short="fixed"]');
+  await active(false);
+  assert(await page.evaluate(() => v.paused));
+  rules.block_shorts = false;
+  await page.waitForSelector('[data-grass-short]', { state: 'detached' });
+  await active(true);
+  rules.youtube = 'always';
+  await screen('all');
+  await active(false);
+  await page.close();
+  console.log('PASS dynamic feed covers, ordinary cards, no charge for blocked-only feeds and live policy updates');
 }
 
 async function run() {
@@ -348,6 +588,8 @@ async function run() {
     const options = await context.newPage();
     await options.goto(new URL('/options.html', worker.url()).href);
     await testStandalone(context, options);
+    await testStandaloneCombined(context, options);
+    await testReelDesign(context, options);
     assert.equal(await options.title(), 'Touch Grass!');
     assert.equal(await options.locator('h1').innerText(), 'Touch Grass!');
     assert.equal(await options.evaluate(() => getComputedStyle(document.documentElement).backgroundImage), 'none');
@@ -443,6 +685,7 @@ async function run() {
     await options.close();
     await testRules(context, dashboard, origin);
     await testFeed(context, dashboard, worker);
+    await testCombined(context, dashboard);
   } finally {
     await context.close();
     await bundle.dispose();

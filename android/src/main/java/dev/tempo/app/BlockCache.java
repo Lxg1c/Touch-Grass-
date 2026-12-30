@@ -3,7 +3,6 @@ package dev.tempo.app;
 /** Briefly reuse a confirmed block on a warm launch. A host pause always wins. */
 final class BlockCache {
     static final long RECHECK_MS = 2000;
-    static final long RETRY_HOME_MS = 380;
     private long validUntil;
 
     void update(boolean blocked, long now) {
@@ -14,7 +13,4 @@ final class BlockCache {
         return now < validUntil;
     }
 
-    static boolean retryHome(boolean blocked, AppRules.Mode mode) {
-        return blocked && mode == AppRules.Mode.ALL;
-    }
 }

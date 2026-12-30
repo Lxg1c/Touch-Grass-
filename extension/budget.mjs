@@ -56,9 +56,11 @@ export class ProfileBudget {
       case 'save': {
         const { limit_seconds, rules } = command;
         if (!validLimit(limit_seconds) || typeof rules?.always !== 'boolean' ||
-            !['all', 'shorts', 'off'].includes(rules.youtube) ||
-            !['all', 'reels', 'off'].includes(rules.instagram) ||
-            !['all', 'off'].includes(rules.tiktok)) throw new Error('invalid');
+            !['all', 'shorts', 'off', 'always'].includes(rules.youtube) ||
+            !['all', 'reels', 'off', 'always'].includes(rules.instagram) ||
+            !['all', 'off', 'always'].includes(rules.tiktok) ||
+            ![undefined, false, true].includes(rules.block_shorts) ||
+            ![undefined, false, true].includes(rules.block_reels)) throw new Error('invalid');
         data.limit = limit_seconds;
         data.rules = webRules(rules);
         break;

@@ -51,10 +51,19 @@ export async function request(config, body, browser) {
 // the rules API only covered YouTube playback.
 export function webRules(rules) {
   if (!rules) return { youtube: 'media', instagram: 'off', tiktok: 'off' };
+  // A permanently covered section cannot use the timer on its own. Leave an
+  // entire-site timer in place for everything outside the covered section.
+  function mode(value, section, fixed) {
+    if (value === 'always' || value === 'off') return value;
+    if (section && value === section) return fixed === true ? 'off' : section;
+    return 'all';
+  }
   return {
-    youtube: ['shorts', 'off'].includes(rules.youtube) ? rules.youtube : 'all',
-    instagram: ['reels', 'off'].includes(rules.instagram) ? rules.instagram : 'all',
-    tiktok: rules.tiktok === 'off' ? 'off' : 'all',
+    youtube: mode(rules.youtube, 'shorts', rules.block_shorts),
+    instagram: mode(rules.instagram, 'reels', rules.block_reels),
+    tiktok: mode(rules.tiktok),
+    block_shorts: rules.block_shorts === true,
+    block_reels: rules.block_reels === true,
     always: rules.always === true,
   };
 }

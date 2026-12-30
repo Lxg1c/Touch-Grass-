@@ -8,7 +8,7 @@ import java.util.Set;
 
 /** Package policies are evaluated locally. No foreground package is sent in a pulse. */
 final class AppRules {
-    enum Mode { OFF, ALL, SHORTS, REELS }
+    enum Mode { OFF, ALL, SHORTS, REELS, ALWAYS }
 
     static final String YOUTUBE = "com.google.android.youtube";
     static final String MUSIC = "com.google.android.apps.youtube.music";
@@ -20,6 +20,8 @@ final class AppRules {
     private final String youtube;
     private final String instagram;
     private final String tiktok;
+    private final boolean blockShorts;
+    private final boolean blockReels;
     final boolean always;
     private final Set<String> extras = new HashSet<>();
 
@@ -28,10 +30,17 @@ final class AppRules {
     }
 
     AppRules(String youtube, String instagram, String tiktok, Collection<String> apps, boolean always) {
+        this(youtube, instagram, tiktok, apps, always, false, false);
+    }
+
+    AppRules(String youtube, String instagram, String tiktok, Collection<String> apps,
+             boolean always, boolean blockShorts, boolean blockReels) {
         this.youtube = youtube;
         this.instagram = instagram;
         this.tiktok = tiktok;
         this.always = always;
+        this.blockShorts = blockShorts;
+        this.blockReels = blockReels;
         for (String id : apps) if (selectable(id)) extras.add(id);
     }
 
@@ -45,13 +54,35 @@ final class AppRules {
                 + "launcher|launcher3|nexuslauncher|setupwizard|devicepolicy)(\\..*)?");
     }
 
+    // Daily accounting. A permanently hidden section by itself costs no time.
     Mode mode(String id) {
-        if (YOUTUBE.equals(id) && "shorts".equals(youtube)) return Mode.SHORTS;
-        if (INSTAGRAM.equals(id) && "reels".equals(instagram)) return Mode.REELS;
+        if (YOUTUBE.equals(id) && !blockShorts && "shorts".equals(youtube)) return Mode.SHORTS;
+        if (INSTAGRAM.equals(id) && !blockReels && "reels".equals(instagram)) return Mode.REELS;
         if (YOUTUBE.equals(id) || MUSIC.equals(id)) return all(youtube);
         if (INSTAGRAM.equals(id)) return all(instagram);
         if (TIKTOK.contains(id)) return all(tiktok);
         return extras.contains(id) ? Mode.ALL : Mode.OFF;
+    }
+
+    // Which viewer needs a resource-ID check, independently of daily accounting.
+    Mode viewer(String id) {
+        if (mode(id) == Mode.ALWAYS) return Mode.OFF;
+        if (YOUTUBE.equals(id) && (blockShorts || "shorts".equals(youtube))) return Mode.SHORTS;
+        if (INSTAGRAM.equals(id) && (blockReels || "reels".equals(instagram))) return Mode.REELS;
+        return Mode.OFF;
+    }
+
+    boolean charge(String id, Mode screen) {
+        Mode daily = mode(id);
+        return daily == Mode.ALL || ((daily == Mode.REELS || daily == Mode.SHORTS) && daily == screen);
+    }
+
+    Mode restriction(String id, Mode screen, boolean dailyBlocked) {
+        if (mode(id) == Mode.ALWAYS) return Mode.ALL;
+        if (dailyBlocked && charge(id, screen)) return mode(id);
+        if (screen == Mode.SHORTS && blockShorts && YOUTUBE.equals(id)) return Mode.SHORTS;
+        if (screen == Mode.REELS && blockReels && INSTAGRAM.equals(id)) return Mode.REELS;
+        return Mode.OFF;
     }
 
     Set<String> enabled() {
@@ -60,7 +91,7 @@ final class AppRules {
         ids.add(MUSIC);
         ids.add(INSTAGRAM);
         ids.addAll(TIKTOK);
-        ids.removeIf(id -> mode(id) == Mode.OFF);
+        ids.removeIf(id -> mode(id) == Mode.OFF && viewer(id) == Mode.OFF);
         return ids;
     }
 
@@ -73,12 +104,17 @@ final class AppRules {
         return "all".equals(youtube);
     }
 
+    boolean alwaysBlockMedia() {
+        return "always".equals(youtube);
+    }
+
     static boolean viewerSize(int width, int height, int windowWidth, int windowHeight) {
         return windowWidth > 0 && windowHeight > 0 && width >= windowWidth * 0.6
                 && height >= windowHeight * 0.6;
     }
 
     private static Mode all(String setting) {
+        if ("always".equals(setting)) return Mode.ALWAYS;
         return "all".equals(setting) ? Mode.ALL : Mode.OFF;
     }
 }

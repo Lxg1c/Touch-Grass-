@@ -112,16 +112,19 @@
         <p data-t="scope"></p>
         <div class="rule row">
           <svg class="yt"><use href="#yt"/></svg><label class="grow" for="youtube">YouTube</label>
-          <select id="youtube"><option value="all" data-t="all"></option><option value="shorts" data-t="shorts"></option><option value="off" data-t="off"></option></select>
+          <select id="youtube"><option value="all" data-t="timedApp"></option><option value="shorts" data-t="shortsTimer"></option><option value="always" data-t="denyApp"></option><option value="off" data-t="off"></option></select>
         </div>
+        <label class="sectionLock" id="shortsRow"><span data-t="denyShorts"></span><input id="blockShorts" type="checkbox" role="switch"></label>
         <div class="rule row">
           <svg class="ig"><use href="#ig"/></svg><label class="grow" for="instagram">Instagram</label>
-          <select id="instagram"><option value="all" data-t="all"></option><option value="reels" data-t="reels"></option><option value="off" data-t="off"></option></select>
+          <select id="instagram"><option value="all" data-t="timedApp"></option><option value="reels" data-t="reelsTimer"></option><option value="always" data-t="denyApp"></option><option value="off" data-t="off"></option></select>
         </div>
+        <label class="sectionLock" id="reelsRow"><span data-t="denyReels"></span><input id="blockReels" type="checkbox" role="switch"></label>
         <div class="rule row">
           <svg class="tt"><use href="#tt"/></svg><label class="grow" for="tiktok">TikTok</label>
-          <select id="tiktok"><option value="all" data-t="all"></option><option value="off" data-t="off"></option></select>
+          <select id="tiktok"><option value="all" data-t="timedApp"></option><option value="always" data-t="denyApp"></option><option value="off" data-t="off"></option></select>
         </div>
+        <p class="lockHint" data-t="lockHint"></p>
         </div>
         <div id="pcRules" hidden>
           <h3 data-t="localApps"></h3>

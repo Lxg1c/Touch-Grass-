@@ -10,23 +10,7 @@
   let suspended = false;
   let initial = window === window.top;
   const openApp = () => port?.postMessage('dashboard');
-  const feed = service === 'instagram' ? globalThis.grassReels.monitor(sync, openApp) : null;
-
-  // Classify routes locally. Never send a URL, media ID or service name.
-  function scope() {
-    const mode = decision?.rules?.[service];
-    if (!mode || mode === 'off') return null;
-    const path = location.pathname;
-    if (mode === 'shorts' && !/^\/shorts(?:\/|$)/i.test(path)) return null;
-    if (mode === 'reels') {
-      if (/^\/(?:direct|messages|stories|accounts|notifications|p)(?:\/|$)/i.test(path)) return null;
-      if (!/^\/(?:[\w.]+\/)?reels?(?:\/|$)/i.test(path))
-        return window === window.top ? 'feed' : null;
-    }
-    if (mode === 'media' || window !== window.top || /^\/embed(?:\/|$)/i.test(path))
-      return 'media';
-    return mode;
-  }
+  const feed = service === 'tiktok' ? null : globalThis.grassReels.monitor(service, sync, openApp);
 
   function hide() {
     notice?.remove();
@@ -52,7 +36,7 @@
     if (!document.documentElement) return;
     const full = mode !== 'media';
     const title = reason === 'network' ? text.offlineTitle : reason === 'token' ? text.keyTitle :
-      decision.rules.always ? '∞ · ' + text.permanent : text.limit;
+      reason === 'fixed' || decision.rules.always ? '∞ · ' + text.permanent : text.limit;
     if (notice?.isConnected && notice.lang === text.language && notice.ariaLabel === title &&
         notice.dataset.reason === reason && notice.dataset.scope === mode &&
         (full ? notice.open : notice.matches(':popover-open'))) return;
@@ -125,20 +109,25 @@
     const label = document.createElement('b');
     label.textContent = title;
     const detail = document.createElement('span');
-    detail.textContent = reason === 'limit' ? text.help : reason === 'token' ? text.reconnect : text.offline;
+    detail.textContent = reason === 'fixed' ? text.fixedHelp :
+      reason === 'limit' ? text.help : reason === 'token' ? text.reconnect : text.offline;
     const open = document.createElement('button');
     open.textContent = text.openApp;
     open.onclick = openApp;
-    const icon = document.createElement('img');
-    icon.src = chrome.runtime.getURL('icon.svg');
-    icon.alt = '';
-    panel.append(icon, label);
+    if (full && service === 'instagram' && reason !== 'network' && reason !== 'token') {
+      panel.append(globalThis.grassReels.message(root, text));
+    } else {
+      const icon = document.createElement('img');
+      icon.src = chrome.runtime.getURL('icon.svg');
+      icon.alt = '';
+      panel.append(icon, label);
+    }
     if (full) {
       host.className = 'screen';
       panel.className = 'screen-panel';
       panel.append(detail, open);
       open.className = 'primary';
-      if (mode !== 'all') {
+      if (mode !== 'all' && !(decision.rules[service] === 'all' && decision.status !== 'ok')) {
         const feed = document.createElement('button');
         feed.textContent = text.feed;
         feed.onclick = () => location.assign('/');
@@ -191,32 +180,33 @@
       feed?.stop();
       return;
     }
-    const mode = scope();
+    const scope = globalThis.grassScope(service, location.pathname, window === window.top, decision?.rules);
     const focus = window === window.top && !document.hidden && document.hasFocus();
+    const blocked = ['limit', 'network', 'token'].includes(decision?.status);
+    const checking = decision?.status === 'checking';
+    const wholePage = scope.page && scope.page !== 'media';
+    hold(checking && wholePage && !scope.fixed);
+    let clips;
+    if (scope.feed) {
+      const reason = scope.feed === 'fixed' ? 'fixed' :
+        blocked && decision.status === 'limit' && decision.rules.always ? 'always' : blocked && decision.status;
+      clips = feed.update(reason, text, focus);
+    } else feed?.stop();
+    // Scan after stopping covered feed players. An autoplay attempt inside a
+    // permanent block must never produce a billable background pulse.
     const playing = [...document.querySelectorAll('video,audio')].filter(media =>
       !media.paused && !media.ended);
-    const blocked = mode && ['limit', 'network', 'token'].includes(decision?.status);
-    const checking = decision?.status === 'checking';
-    const wholePage = mode && mode !== 'media' && mode !== 'feed';
-    hold(checking && wholePage);
-    let feedActive = false;
-    if (mode === 'feed') {
-      hide();
-      const reason = blocked && decision.status === 'limit' && decision.rules.always ?
-        'always' : blocked && decision.status;
-      feedActive = feed.update(reason, text, focus);
-    } else feed?.stop();
-    if (blocked && mode !== 'feed' && (playing.length || notice || wholePage)) {
+    if (scope.page && (blocked || scope.fixed) && (playing.length || notice || wholePage)) {
       for (const media of playing) media.pause();
-      show(decision.status, mode);
+      show(scope.fixed ? 'fixed' : decision.status, scope.page);
     } else hide();
     const mediaActive = playing.some(media => media.readyState >= 3 && !media.seeking &&
       !media.closest('ytd-moving-thumbnail-renderer, ytd-video-preview, #video-preview, #inline-preview-player'));
     // Unknown, off and exempt routes poll the rules without charging. This also
     // lets the dashboard change a rule while a page is already open.
     if (!initial && !focus && !mediaActive && !notice && !feed?.covered && !shield) return release();
-    const active = Boolean(!checking && !blocked && mode &&
-      (mode === 'feed' ? feedActive : mediaActive || (wholePage && focus)));
+    const active = Boolean(!checking && !blocked && !scope.fixed &&
+      (clips?.active || (scope.page && (mediaActive || (wholePage && focus && !clips?.blockedOnly)))));
     if (!port) connect();
     if (lastActive !== active) {
       lastActive = active;

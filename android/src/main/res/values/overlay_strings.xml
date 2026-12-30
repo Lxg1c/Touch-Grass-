@@ -1,4 +1,11 @@
 <resources>
+    <string name="app_blocked">This app stays blocked during breaks. Change its rule in Touch Grass!</string>
+    <string name="shorts_blocked">YouTube Shorts stay blocked during breaks.</string>
+    <string name="reels_blocked">Instagram Reels stay blocked during breaks.</string>
     <string name="block_always">This is always blocked. Open Touch Grass! to take a break.</string>
-    <string name="reel_hidden">Video hidden</string>
+    <string-array name="reel_captions">
+        <item>Outside is in 4K.\nAnd ad-free.</item>
+        <item>The algorithm can wait.\nYour tea is getting cold.</item>
+        <item>This Reel went out\nto touch grass.</item>
+    </string-array>
 </resources>

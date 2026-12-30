@@ -5,31 +5,45 @@ import java.util.Collections;
 import org.junit.Test;
 
 public class FeedBoundsTest {
-    @Test public void cropsProfileAndNavigationForPartiallyVisibleVideo() {
-        FeedBounds area = new FeedBounds(0, 714, 1220, 2712, 2508);
-        area.exclude(120, 288);
-        area.exclude(288, 714);
-        area.exclude(714, 870);
+    @Test public void includesAuthorOverlayFromTheFirstPixelOfTheMeasuredFrame() {
+        FeedBounds area = new FeedBounds(0, 714, 1220, 714 + 2168, 2508);
+        area.clipHeader(120, 288);
+        area.clipHeader(288, 714);
         assertTrue(area.visible(1220));
-        assertEquals(870, area.top);
+        // The 156 px author row overlays the frame from 714 to 870.
+        assertEquals(714, area.top);
         assertEquals(2508, area.bottom);
     }
 
-    @Test public void scrollNeverCoversToolbarOrPostControls() {
-        FeedBounds area = new FeedBounds(0, 120, 1220, 893, 2508);
-        area.exclude(120, 288);
-        area.exclude(880, 946);
+    @Test public void clipsToolbarWithoutShrinkingOrExtendingTheVideoAtTheBottom() {
+        FeedBounds area = new FeedBounds(0, 0, 1220, 893, 2508);
+        area.clipHeader(120, 288);
         assertTrue(area.visible(1220));
         assertEquals(288, area.top);
-        assertEquals(880, area.bottom);
+        assertEquals(893, area.bottom);
     }
 
-    @Test public void skipsSliversGridsAndAmbiguousGeometry() {
-        assertFalse(new FeedBounds(0, 2502, 1220, 2700, 2508).visible(1220));
+    @Test public void preservesOnePixelOfVideoAtEitherEdgeWithoutCoveringOtherPosts() {
+        FeedBounds first = new FeedBounds(0, 120, 1220, 715, 2508);
+        first.clipHeader(288, 714);
+        first.clipHeader(120, 288);
+        assertTrue(first.visible(1220));
+        assertEquals(714, first.top);
+        assertEquals(715, first.bottom);
+        FeedBounds last = new FeedBounds(0, 2507, 1220, 2700, 2508);
+        assertTrue(last.visible(1220));
+        assertEquals(2507, last.top);
+        assertEquals(2508, last.bottom);
+    }
+
+    @Test public void skipsFullyHiddenFramesAndGridPreviews() {
+        FeedBounds behindStories = new FeedBounds(0, 300, 1220, 714, 2508);
+        behindStories.clipHeader(288, 714);
+        assertFalse(behindStories.visible(1220));
+        assertFalse(new FeedBounds(0, 2508, 1220, 2700, 2508).visible(1220));
+        assertFalse(new FeedBounds(0, 299, 1220, 299, 2508).visible(1220));
         assertFalse(new FeedBounds(0, 299, 358, 973, 2508).visible(1220));
-        FeedBounds split = new FeedBounds(0, 299, 1220, 2467, 2508);
-        split.exclude(650, 841);
-        assertFalse(split.visible(1220));
+        assertFalse(FeedBounds.fullWidth(1220, 0));
     }
 
     @Test public void excludesStoriesCarouselsAndFullScreenViewers() {

@@ -67,22 +67,34 @@
             <select id="youtube">
               <option value="all" data-text="all">Entire site</option>
               <option value="shorts" data-text="shorts">Shorts only</option>
+              <option value="always" data-text="denyApp">Always block</option>
               <option value="off" data-text="off">No limit</option>
             </select>
+          </label>
+          <label class="lock">
+            <span data-text="denyShorts">Always block Shorts</span>
+            <input id="blockShorts" type="checkbox" role="switch">
           </label>
           <label class="field">Instagram
             <select id="instagram">
               <option value="all" data-text="all">Entire site</option>
               <option value="reels" data-text="reels">Reels only</option>
+              <option value="always" data-text="denyApp">Always block</option>
               <option value="off" data-text="off">No limit</option>
             </select>
+          </label>
+          <label class="lock">
+            <span data-text="denyReels">Always block Reels</span>
+            <input id="blockReels" type="checkbox" role="switch">
           </label>
           <label class="field">TikTok
             <select id="tiktok">
               <option value="all" data-text="all">Entire site</option>
+              <option value="always" data-text="denyApp">Always block</option>
               <option value="off" data-text="off">No limit</option>
             </select>
           </label>
+          <p data-text="lockHint">Individual permanent blocks stay on during breaks.</p>
         </div>
         <button id="save" type="button" data-text="save">Save limits</button>
       </section>

@@ -4,6 +4,7 @@ import { setImmediate as flush } from 'node:timers/promises';
 import { Tracker } from '../tracker.mjs';
 import { DEFAULT_ORIGIN, dashboard, isDashboard, parseOrigin, permission, request, webRules } from '../connection.mjs';
 import '../labels.js';
+import '../policy.js';
 import '../reels.js';
 
 function frame() {
@@ -125,12 +126,58 @@ test('authenticated pulse, no redirects and no cookies', async t => {
 
 test('only web rules leave the worker, with backward compatibility for old hosts', () => {
   assert.deepEqual(webRules(), { youtube: 'media', instagram: 'off', tiktok: 'off' });
-  assert.deepEqual(webRules({}), { youtube: 'all', instagram: 'all', tiktok: 'all', always: false });
-  const controls = { youtube: 'shorts', instagram: 'reels', tiktok: 'off', always: true };
+  const defaults = { block_shorts: false, block_reels: false };
+  assert.deepEqual(webRules({}), { youtube: 'all', instagram: 'all', tiktok: 'all', always: false, ...defaults });
+  const controls = { youtube: 'shorts', instagram: 'reels', tiktok: 'off', always: true, ...defaults };
   assert.deepEqual(webRules({ ...controls, apps: ['local.app'] }), controls);
-  const off = { youtube: 'off', instagram: 'off', tiktok: 'off', always: false };
+  const off = { youtube: 'off', instagram: 'off', tiktok: 'off', always: false, ...defaults };
   assert.deepEqual(webRules(off), off);
   assert.equal(webRules({ always: 'false' }).always, false);
+});
+
+test('permanent sections are independent from each site timer and normalized for legacy combinations', () => {
+  const scope = globalThis.grassScope;
+  for (const [site, section, path, ordinary] of [
+    ['youtube', 'shorts', '/shorts/abc', '/watch'],
+    ['instagram', 'reels', '/reel/abc/', '/explore/'],
+    ['instagram', 'reels', '/user/reels/', '/'],
+  ]) {
+    for (const mode of ['off', section, 'all']) {
+      const rules = webRules({ [site]: mode, ['block_' + section]: true, apps: ['local.app'] });
+      assert.equal(rules[site], mode === 'all' ? mode : 'off');
+      assert(!('apps' in rules));
+      assert.deepEqual(scope(site, path, true, rules), { page: section, fixed: true });
+      assert.deepEqual(scope(site, path, false, rules), { page: 'media', fixed: true });
+      assert.deepEqual(scope(site, ordinary, true, rules),
+        mode === 'all' ? { page: 'all', feed: 'fixed' } : { feed: 'fixed' });
+    }
+    const rules = webRules({ [site]: section, ['block_' + section]: 'false' });
+    assert.deepEqual(scope(site, path, true, rules), { page: section });
+    assert.deepEqual(scope(site, ordinary, true, rules), { feed: 'timed' });
+  }
+  const reels = webRules({ instagram: 'off', block_reels: true });
+  for (const path of ['/p/123', '/stories/user/', '/direct/reels', '/messages/'])
+    assert.deepEqual(scope('instagram', path, true, reels), {});
+});
+
+test('a whole-site permanent block supersedes every section and works on embedded media', () => {
+  const rules = webRules({ youtube: 'always', instagram: 'always', tiktok: 'always',
+    block_shorts: true, block_reels: true });
+  for (const service of ['youtube', 'instagram', 'tiktok']) {
+    for (const path of ['/', '/shorts/id', '/reels/', '/direct/messages']) {
+      assert.deepEqual(globalThis.grassScope(service, path, true, rules), { page: 'all', fixed: true });
+      assert.deepEqual(globalThis.grassScope(service, path, false, rules), { page: 'media', fixed: true });
+    }
+  }
+  assert.deepEqual(globalThis.grassScope('youtube', '/embed/id', true, rules), { page: 'media', fixed: true });
+});
+
+test('recognize only canonical YouTube Shorts links in video cards', () => {
+  const { shortLink } = globalThis.grassReels;
+  for (const link of ['/shorts/AbC_123', 'https://m.youtube.com/shorts/123-?x=3', '/shorts/abc/'])
+    assert(shortLink(link));
+  for (const link of ['/shorts', 'https://notyoutube.com/shorts/id', '/watch?v=/shorts/id',
+    '/shorts/id/comments', 'https://youtube.com.example/shorts/id']) assert(!shortLink(link));
 });
 
 test('all four extension translations cover the same labels', () => {

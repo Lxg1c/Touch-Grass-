@@ -15,7 +15,8 @@ test('default profile has a one-hour daily budget shared by the three sites', ()
   const budget = new ProfileBudget(null, start);
   const state = budget.apply(read, start);
   assert.equal(state.remaining_seconds, 3600);
-  assert.deepEqual(state.rules, { youtube: 'all', instagram: 'all', tiktok: 'all', always: false });
+  assert.deepEqual(state.rules, { youtube: 'all', instagram: 'all', tiktok: 'all',
+    block_shorts: false, block_reels: false, always: false });
   assert.equal(state.blocked, false);
 });
 
@@ -83,10 +84,26 @@ test('midnight clears usage, preserves settings and accounts for a live session'
 test('invalid inputs do not change profile settings', () => {
   const b = new ProfileBudget(null, start);
   for (const command of [save(0), save(90000), save(1.2), save(300, 'false'), pause(45),
-    { ...save(120), rules: { youtube: 'all' } }]) {
+    { ...save(120), rules: { youtube: 'all' } },
+    { ...save(120), rules: { ...save().rules, block_shorts: 'false' } },
+    { ...save(120), rules: { ...save().rules, block_reels: 1 } },
+    { ...save(120), rules: { ...save().rules, tiktok: 'shorts' } }]) {
     assert.throws(() => b.apply(command, start), /invalid/);
   }
   assert.equal(b.data.limit, 3600);
+});
+
+test('individual blocks survive a restart and pauses independently of the global timer', () => {
+  const b = new ProfileBudget(null, start);
+  const rules = { youtube: 'all', instagram: 'off', tiktok: 'always',
+    block_shorts: true, block_reels: true, always: false };
+  b.apply({ ...save(120), rules }, start);
+  b.apply(pause(15), start);
+  const restored = new ProfileBudget(structuredClone(b.data), start + 500);
+  const paused = restored.apply(read, start + 500);
+  assert.equal(paused.blocked, false);
+  assert.deepEqual(paused.rules, rules);
+  assert.deepEqual(restored.apply(pause(0), start + 500).rules, rules);
 });
 
 test('only local worker traffic sends browser handoff headers', async t => {
