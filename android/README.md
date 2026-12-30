@@ -12,7 +12,7 @@ Selected app icons are read on this phone and stay local. Tap the calendar above
 
 Version 0.5.0 could mistake a floating YouTube picture-in-picture (PiP) player for the foreground app and repeatedly send you Home while you tried to use another app. **If this is happening, close the floating video first.** Tap the player and use its close button. If necessary, set both **App** and **Shorts** to **No limit** under YouTube on the updated computer and select **Save rules**, or turn off **Touch Grass! · App limits** in Android Accessibility settings.
 
-1. Update the desktop host and any linked extensions. Download the matching Android APK from [Releases](https://github.com/Lxg1c/Tempo/releases).
+1. Update the desktop host and any linked extensions. Download the matching Android APK from [Releases](https://github.com/Lxg1c/Touch-Grass-/releases).
 2. Install the APK over the old version to keep your connection. If this computer already has USB debugging access, you can run `adb install -r TouchGrass-Android-debug.apk` even if you cannot keep the dashboard open. If Android rejects a different signing key, uninstalling the old build removes the saved pairing. Pair again after installing.
 3. Open Touch Grass! once. Check **Settings → Phone protection**, re-enable the features you want and confirm **Running**. For **Stopped**, follow the [recovery instructions](#phone-protection). Restore any rules you changed on the host.
 
@@ -22,7 +22,7 @@ Touch Grass! [checks the window before navigating](#window-checks-and-picture-in
 
 1. Start Touch Grass! on the computer. Open the dashboard and keep the host running.
 2. Connect an Android 8.0 or newer device with USB debugging enabled. Authorize your computer on the phone.
-3. Download `TouchGrass-Android-debug.apk` from [Releases](https://github.com/Lxg1c/Tempo/releases). Use [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) from the folder containing the APK to install it and forward the host port.
+3. Download `TouchGrass-Android-debug.apk` from [Releases](https://github.com/Lxg1c/Touch-Grass-/releases). Use [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) from the folder containing the APK to install it and forward the host port.
 
    ```sh
    adb devices

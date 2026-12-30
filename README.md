@@ -1,7 +1,7 @@
 <p align="center"><img src="extension/icon-128.png" width="72" alt=""></p>
 <h1 align="center">Touch Grass!</h1>
 <p align="center">Shared and per-app daily limits across your computers and Android phone</p>
-<p align="center"><a href="https://github.com/Lxg1c/Tempo/releases">Download test builds</a> · <a href="#quick-start">Quick start</a> · <a href="#connect-without-a-cable">Wireless setup</a> · <a href="#build-from-source">Build from source</a></p>
+<p align="center"><a href="https://github.com/Lxg1c/Touch-Grass-/releases">Download test builds</a> · <a href="#quick-start">Quick start</a> · <a href="#connect-without-a-cable">Wireless setup</a> · <a href="#build-from-source">Build from source</a></p>
 
 **Choose how to use Touch Grass! 0.6.8.** The desktop app can limit websites and installed programs on its own. The extension has an offline timer for one browser profile. Pair Android or link an extension to the desktop app to share your limits.
 
@@ -92,7 +92,7 @@ The Android and browser cards above use the Russian interface. The browser card 
 
 ## What to install
 
-| Where | Download from [Releases](https://github.com/Lxg1c/Tempo/releases) | Purpose |
+| Where | Download from [Releases](https://github.com/Lxg1c/Touch-Grass-/releases) | Purpose |
 | --- | --- | --- |
 | One Windows PC | `TouchGrass-Windows-Setup.zip` | Installs the app and a Start menu shortcut for your Windows account |
 | Portable Windows option | `TouchGrass-Windows-x64.exe` | Runs the app directly, including website controls. |
@@ -192,8 +192,8 @@ Use the resulting HTTPS origin with no path. Restrict access to your own devices
 Use stable Rust with Cargo, Git and Node.js 22+ for the extension tests. Windows builds require the C++ build tools for MSVC or a complete MinGW toolchain. On macOS install Xcode Command Line Tools.
 
 ```sh
-git clone https://github.com/Lxg1c/Tempo.git
-cd Tempo
+git clone https://github.com/Lxg1c/Touch-Grass-.git touch-grass
+cd touch-grass
 cargo test --locked
 cargo build --release --locked
 cargo run --locked
