@@ -4,6 +4,8 @@ const android = window.TempoAndroid;
 const local = 'http://127.0.0.1:38765';
 const locales = ['en','ru','es','de'];
 const labels = {
+  loadingApps:["Loading apps…","Загружаю приложения…","Cargando aplicaciones…","Apps werden geladen…"],
+  appsUnavailable:["Couldn’t load the app list. Reopen Apps & sites to try again.","Не удалось загрузить список. Откройте «Приложения и сайты» ещё раз.","No se pudo cargar la lista. Vuelve a abrir Apps y sitios.","Liste konnte nicht geladen werden. Öffne Apps und Websites erneut."],
   hideInsight:["Don’t show this statistic again","Больше не показывать эту статистику","No volver a mostrar esta estadística","Diese Statistik nicht mehr anzeigen"],
   showInsight:["Show scrolling stats above the timer","Статистика скроллинга над таймером","Mostrar estadísticas sobre el temporizador","Scroll-Statistik über dem Timer anzeigen"],
   insightHidden:["Hidden. Restore it in Settings.","Скрыто. Вернуть можно в настройках.","Oculto. Puedes volver a mostrarlo en Ajustes.","Ausgeblendet. In den Einstellungen wieder aktivierbar."],
@@ -73,6 +75,7 @@ const labels = {
   remaining:["Remaining today","Осталось сегодня","Tiempo restante","Heute übrig"],
   daily:["Daily limit","Лимит на день","Límite diario","Tageslimit"],
   pause:["Pause limit","Пауза","Pausar el límite","Limit pausieren"],
+  pauseShort:["Pause","Пауза","Pausa","Pause"],
   resume:["Resume limit","Вернуть лимит","Reanudar límite","Pause beenden"],
   devices:["Devices","Устройства","Dispositivos","Geräte"],
   connect:["Connect a device","Подключить устройство","Conectar dispositivo","Gerät verbinden"],
@@ -163,7 +166,10 @@ function applyLanguage() {
   $('language').value = language;
   if(android?.setLanguage) android.setLanguage(language);
   document.querySelectorAll('[data-pause]').forEach(btn=>{
-    if(Number(btn.dataset.pause)) btn.textContent=btn.dataset.pause+' '+t('min');
+    if(Number(btn.dataset.pause)){
+      btn.textContent=btn.dataset.pause+' '+t('min');
+      btn.setAttribute('aria-label',t('pause')+' '+btn.textContent);
+    }
   });
 }
 $('language').onchange = e => {
@@ -178,16 +184,45 @@ $('language').onchange = e => {
 applyLanguage();
 
 function displayInsight(visible){
-  $('insightPanel').hidden=!visible;
+  const panel=$('insightPanel');
+  motion.cancel(panel);
+  panel.hidden=!visible;
+  panel.inert=!visible;
   $('showInsight').checked=visible;
-  if(!visible)$('insight').open=false;
+  if(!visible){
+    motion.cancel($('insight'));
+    $('insight').open=false;
+    insightOpen=false;
+  }
 }
 function setInsight(visible){
-  displayInsight(visible);
+  if(!visible && !$('home').hidden){
+    $('showInsight').checked=false;
+    motion.resize($('insightPanel'),()=>{$('insightPanel').inert=true;},
+      {fade:true,duration:185,hide:()=>displayInsight(false)});
+  }else displayInsight(visible);
   if(android?.setShowInsight)android.setShowInsight(visible);
   else try{localStorage.setItem('showInsight',String(visible));}catch{}
 }
-let insightVisible=true;
+let insightVisible=true, insightOpen=false;
+function toggleInsight(){
+  const details=$('insight');
+  insightOpen=!insightOpen;
+  if(insightOpen){
+    motion.resize(details,()=>{details.open=true;});
+    motion.appear(details.querySelector('.insightBody'),-5);
+  }else{
+    // Keep the text in place until the closing animation reaches the summary.
+    motion.resize(details,()=>{},{
+      collapsedHeight:details.querySelector('summary').getBoundingClientRect().height,
+      hide:()=>{details.open=false;}
+    });
+  }
+}
+$('insight').querySelector('summary').onclick=e=>{
+  e.preventDefault();
+  toggleInsight();
+};
 try{insightVisible=android?.showInsight?.() ?? (localStorage.getItem('showInsight')!=='false');}catch{}
 displayInsight(insightVisible);
 $('hideInsight').onclick=()=>{
@@ -212,9 +247,11 @@ const pending = new Map();
 const phone = () => android && JSON.parse(android.status());
 function toast(message) {
   clearTimeout(timer);
-  $('toast').hidden = false;
-  $('toast').textContent = message;
-  timer = setTimeout(()=> $('toast').hidden = true, 3800);
+  const note=$('toast');
+  note.hidden=false;
+  note.textContent=message;
+  motion.play(note,[{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0'}],170);
+  timer=setTimeout(()=>motion.play(note,[{opacity:1},{opacity:0}],150,()=>{note.hidden=true;}),3650);
 }
 function status(kind,label) {
   $('status').className = 'status ' + kind;
@@ -267,22 +304,51 @@ function protection(info) {
   $('healthInfo').textContent=t((needApps ? info.accessibility : info.permission)?'serviceLost':'serviceIntro');
 }
 function setMode(always) {
+  const change=page==='limits' && permanent!==always;
   permanent=always;
   $('timed').setAttribute('aria-pressed',String(!always));
   $('always').setAttribute('aria-pressed',String(always));
-  $('timedFields').hidden=always;
-  $('minutes').disabled=always;
-  $('alwaysHelp').hidden=!always;
-  $('alwaysHelp').textContent=t('alwaysHelp')+(state?.paused_until?' '+t('pausedRule'):'');
+  const update=()=>{
+    $('timedFields').hidden=always;
+    $('minutes').disabled=always;
+    $('alwaysHelp').hidden=!always;
+    $('alwaysHelp').textContent=t('alwaysHelp')+(state?.paused_until?' '+t('pausedRule'):'');
+  };
+  if(change){
+    motion.resize($('limitOptions'),update);
+    motion.appear($(always?'alwaysHelp':'timedFields'),5);
+  }else update();
 }
+let drawerScroll=0, rulesRequest=0;
 function show(next='') {
   const info = phone();
   if (info && !info.connected && next==='') next='pairing';
+  const previous=page, drawer=$('rulesDrawer'), panel=$('panel');
   const wasOpen=page==='rules', expanded=next==='rules';
   page=next;
+  motion.stopScroll();
+  if(!expanded)rulesRequest++;
   $('manage').setAttribute('aria-expanded',String(expanded));
-  if(expanded)$('manage').after($('panel'));
-  else if(wasOpen)$('home').after($('panel'));
+  if(wasOpen && !next){
+    $('manage').focus({preventScroll:true});
+    drawer.inert=true;
+    motion.resize(drawer,()=>{}, {fade:true,duration:215,hide:()=>{
+      drawer.hidden=true;
+      panel.hidden=true;
+      $('home').after(panel);
+    }});
+    motion.scroll(drawer,drawerScroll);
+    return;
+  }
+  if(expanded){
+    if(drawer.hidden)drawerScroll=window.scrollY;
+    drawer.inert=false;
+    if(panel.parentNode!==drawer)drawer.append(panel);
+  }else if(panel.parentNode===drawer){
+    motion.cancel(drawer);
+    drawer.hidden=true;
+    $('home').after(panel);
+  }
   $('home').hidden = !!next && !expanded;
   $('panel').hidden = !next;
   for (const id of ['prefs','limits','pairing','rules','protection']) $(id).hidden = next!==id;
@@ -304,16 +370,21 @@ function show(next='') {
     if(!info.connected) status('', t('unpaired'));
     protection(info);
   } else displayBrowser();
-  if(expanded)$('manage').scrollIntoView({block:'start'});
-  else if(wasOpen && !next)$('manage').focus({preventScroll:true});
-  else window.scrollTo(0,0);
+  if(expanded){
+    const top=$('manage').getBoundingClientRect().top+window.scrollY-12;
+    motion.resize(drawer,()=>{drawer.hidden=false;},{fade:true,duration:280});
+    motion.scroll(drawer,top);
+  }else{
+    window.scrollTo(0,0);
+    if(previous!==next)motion.appear(next?panel:$('home'),next?12:-9,210);
+  }
 }
 $('study').onclick=e=>{
   if(android?.openStudy){e.preventDefault();android.openStudy();}
 };
 window.tempoBack=()=>{
   if ($('rulePicker').open) { $('rulePicker').close(); return true; }
-  if (!page && $('insight').open) { $('insight').open=false; return true; }
+  if (!page && insightOpen) { toggleInsight(); return true; }
   if (!page || (page==='pairing' && !phone()?.connected)) return false;
   show();
   return true;
@@ -351,6 +422,7 @@ function renderDevices(s, info) {
   }));
 }
 function render(s) {
+  const oldMode=$('home').className;
   state=s;
   const info=phone();
   const pause=Math.max(0,(s.paused_until||0)-s.now);
@@ -371,7 +443,11 @@ function render(s) {
   $('allowance').textContent=always?'∞':duration(s.limit_seconds);
   $('presets').hidden=!!pause;
   $('resume').hidden=!pause;
-  $('pauseLabel').textContent=t(pause?'paused':'pause');
+  $('pauseLabel').textContent=t(pause?'paused':'pauseShort');
+  if(oldMode && oldMode!==mode && !$('home').hidden){
+    motion.appear(document.querySelector('.time'),6,210);
+    if(oldMode==='paused'||pause)motion.appear($(pause?'resume':'presets'),7);
+  }
   protection(info);
   displayBrowser();
   $('manage').disabled=!s.rules;
@@ -565,6 +641,18 @@ function renderPhoneChoices(){
     return row;
   }));
 }
+window.tempoApps=(requestId,apps)=>{
+  if(page!=='rules' || requestId!==String(rulesRequest))return;
+  $('appList').removeAttribute('aria-busy');
+  $('appsPending').hidden=Array.isArray(apps);
+  if(!Array.isArray(apps)){
+    $('appsPending').textContent=t('appsUnavailable');
+    return;
+  }
+  phoneList=apps.sort((a,b)=>Number(selectedPhone.has(b.id))-Number(selectedPhone.has(a.id)));
+  renderPhoneChoices();
+  motion.appear($('appList'),6,180);
+};
 const sections={youtube:'Shorts',instagram:'Reels'};
 // Keep the wire format used by existing phones, hosts and browser extensions.
 function readChoice(id,rules){
@@ -618,9 +706,11 @@ function pickRule(id){
     const hint=ruleHint(option.value,false,state.rules.always);
     button.querySelector('small').textContent=t(hint).replace('{section}',sections[id]);
     button.onclick=()=>{
+      const changed=select.value!==option.value;
       select.value=option.value;
       select.dispatchEvent(new Event('change',{bubbles:true}));
       rulePicker.close();
+      if(changed)motion.appear($(id+'Value'),4);
     };
     return button;
   }));
@@ -660,6 +750,7 @@ for(const [id,name] of Object.entries(services)){
 }
 async function openRules(){
   if(!state?.rules) return;
+  const requestId=++rulesRequest;
   const rules=state.rules;
   for(const id of Object.keys(services))$(id).value=readChoice(id,rules);
   renderRuleHints();
@@ -668,15 +759,22 @@ async function openRules(){
   // Keep selections from other paired phones, even when this picker can't list them.
   selectedPhone=new Map(rules.apps.map(id=>[id,'all']));
   for(const id of rules.blocked_apps||[])selectedPhone.set(id,'always');
-  if(android && android.launchableApps) {
+  const canList=android && (android.requestLaunchableApps || android.launchableApps);
+  if(canList) {
     $('phoneRules').hidden=false;
     $('filter').value='';
     $('filter').placeholder=t('find');
-    phoneList=JSON.parse(android.launchableApps());
-    phoneList.sort((a,b)=>Number(selectedPhone.has(b.id))-Number(selectedPhone.has(a.id)));
-    renderPhoneChoices();
+    $('appsPending').textContent=t('loadingApps');
+    $('appsPending').hidden=false;
+    $('appList').setAttribute('aria-busy','true');
+    phoneList=[];
+    $('appList').replaceChildren();
   } else if(!android) {
-    try {desktopConfig=await request('desktop');}
+    try {
+      const config=await request('desktop');
+      if(requestId!==rulesRequest)return;
+      desktopConfig=config;
+    }
     catch {toast(t('error'));return;}
     selectedBlockedPc=new Set(desktopConfig.blocked_apps||[]);
     selectedPc=new Set([...desktopConfig.apps,...selectedBlockedPc]);
@@ -689,6 +787,12 @@ async function openRules(){
     renderLocalApps();
   }
   show('rules');
+  if(canList){
+    try{
+      if(android.requestLaunchableApps)android.requestLaunchableApps(String(requestId));
+      else window.tempoApps(String(requestId),JSON.parse(android.launchableApps()));
+    }catch{window.tempoApps(String(requestId),null);}
+  }
 }
 $('manage').onclick=()=>page==='rules'?show():openRules();
 function displayBrowserGuard(info) {
@@ -728,7 +832,7 @@ $('rules').onsubmit=async e=>{
   e.preventDefault();
   const rules={apps:state.rules.apps};
   let blocked=state.rules.blocked_apps;
-  if(android && android.launchableApps) {
+  if(android && (android.requestLaunchableApps || android.launchableApps)) {
     rules.apps=[];
     blocked=[];
     for(const [id,mode] of selectedPhone)(mode==='always'?blocked:rules.apps).push(id);

@@ -102,6 +102,7 @@ final class AppPicker {
         Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         Map<String, String> labels = new HashMap<>();
         for (ResolveInfo app : packages.queryIntentActivities(launcher, 0)) {
+            if (Thread.currentThread().isInterrupted()) return "[]";
             String id = app.activityInfo.packageName;
             if (!AppRules.selectable(id) || !allowed(id)) continue;
             String label = app.loadLabel(packages).toString().replaceAll("\\p{Cntrl}", " ").trim();

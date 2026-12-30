@@ -2,7 +2,9 @@
 
 The Android companion uses the same dashboard as the desktop host. Two optional services share one timer on the phone. The Rust host owns the daily budget, app rules, resets and temporary breaks. Open **Settings → Phone protection** to check whether each service is running. Choose English, Russian, Spanish or German under **Settings → Language**.
 
-**New in 0.6.6** — Expand **Apps & sites** on the home screen and tap a service to see the available modes and what each does. The circular icons show apps with active rules. A single [browser switch](#browser-rules-on-this-phone) controls site checks on this phone. Upgrading preserves your previous browser permissions.
+**New in 0.6.7** — Use the green **Pause** row above **Daily limit** for a 5, 15 or 30 minute break. Tap **Resume limit** in the same row to finish early. Transitions follow Android's animation settings.
+
+Expand **Apps & sites** and tap a service to see its modes. YouTube, Instagram and TikTok controls appear while the installed app list loads in the background. The circular icons show apps with active rules. A single [browser switch](#browser-rules-on-this-phone) controls site checks on this phone. Upgrading preserves your previous browser permissions.
 
 Selected app icons are read on this phone and stay local. Tap the calendar above the timer for the [source of the annual estimate](../README.md#about-the-30-days-figure). Tapping the source link opens the report in your browser.
 

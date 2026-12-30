@@ -1,8 +1,10 @@
 package dev.tempo.app;
 
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ComponentName;
+import android.graphics.Bitmap;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
@@ -22,9 +24,14 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 public final class MainActivity extends Activity {
+    private static final String DASHBOARD_URL = "file:///android_asset/index.html";
     private final ExecutorService requests = Executors.newSingleThreadExecutor();
+    private final ExecutorService appListings = Executors.newSingleThreadExecutor();
+    private Future<?> listing;
+    private long listingGeneration;
     private Pairing pairing;
     private WebView view;
     private FrameLayout content;
@@ -55,6 +62,11 @@ public final class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         view.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageStarted(WebView webView, String url, Bitmap favicon) {
+                cancelListing();
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView webView, WebResourceRequest request) {
                 return true; // No new page may inherit the native bridge.
             }
@@ -62,7 +74,7 @@ public final class MainActivity extends Activity {
         view.addJavascriptInterface(new Bridge(), "TempoAndroid");
         content.addView(view);
         setContentView(content);
-        view.loadUrl("file:///android_asset/index.html");
+        view.loadUrl(DASHBOARD_URL);
     }
 
     @Override
@@ -100,6 +112,8 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        cancelListing();
+        appListings.shutdownNow();
         requests.shutdownNow();
         view.removeJavascriptInterface("TempoAndroid");
         content.removeView(view);
@@ -111,6 +125,42 @@ public final class MainActivity extends Activity {
         return JSONObject.quote(text).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
     }
 
+    // Lifecycle and generation checks run on the UI thread. Only the worker
+    // queries PackageManager, sorts labels and serializes the callback.
+    private boolean dashboardActive() {
+        return !appListings.isShutdown() && !isDestroyed() && !isFinishing()
+                && DASHBOARD_URL.equals(view.getUrl());
+    }
+
+    private void cancelListing() {
+        listingGeneration++;
+        if (listing != null) listing.cancel(true);
+        listing = null;
+    }
+
+    private void startListing(String id) {
+        if (!dashboardActive()) return;
+        cancelListing();
+        long generation = listingGeneration;
+        listing = appListings.submit(() -> {
+            String payload;
+            try {
+                String apps = new AppPicker(MainActivity.this).list();
+                payload = "JSON.parse(" + quote(apps) + ")";
+            } catch (RuntimeException unavailable) {
+                payload = "null";
+            }
+            if (Thread.currentThread().isInterrupted()) return;
+            String call = "typeof window.tempoApps==='function' && window.tempoApps("
+                    + quote(id) + "," + payload + ")";
+            runOnUiThread(() -> {
+                if (generation != listingGeneration || !dashboardActive()) return;
+                listing = null;
+                view.evaluateJavascript(call, null);
+            });
+        });
+    }
+
     private void reply(String id, Api.Result result) {
         String call = "window.tempoReply(" + quote(id) + "," + result.status
                 + ",JSON.parse(" + quote(result.data.toString()) + "))";
@@ -120,6 +170,11 @@ public final class MainActivity extends Activity {
     }
 
     public final class Bridge {
+        @JavascriptInterface
+        public boolean animationsEnabled() {
+            return ValueAnimator.areAnimatorsEnabled();
+        }
+
         @JavascriptInterface
         public boolean showInsight() {
             return getPreferences(MODE_PRIVATE).getBoolean("showInsight", true);
@@ -182,6 +237,12 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void disconnect() {
             pairing.forget();
+        }
+
+        @JavascriptInterface
+        public void requestLaunchableApps(String id) {
+            if (id == null || !id.matches("[a-zA-Z0-9._:-]{1,64}")) return;
+            runOnUiThread(() -> startListing(id));
         }
 
         @JavascriptInterface

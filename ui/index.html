@@ -7,6 +7,7 @@
   <title>Touch Grass!</title>
   <link href="./icon.svg" rel="icon">
   <link rel="stylesheet" href="./style.css">
+  <script src="./motion.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
 <body>
@@ -73,6 +74,11 @@
           <svg class="muted"><use href="#next"/></svg>
         </button>
         <div class="limits-group">
+          <section class="pause" aria-labelledby="pauseLabel">
+            <h2 class="row"><span class="square"><svg aria-hidden="true"><use href="#clockpause"/></svg></span><span id="pauseLabel" data-t="pauseShort"></span></h2>
+            <div id="presets"><button data-pause="5"></button><button data-pause="15"></button><button data-pause="30"></button></div>
+            <button data-pause="0" id="resume" class="accent" data-t="resume" hidden></button>
+          </section>
           <button id="edit" class="row full">
             <span class="square mint"><svg><use href="#clock"/></svg></span>
             <span class="grow"><b data-t="daily"></b></span>
@@ -84,12 +90,8 @@
             <span id="summary"></span>
             <svg class="muted" aria-hidden="true"><use href="#next"/></svg>
           </button>
+          <div id="rulesDrawer" hidden></div>
         </div>
-        <section class="pause" aria-labelledby="pauseLabel">
-          <h2 class="row"><svg><use href="#clockpause"/></svg><span id="pauseLabel" data-t="pause"></span></h2>
-          <div id="presets"><button data-pause="5"></button><button data-pause="15"></button><button data-pause="30"></button></div>
-          <button data-pause="0" id="resume" class="accent full" data-t="resume" hidden></button>
-        </section>
         <section class="devices-group">
           <div class="row devices-heading">
             <h2 class="grow" data-t="devices"></h2>
@@ -118,6 +120,7 @@
           <button type="button" id="timed" aria-pressed="true" data-t="timed"></button>
           <button type="button" id="always" aria-pressed="false"><span>∞</span> <b data-t="always"></b></button>
         </div>
+        <div id="limitOptions">
         <div id="timedFields">
         <label for="minutes" data-t="minutes"></label>
         <input id="minutes" inputmode="numeric" type="number" min="1" max="1440" required>
@@ -125,6 +128,7 @@
         <p data-t="basis"></p>
         </div>
         <p data-t="alwaysHelp" id="alwaysHelp" hidden></p>
+        </div>
         <button type="submit" class="accent full" data-t="save"></button>
       </form>
       <form id="rules" hidden>
@@ -183,6 +187,7 @@
           <h3 data-t="more"></h3>
           <small data-t="phoneModes"></small>
           <input type="search" id="filter" data-label="find">
+          <small id="appsPending" role="status" hidden></small>
           <div id="appList"></div>
         </div>
         <button type="submit" class="full accent" id="saveRules" data-t="saveRules"></button>

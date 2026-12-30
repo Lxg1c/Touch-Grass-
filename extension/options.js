@@ -5,6 +5,41 @@ import './labels.js';
 
 const api = globalThis.browser ?? chrome;
 const $ = selector => document.querySelector(selector);
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const motion = { duration: 210, easing: 'cubic-bezier(.22,.7,.25,1)', id: 'options' };
+reducedMotion.addEventListener('change', () => {
+  if (reducedMotion.matches) {
+    for (const effect of document.getAnimations()) if (effect.id === motion.id) effect.cancel();
+  }
+});
+
+// Apply visibility and accessibility changes immediately. On a quick reversal,
+// measure the current frame before cancelling, then return to intrinsic sizing.
+function resize(from, to, change) {
+  if (reducedMotion.matches || document.hidden || !from.getClientRects().length) {
+    change();
+    return;
+  }
+  const start = from.getBoundingClientRect().height;
+  for (const effect of from.getAnimations()) if (effect.id === motion.id) effect.cancel();
+  change();
+  const end = to.getBoundingClientRect().height;
+  if (Math.abs(end - start) < 1) return;
+  to.animate({ height: [start + 'px', end + 'px'], overflow: ['clip', 'clip'] }, motion);
+}
+
+const disclosure = $('#siteRules');
+disclosure.querySelector('summary').addEventListener('click', event => {
+  if (event.defaultPrevented || reducedMotion.matches) return;
+  event.preventDefault();
+  resize(disclosure, disclosure, () => { disclosure.open = !disclosure.open; });
+});
+disclosure.addEventListener('focusin', event => {
+  if (event.target.matches('select')) {
+    for (const effect of disclosure.getAnimations()) if (effect.id === motion.id) effect.finish();
+  }
+});
+
 let connection, timer, version = 0;
 let editing = false;
 let storedLimit = 3600;
@@ -163,8 +198,10 @@ async function refresh(minutes) {
     $('#issue').hidden = true;
     $('#controls').hidden = false;
     $('#timer').hidden = false;
-    $('#timer').dataset.state = paused ? 'paused' : always ? 'infinite' :
+    const previous = $('#timer').dataset.state;
+    const next = paused ? 'paused' : always ? 'infinite' :
       state.remaining_seconds === 0 ? 'expired' : 'active';
+    $('#timer').dataset.state = next;
     $('#limit').textContent = always ? (paused ? '∞' : '') : duration(state.limit_seconds);
     $('#metric').textContent = paused ? text.paused : always ? text.permanent : text.left;
     $('#budget').textContent = always && !paused ? '∞' : clock(remaining);
@@ -174,8 +211,17 @@ async function refresh(minutes) {
     const fraction = always ? 1 : Math.min(1, state.remaining_seconds / Math.max(1, state.limit_seconds));
     $('#arc').style.strokeDasharray = fraction * 1000 + ' 1000';
     $('#arc').style.opacity = fraction ? 1 : 0;
-    $('#presets').hidden = paused;
-    $('#resume').hidden = !paused;
+    if (previous !== next && !reducedMotion.matches) {
+      const dial = $('.dial');
+      for (const effect of dial.getAnimations()) if (effect.id === motion.id) effect.cancel();
+      dial.animate({ opacity: [0.65, 1], transform: ['scale(.98)', 'scale(1)'] }, motion);
+    }
+    if ($('#presets').hidden !== paused) {
+      resize($('#controls'), $('#controls'), () => {
+        $('#presets').hidden = paused;
+        $('#resume').hidden = !paused;
+      });
+    }
     controls.forEach(button => button.disabled = false);
   } catch (error) {
     if (epoch !== version) return;
@@ -190,8 +236,12 @@ async function refresh(minutes) {
 document.addEventListener('visibilitychange', () => refresh());
 
 function panel(sync) {
-  $('#local').hidden = sync;
-  $('#connection').hidden = !sync;
+  const incoming = sync ? $('#connection') : $('#local');
+  const outgoing = sync ? $('#local') : $('#connection');
+  if (incoming.hidden) resize(outgoing, incoming, () => {
+    outgoing.hidden = true;
+    incoming.hidden = false;
+  });
   $('#sync').hidden = Boolean(connection);
   $('#sync span').textContent = sync ? text.back : text.sync;
   $('#sync').setAttribute('aria-expanded', String(sync));

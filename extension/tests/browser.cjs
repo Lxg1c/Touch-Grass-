@@ -43,6 +43,33 @@ const server = createServer(async (req, res) => {
   }));
 });
 
+async function testOptionsMotion(options) {
+  await options.emulateMedia({ reducedMotion: 'no-preference' });
+  const toggle = () => options.evaluate(() => {
+    const sites = document.querySelector('#siteRules');
+    const summary = sites.querySelector('summary');
+    for (let i = 0; i < 5; i++) summary.click();
+    return { open: sites.open, animating: sites.getAnimations().some(a => a.id === 'options') };
+  });
+  assert.deepEqual(await toggle(), { open: true, animating: true });
+  await options.evaluate(() => {
+    for (let i = 0; i < 4; i++) document.querySelector('#sync').click();
+  });
+  assert(await options.isVisible('#local'));
+  assert(!await options.isVisible('#connection'));
+  await options.emulateMedia({ reducedMotion: 'reduce' });
+  await options.waitForFunction(() => document.getAnimations().length === 0);
+  assert.deepEqual(await toggle(), { open: false, animating: false });
+  await options.click('#sync');
+  assert(await options.isVisible('#connection'));
+  await options.click('#sync');
+  assert(await options.isVisible('#local'));
+  assert.equal(await options.evaluate(() => document.getAnimations().length), 0);
+  await options.emulateMedia({ reducedMotion: 'no-preference' });
+  await options.waitForFunction(() => document.getAnimations().length === 0);
+  console.log('PASS rapid disclosure and sync reversals, live reduced-motion preference');
+}
+
 async function testStandalone(context, options) {
   const state = () => options.evaluate(async () =>
     (await chrome.runtime.sendMessage({ type: 'profile', action: 'read' })).state);
@@ -56,6 +83,7 @@ async function testStandalone(context, options) {
   assert.equal(await options.getAttribute('#timer', 'data-state'), 'active');
   assert(await options.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
   await options.setViewportSize({ width: 320, height: 720 });
+  await testOptionsMotion(options);
   assert(!await options.isVisible('#youtube'));
   assert.equal(await options.locator('#activeSites [data-site]:visible').count(), 3);
   await options.focus('#siteRules summary');

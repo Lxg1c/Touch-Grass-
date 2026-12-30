@@ -12,7 +12,7 @@ async function chooseRule(page,id,value) {
   assert.equal(await chosen.getAttribute('data-choice'),previous);
   assert.ok(await chosen.locator('small').innerText());
   await page.click('#ruleChoices [data-choice="'+value+'"]');
-  assert.equal(await page.isVisible('#rulePicker'),false);
+  await page.locator('#rulePicker').waitFor({state:'hidden'});
   assert.equal(await page.inputValue('#'+id),value);
 }
 (async()=>{
@@ -67,7 +67,7 @@ async function chooseRule(page,id,value) {
     assert.match(await page.innerText('#insight'),/12.3%/);
     assert.equal(await page.getAttribute('#study','href'),'https://datareportal.com/reports/digital-2025-july-global-statshot/');
     await page.click('#hideInsight');
-    assert.equal(await page.isVisible('#insightPanel'),false);
+    await page.locator('#insightPanel').waitFor({state:'hidden'});
     await page.reload();
     await page.waitForSelector('#manage:enabled');
     assert.equal(await page.isVisible('#insightPanel'),false);
@@ -109,12 +109,12 @@ async function chooseRule(page,id,value) {
     await page.keyboard.press('ArrowDown');
     assert.equal(await page.locator('#ruleChoices :focus').getAttribute('data-choice'),'always');
     await page.keyboard.press('Escape');
-    assert.equal(await page.isVisible('#rulePicker'),false);
+    await page.locator('#rulePicker').waitFor({state:'hidden'});
     assert.equal(await page.inputValue('#youtube'),'shorts');
     await page.click('#tiktokPicker');
     assert.equal(await page.locator('#ruleChoices button').count(),3);
     await page.mouse.click(3,3);
-    assert.equal(await page.isVisible('#rulePicker'),false);
+    await page.locator('#rulePicker').waitFor({state:'hidden'});
     await page.click('#instagramPicker');
     await page.click('#rulePickerClose');
     assert.equal(await page.inputValue('#youtube'),'shorts');
@@ -135,7 +135,9 @@ async function chooseRule(page,id,value) {
     await chooseRule(page,'youtube','all_no_shorts');
     await chooseRule(page,'instagram','all_no_reels');
     await page.locator('#toast').waitFor({state:'hidden'});
-    await page.mouse.move(1,1); await page.screenshot({path:'docs/rules.png',animations:'disabled'});
+    await page.mouse.move(1,1);
+    await page.locator('#manage').evaluate(el=>el.scrollIntoView({block:'start'}));
+    await page.screenshot({path:'docs/rules.png',animations:'disabled',clip:{x:0,y:0,width:980,height:824}});
     await page.click('#saveRules');
     await page.waitForSelector('#manage[aria-expanded=false]');
     const combined={...defaults,block_shorts:true,block_reels:true};
@@ -220,7 +222,8 @@ async function chooseRule(page,id,value) {
     await page.click('[data-pause="15"]');
     await page.locator('#stateLabel').filter({hasText:'On a break'}).waitFor();
     await page.locator('#toast').waitFor({state:'hidden'});
-    await page.screenshot({path:'docs/break.png',animations:'disabled'});
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await page.screenshot({path:'docs/break.png',animations:'disabled',fullPage:true});
     await page.click('#resume');
     await page.click('#edit');
     await page.click('#always');
@@ -333,7 +336,7 @@ async function chooseRule(page,id,value) {
         await chooseRule(phone,'youtube','block_shorts');
         await phone.click('#instagramPicker');
         assert.equal(await phone.evaluate(()=>window.tempoBack()),true);
-        assert.equal(await phone.isVisible('#rulePicker'),false);
+        await phone.locator('#rulePicker').waitFor({state:'hidden'});
         assert.equal(await phone.inputValue('#youtube'),'block_shorts');
         assert.match(await phone.innerText('#youtubeHint'),/без лимита/);
         await chooseRule(phone,'instagram','block_reels');
@@ -437,5 +440,23 @@ async function chooseRule(page,id,value) {
     assert.equal(fullSelection.apps.length,63);
     assert.deepEqual(fullSelection.blocked_apps,['dev.test.photos']);
     console.log('PASS per-app Android timers, permanent blocks, filtering and clearing with other phones preserved');
+    await phone.evaluate(()=>{
+      window.appRequests=[];
+      window.TempoAndroid.requestLaunchableApps=id=>window.appRequests.push(id);
+    });
+    await phone.click('#manage');
+    assert.equal(await phone.getAttribute('#appList','aria-busy'),'true');
+    assert.equal(await phone.isVisible('#youtubePicker'),true);
+    await phone.click('#manage');
+    await phone.click('#manage');
+    await phone.evaluate(()=>{
+      const [old,current]=window.appRequests;
+      window.tempoApps(current,[{id:'dev.test.photos',name:'Photos'}]);
+      window.tempoApps(old,[{id:'dev.test.stale',name:'Stale'}]);
+    });
+    assert.equal(await phone.getAttribute('#appList','aria-busy'),null);
+    assert.equal(await appRow('Photos').locator('select').inputValue(),'always');
+    assert.equal(await appRow('Stale').count(),0);
+    console.log('PASS Android picker opens immediately and ignores late replies from a previous visit');
   } finally {await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

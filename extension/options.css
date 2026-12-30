@@ -24,6 +24,7 @@
   --caption: 14px;
   --body: 16px;
   --ease: 150ms ease;
+  --enter: 190ms cubic-bezier(.22, .7, .25, 1);
   font: var(--body)/1.45 "Segoe UI Variable", "Segoe UI", -apple-system, system-ui, sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -157,6 +158,7 @@ button:hover, a:hover { background-color: var(--bright); }
 .field input { width: 7em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 .field select { width: min(68%, 348px); }
 #siteRules { container-type: inline-size; }
+#siteRules, #controls { overflow-clip-margin: 6px; }
 summary {
   display: block; cursor: pointer; list-style: none;
   padding: 16px; border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px);
@@ -205,11 +207,15 @@ details[open] #activeSites, details[open] #noSites { display: none; }
   #activeSites { gap: 4px; }
   #activeSites .site svg { width: 40px; height: 40px; padding: 8px; }
 }
-.save-row { margin-top: auto; gap: 16px; }
-#saved { font-size: var(--caption); color: var(--accent); font-weight: 600; }
-#saved:empty { display: none; }
+.save-row { margin-top: auto; gap: 0; }
+#saved {
+  font-size: var(--caption); color: var(--accent); font-weight: 600;
+  flex: none; max-width: 8em; margin-left: 16px; overflow: hidden;
+  transition: max-width var(--enter), margin-left var(--enter);
+}
+#saved:empty { max-width: 0; margin-left: 0; }
 #saved.error, #issue, form output:not(:empty) { color: var(--error); }
-#saved.error { max-width: 55%; }
+#saved.error:not(:empty) { max-width: 55%; }
 form output:not(:empty) { margin-bottom: 16px; }
 #issue { margin: auto; text-align: center; max-width: 37ch; }
 :is(button, input, select):disabled {
@@ -239,6 +245,15 @@ form output:not(:empty) { margin-bottom: 16px; }
   h1 { font-size: 20px; }
   section { padding: 16px; }
   #presets button, #sync, .field select { padding-inline: 6px; font-size: var(--caption); }
+}
+@keyframes enter {
+  from { opacity: .35; translate: 0 5px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #local, #connection, #presets, #resume, #length, #permanentHelp,
+  details[open] .services, details:not([open]) #activeSites, #noSites,
+  #issue, output:not(:empty) { animation: enter var(--enter); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }

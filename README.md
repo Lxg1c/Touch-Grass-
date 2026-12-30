@@ -3,7 +3,7 @@
 <p align="center">One daily time limit across your computers and Android phone</p>
 <p align="center"><a href="https://github.com/Lxg1c/Tempo/releases">Download test builds</a> · <a href="#quick-start">Quick start</a> · <a href="#connect-without-a-cable">Wireless setup</a> · <a href="#build-from-source">Build from source</a></p>
 
-**Choose how to use Touch Grass! 0.6.6.** The desktop app can limit websites and installed programs on its own. The extension has an offline timer for one browser profile. Pair Android or link an extension to the desktop app to share a budget.
+**Choose how to use Touch Grass! 0.6.7.** The desktop app can limit websites and installed programs on its own. The extension has an offline timer for one browser profile. Pair Android or link an extension to the desktop app to share a budget.
 
 | What you want | What to use |
 |---|---|
@@ -25,7 +25,9 @@ The screenshots show the running dashboard with sample usage data. Choose Englis
 
 ## Choose what counts
 
-**Daily limit** sets the shared policy. Choose **Daily timer** for 1–1,440 minutes per day or **∞ Always block** to block everything assigned to the timer immediately, including after midnight. Select **Save limit**. You can pause either shared policy for 5, 15 or 30 minutes on all connected devices. **Resume limit** ends the break early. Changing settings keeps today's usage. The counter resets at midnight in the host's local time zone.
+**Daily limit** sets the shared policy. Choose **Daily timer** for 1–1,440 minutes per day or **∞ Always block** to block everything assigned to the timer immediately, including after midnight. Select **Save limit**. Changing settings keeps today's usage. The counter resets at midnight in the host's local time zone.
+
+**Pause** is the green row above **Daily limit**. Tap **5 min**, **15 min** or **30 min** to pause the shared policy across linked devices. The row turns amber and the timer shows how much break time remains. Tap **Resume limit** in the same row to end the break early. Permanent blocks for individual apps, Shorts and Reels stay in effect.
 
 **Apps & sites** shows a row of circular icons for active rules. Expand the row on the phone or desktop, tap a service, pick a mode and select **Save rules**. The note below each service explains what the choice allows at the current timer value. Existing selections are converted automatically.
 
@@ -153,7 +155,7 @@ Leave the cable connected for USB sync. Repeat the reverse command after reconne
 
 ### Update or remove Touch Grass!
 
-- **Upgrade to 0.6.6** — Stop the old host and run the new Windows installer or replace the portable host. Update the extension files in place, reload the extension in each browser profile and refresh open tabs. [Upgrade Android](android/README.md#upgrade-from-050) and check **Settings → Phone protection**.
+- **Upgrade to 0.6.7** — Stop the old host and run the new Windows installer or replace the portable host. Update the extension files in place, reload the extension in each browser profile and refresh open tabs. [Upgrade Android](android/README.md#upgrade-from-050) and check **Settings → Phone protection**.
 - **Uninstall on Windows** — Remove the extension in each browser and choose **Exit** in the tray. Open **Windows Settings → Apps → Installed apps → Touch Grass! → Uninstall**. Setup preserves your data in `%LOCALAPPDATA%\Tempo`. For the portable version, delete the EXE after exiting.
 
 ## Connect without a cable
@@ -208,3 +210,5 @@ node --test extension/tests/*.test.mjs
 The APK is at `android/build/outputs/apk/debug/android-debug.apk`. The [release workflow](.github/workflows/release.yml) builds and tests the project on pushes to main and publishes the resulting archives with checksums.
 
 For browser integration tests see [the extension test guide](extension/README.md#tests). With Playwright installed and a disposable running Rust host, `node tests/dashboard.cjs` also tests port isolation, pairing, limits, language switching and pause controls. It changes the test host's settings and regenerates the screenshots in `docs/`.
+
+Run `node tests/motion.cjs` with Playwright and Chromium to check interrupted transitions, rapid taps, keyboard navigation and reduced motion. This test uses local sample data and needs no running host.

@@ -78,7 +78,10 @@ i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;bo
 }
 .dial>svg{width:100%;height:auto;display:block}
 .track,.arc{stroke-width:7;stroke:#2b2e2f}
-.arc{stroke:url(#mint);stroke-linecap:round;stroke-dasharray:1000 1000;transition:stroke-dasharray .45s}
+.arc{stroke:url(#mint);stroke-linecap:round;stroke-dasharray:1000 1000;transition:stroke-dasharray .4s ease,opacity .22s}
+.track,#ticks .major{transition:stroke .24s}
+.status,.square,.modes button,#edit,#manage{transition:background-color .19s,color .19s,transform .15s,border-radius .2s}
+#remainingLabel,.pause h2 svg,.device i,.device small{transition:color .22s}
 .paused .arc{stroke:var(--amber)}
 .paused .track{stroke:#423524}
 .blocked .track{stroke:#64383b}
@@ -103,12 +106,12 @@ i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;bo
   display:flex;flex-direction:column;justify-content:center;padding:0 var(--pad);min-width:0;
   gap:clamp(24px,4.4vh,58px);
 }
-.limits-group{border-radius:1.35rem;background:var(--panel)}
+.limits-group{border-radius:1.35rem;background:var(--panel);container-type:inline-size}
 #edit,#manage{
   background:none;border-radius:0;padding:clamp(15px,2.45vh,32px) 1.25rem;
   gap:1rem;font-size:1.08rem;letter-spacing:-.018em;
 }
-#edit{border-radius:1.35rem 1.35rem 0 0;position:relative}
+#edit{position:relative}
 #edit:after{content:"";position:absolute;bottom:0;left:1.25rem;right:1.25rem;height:1px;background:var(--line)}
 #manage{display:grid;grid-template-columns:auto minmax(0,1fr) auto;row-gap:0;border-radius:0 0 1.35rem 1.35rem;scroll-margin-top:12px}
 #manage>.grow{display:contents}
@@ -133,18 +136,47 @@ i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;bo
 .limits-group #panel #ruleBudget{padding-top:1rem}
 .limits-group #phoneRules,.limits-group #pcRules{margin-top:1.35rem}
 .limits-group #saveRules{position:sticky;bottom:max(12px,env(safe-area-inset-bottom));box-shadow:0 12px 0 var(--bg),0 0 16px 3px var(--bg);z-index:1}
-#home:has(#manage[aria-expanded=true]) .hero{justify-content:flex-start;align-self:start;position:sticky;top:3vh}
+.resizing{overflow:hidden;overflow:clip;overflow-anchor:none}
+#home:has(.resizing){overflow-anchor:none}
+#limitOptions{display:flow-root}
+#rulesDrawer:not([hidden]){display:flow-root}
+#rulesDrawer.resizing #saveRules{position:static;box-shadow:none}
+@media(min-width:760px){
+  .hero{position:sticky;top:3vh;align-self:start;min-height:calc(90vh - 5.7rem)}
+}
 #allowance{color:var(--mint);white-space:nowrap}
 .square{flex:none;width:2.8rem;height:2.8rem;display:grid;place-items:center;border-radius:.95rem;background:var(--control);color:#d0d5d3}
 .square>svg{width:1.48rem;height:1.48rem}
 .mint,.playing .square{color:var(--mint);background:#29392b}
-.pause h2{gap:.4rem;margin-bottom:.9rem}
-.pause h2 svg{color:var(--mint)}
-.paused .pause h2 svg{color:var(--amber)}
-#presets,#choices{gap:.7rem}
-#presets button,#choices button{flex:1}
-#presets button{background:#202d23;color:#c5f8b1;min-height:clamp(46px,6.4vh,68px);white-space:nowrap;font-size:1.01rem}
-#resume{min-height:clamp(46px,6.4vh,68px);background:var(--amber);color:#2c200e}
+.pause{display:flex;align-items:center;justify-content:space-between;gap:.8rem;background:#1e3024;border-radius:1.35rem 1.35rem 0 0;padding:1rem 1.25rem;transition:background-color .24s}
+.pause h2{gap:1rem;color:#dbf8d3;font-size:1.08rem;letter-spacing:-.018em}
+.pause h2 .square{background:#304c37;color:var(--mint)}
+.paused .pause{background:#342c22}
+.paused .pause h2{color:#ffdfb6}
+.paused .pause .square{color:var(--amber);background:#493b28}
+#choices{gap:.7rem}
+#choices button{flex:1}
+#presets{gap:.45rem;flex:1;max-width:19rem}
+#presets button,#resume{min-height:46px;font-size:.96rem;line-height:1.2;border-radius:1.6rem}
+#presets button{flex:1;min-width:0;background:#324f37;color:#d4ffc8;padding:.6rem .24rem;white-space:nowrap}
+#resume{background:var(--amber);color:#2c200e;padding:.6rem 1.15rem}
+@container(max-width:27rem){
+  .pause{gap:.75rem;padding:.85rem 1rem}
+  .pause h2{gap:.75rem;font-size:1rem}
+  #presets{gap:.36rem}
+  #presets button{font-size:.92rem}
+}
+@container(max-width:23rem){
+  .pause{gap:.5rem;padding:.76rem .8rem}
+  .pause h2{gap:.34rem}
+  .pause .square{width:1.7rem;background:none}
+  #presets button{font-size:.89rem}
+}
+@container(max-width:20.8rem){
+  .pause .square{display:none}
+  .pause{padding-inline:.7rem}
+  #presets button{font-size:.86rem}
+}
 .devices-heading{margin:0 0 .45rem}
 #connect{height:2.35rem;width:2.35rem}
 .device{padding:clamp(12px,1.8vh,22px) 0}
@@ -269,8 +301,19 @@ html:has(#rulePicker[open]){overflow:hidden}
   #ruleChoices button{padding:.7rem;gap:.6rem}
 }
 @media(prefers-reduced-motion:no-preference){
-  #rulePicker[open]{animation:ruleReveal .16s ease-out}
-  @keyframes ruleReveal{from{opacity:0;transform:translateY(.65rem)}}
+  #rulePicker{--sheetStart:translateY(12px) scale(.98);--sheetEase:cubic-bezier(.2,.8,.25,1)}
+  #rulePicker[open]{animation:ruleReveal .22s var(--sheetEase)}
+  #rulePicker[open]::backdrop{animation:dim .19s ease-out}
+  @media(max-width:640px){#rulePicker{--sheetStart:translateY(55px)}}
+  @keyframes ruleReveal{from{opacity:0;transform:var(--sheetStart)}}
+  @keyframes dim{from{opacity:0}}
+  @supports (transition-behavior: allow-discrete) and (overlay:auto) {
+    #rulePicker,#rulePicker::backdrop{
+      transition:opacity .15s ease,transform .16s ease,display .16s allow-discrete,overlay .16s allow-discrete;
+    }
+    #rulePicker:not([open]){transform:var(--sheetStart);opacity:0;pointer-events:none}
+    #rulePicker:not([open])::backdrop{opacity:0;pointer-events:none}
+  }
 }
 #browserGuards{margin-top:1rem;padding:.3rem 1rem 1rem;border-radius:1.1rem;background:var(--panel)}
 #panel #browserGuards label{display:flex;align-items:center;gap:.6rem;cursor:pointer;margin:0;padding:.5rem 0;color:var(--text);min-height:48px;line-height:1.35}
@@ -289,6 +332,8 @@ html:has(#rulePicker[open]){overflow:hidden}
 #pcRules,#phoneRules{margin-top:1.75rem}
 #pcRules .row input{flex:1;min-width:0}
 #pcList,#appList{max-height:clamp(180px,30vh,380px);overflow:auto;overscroll-behavior:contain}
+#appsPending{padding:.75rem 0}
+#appsPending:has(+ #appList[aria-busy=true]){height:clamp(180px,30vh,380px)}
 #panel #appList label,#pcList .row{padding:.48rem .3rem;margin:0;cursor:pointer;color:inherit;overflow-wrap:anywhere}
 #appList .phoneChoice{display:flex;align-items:center;gap:.45rem;padding:.15rem 0}
 #panel #appList label{display:flex;min-height:44px;gap:.55rem}
@@ -313,7 +358,6 @@ html:has(#rulePicker[open]){overflow:hidden}
 @media (min-width:760px) and (max-width:980px){
   :root{--pad:3.1vw}
   #edit,#manage{gap:.8rem;padding-inline:1rem}
-  #presets button{padding-inline:.4rem}
 }
 @media (max-width:759px){
   #saveRules{position:sticky;bottom:12px;box-shadow:0 12px 0 0 var(--bg),0 0 18px 4px var(--bg)}
@@ -328,7 +372,6 @@ html:has(#rulePicker[open]){overflow:hidden}
   #settings{width:2.5rem;height:2.5rem}
   #home{display:block;margin:0;padding:0 var(--pad) max(20px,env(safe-area-inset-bottom,0px))}
   .hero{border:0;padding:clamp(12px,1.8vh,22px) 0;gap:clamp(6px,1vh,14px)}
-  #home:has(#manage[aria-expanded=true]) .hero{position:static}
   .dial{width:clamp(208px,min(72vw,31vh),345px)}
   #insight{width:100%}
   .controls{padding:0;gap:1.45rem}
@@ -338,8 +381,6 @@ html:has(#rulePicker[open]){overflow:hidden}
   #edit:after{left:1rem;right:1rem}
   #manage{gap:0 .62rem}
   .appAvatar{width:2.15rem;height:2.15rem}
-  .pause h2{margin-bottom:.7rem}
-  #presets button,#resume{min-height:44px;padding:.7rem .4rem;font-size:.95rem}
   .devices-heading{margin-bottom:.25rem}
   .device{padding:.7rem 0}
   .device small{font-size:.82rem}
@@ -358,7 +399,7 @@ html:has(#rulePicker[open]){overflow:hidden}
   .status{font-size:11px;padding:6px 8px;gap:5px}
   #settings{width:34px;height:34px}
   .controls{gap:18px}
-  #presets,#choices{gap:7px}
+  #choices{gap:7px}
   #edit,#manage{padding:.8rem .7rem;gap:.6rem}
   #manage{row-gap:0}
   #insight{font-size:.91rem}
@@ -367,4 +408,7 @@ html:has(#rulePicker[open]){overflow:hidden}
   .appAvatar{width:1.95rem;height:1.95rem}
   .device{gap:.55rem}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after,*::backdrop{transition:none!important;animation:none!important}
+}
+.noMotion *,.noMotion *::before,.noMotion *::after,.noMotion *::backdrop{transition:none!important;animation:none!important}
