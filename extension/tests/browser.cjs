@@ -6,6 +6,7 @@ const { once } = require('node:events');
 const { resolve } = require('node:path');
 
 const events = [];
+const calls = [];
 let blocked = false;
 let offline = false;
 let pausedUntil = null;
@@ -17,6 +18,7 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     return res.end('<title>Touch Grass! test</title>');
   }
+  calls.push({ path: req.url, browser: req.headers['x-touch-grass-browser'] });
   if (req.headers.authorization !== 'Bearer test-key') return res.writeHead(401).end();
   if (offline) return res.writeHead(503).end();
   if (req.url === '/api/pulse') {
@@ -39,6 +41,76 @@ const server = createServer(async (req, res) => {
     remaining_seconds: locked ? 0 : 2520, used_seconds: locked ? 3600 : 1080, limit_seconds: 3600,
   }));
 });
+
+async function testStandalone(context, options) {
+  const state = () => options.evaluate(async () =>
+    (await chrome.runtime.sendMessage({ type: 'profile', action: 'read' })).state);
+  const save = async () => {
+    await options.click('#save');
+    await options.locator('#saved').filter({ hasText: 'Saved' }).waitFor();
+  };
+  await options.getByText('This browser', { exact: true }).waitFor();
+  await options.getByText('1:00:00', { exact: true }).waitFor();
+  await options.setViewportSize({ width: 360, height: 720 });
+  for (const language of ['ru', 'de', 'es', 'en']) {
+    await options.selectOption('#language', language);
+    await options.waitForSelector('html[lang="' + language + '"]');
+    assert(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+  await options.setViewportSize({ width: 820, height: 610 });
+  await options.fill('#minutes', '2');
+  await options.selectOption('#youtube', 'shorts');
+  await options.selectOption('#instagram', 'reels');
+  await options.selectOption('#tiktok', 'off');
+  await save();
+  await options.reload();
+  await options.getByText('02:00', { exact: true }).waitFor();
+  assert.equal(await options.inputValue('#youtube'), 'shorts');
+  assert.equal(await options.inputValue('#instagram'), 'reels');
+  assert.equal(await options.inputValue('#tiktok'), 'off');
+  if (process.env.TEMPO_TEST_SHOTS)
+    await options.screenshot({ path: resolve(process.env.TEMPO_TEST_SHOTS, 'standalone.png') });
+
+  // Use the same trusted settings API with a three-second test budget.
+  await options.evaluate(() => chrome.runtime.sendMessage({
+    type: 'profile', action: 'save', limit_seconds: 3,
+    rules: { youtube: 'shorts', instagram: 'reels', tiktok: 'off', always: false },
+  }));
+  const page = await servicePage(context, 'https://www.youtube.com/watch?v=fixture');
+  await page.evaluate(() => v.play());
+  await page.waitForTimeout(1200);
+  assert.equal((await state()).used_seconds, 0);
+  await page.evaluate(() => history.pushState({}, '', '/shorts/fixture'));
+  const notice = page.locator('dialog[data-scope="shorts"]:modal');
+  await notice.waitFor();
+  assert.equal((await state()).used_seconds, 3);
+  assert(await page.evaluate(() => v.paused));
+  await options.bringToFront();
+  for (const minutes of [5, 15, 30]) {
+    await options.click('#presets button[value="' + minutes + '"]');
+    await notice.waitFor({ state: 'detached' });
+    const paused = await state();
+    assert(!paused.blocked && paused.paused_until - paused.now >= minutes * 60 - 1);
+    await options.click('#resume');
+    await page.bringToFront();
+    await notice.waitFor();
+    assert((await state()).blocked);
+    await options.bringToFront();
+  }
+  await options.fill('#minutes', '2');
+  await options.click('#always');
+  await save();
+  await options.locator('#budget').filter({ hasText: '∞' }).waitFor();
+  await page.waitForSelector('dialog[aria-label="∞ · Always blocked"]');
+  await page.close();
+  const saved = await options.evaluate(() => chrome.storage.local.get(['profileBudget', 'config']));
+  assert(!saved.config);
+  assert.equal(saved.profileBudget.used, 3000);
+  assert.equal(saved.profileBudget.limit, 120);
+  assert(saved.profileBudget.rules.always);
+  assert.deepEqual(calls, [], 'Standalone mode must not contact a host');
+  console.log('PASS standalone timer, site rules, persistence, all pauses and permanent blocking without host requests');
+}
 
 async function testRules(context, dashboard, origin) {
   rules = { youtube: 'all', instagram: 'all', tiktok: 'all', apps: ['private.app'] };
@@ -275,18 +347,21 @@ async function run() {
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
     const options = await context.newPage();
     await options.goto(new URL('/options.html', worker.url()).href);
-    await options.getByText('Not linked', { exact: true }).waitFor();
+    await testStandalone(context, options);
     assert.equal(await options.title(), 'Touch Grass!');
     assert.equal(await options.locator('h1').innerText(), 'Touch Grass!');
     assert.equal(await options.evaluate(() => getComputedStyle(document.documentElement).backgroundImage), 'none');
+    await options.click('#sync');
     await options.fill('#token', 'wrong-key');
     await options.click('form button');
     await options.locator('output').filter({ hasText: 'Check the connection key' }).waitFor();
     const dashboard = await context.newPage();
     await dashboard.goto(origin);
     assert.deepEqual(await bridge(dashboard, 'tempo:ping'), { type: 'tempo:status', linked: false });
+    const beforeLink = calls.length;
     const result = await bridge(dashboard, 'tempo:link', { token: 'test-key', language: 'en' });
     assert.deepEqual(result, { ok: true, type: 'tempo:linked' });
+    assert.deepEqual(calls[beforeLink], { path: '/api/state', browser: 'chrome' });
     assert.deepEqual(await bridge(dashboard, 'tempo:ping'), { type: 'tempo:status', linked: true });
     await options.getByText('Linked', { exact: true }).waitFor();
     await options.bringToFront();
@@ -317,6 +392,7 @@ async function run() {
     await second.evaluate(() => v.pause());
     await until(() => events.length >= 2, 'missing background pulse');
     assert(events.every(e => e.active && e.device_id === events[0].device_id));
+    assert(calls.filter(c => c.path === '/api/pulse').every(c => c.browser === 'chrome'));
     assert.deepEqual(Object.keys(events[0]).sort(), ['active', 'device_id', 'name']);
     await player.evaluate(() => v.pause());
     await until(() => events.at(-1)?.active === false, 'no final stop');
@@ -352,7 +428,13 @@ async function run() {
     await embedded.waitForSelector('[data-reason]', { state: 'detached' });
     console.log('PASS privacy-enhanced embed paused on server failure and recovered');
     await options.click('#unlink');
-    await options.getByText('Not linked', { exact: true }).waitFor();
+    await options.getByText('This browser', { exact: true }).waitFor();
+    await options.bringToFront();
+    await options.locator('#budget').filter({ hasText: '∞' }).waitFor();
+    assert.equal(await options.inputValue('#youtube'), 'shorts');
+    const localState = await options.evaluate(() => chrome.storage.local.get('profileBudget'));
+    assert.equal(localState.profileBudget.used, 3000);
+    await options.click('#sync');
     await options.fill('#token', 'test-key');
     await options.click('form button');
     await options.getByText('Linked', { exact: true }).waitFor();

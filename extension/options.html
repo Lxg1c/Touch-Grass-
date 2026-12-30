@@ -15,20 +15,17 @@
         <img src="icon.svg" width="40" height="40" alt="">
         <h1>Touch Grass!</h1>
         <span id="status"></span>
+        <select id="language" aria-label="Language">
+          <option value="en">English</option>
+          <option value="ru">Русский</option>
+          <option value="de">Deutsch</option>
+          <option value="es">Español</option>
+        </select>
       </header>
       <section class="overview">
         <div class="row">
           <h2 data-text="title">Daily limit</h2>
           <span id="limit"></span>
-        </div>
-        <div id="intro">
-          <svg width="48" height="48" viewBox="0 0 32 32" aria-hidden="true">
-            <path d="M17 23H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h17a3 3 0 0 1 3 3v3M14 23v4m-5 0h8"/>
-            <rect x="20" y="14" width="9" height="14" rx="2"/>
-            <path d="M24 25h1"/>
-          </svg>
-          <h3 data-text="intro">One timer for all your devices</h3>
-          <p data-text="info">Link this browser in the desktop dashboard, or enter your server address and connection key here.</p>
         </div>
         <div id="timer" hidden>
           <div class="dial">
@@ -51,13 +48,51 @@
           </div>
           <button type="button" id="resume" value="0" data-text="resume" hidden>Resume limit</button>
         </div>
+        <button id="sync" type="button" class="secondary" aria-expanded="false" aria-controls="connection"></button>
+      </section>
+      <section id="local" hidden>
+        <div class="row"><h2 data-text="websites">Website limits</h2><output id="saved" role="status"></output></div>
+        <p data-text="standalone">The timer runs in this browser profile, even offline. Sync is optional.</p>
+        <div id="mode">
+          <button type="button" id="timed" aria-pressed="true" data-text="timed">Daily timer</button>
+          <button type="button" id="always" aria-pressed="false" data-text="always">∞ Always block</button>
+        </div>
+        <label id="length" class="field">
+          <span data-text="minutes">Minutes per day</span>
+          <input id="minutes" type="number" inputmode="numeric" min="1" max="1440" step="1" required>
+        </label>
+        <p id="permanentHelp" data-text="alwaysHelp" hidden>Selected sites stay blocked until you pause or change the mode.</p>
+        <div class="services">
+          <label class="field">YouTube
+            <select id="youtube">
+              <option value="all" data-text="all">Entire site</option>
+              <option value="shorts" data-text="shorts">Shorts only</option>
+              <option value="off" data-text="off">No limit</option>
+            </select>
+          </label>
+          <label class="field">Instagram
+            <select id="instagram">
+              <option value="all" data-text="all">Entire site</option>
+              <option value="reels" data-text="reels">Reels only</option>
+              <option value="off" data-text="off">No limit</option>
+            </select>
+          </label>
+          <label class="field">TikTok
+            <select id="tiktok">
+              <option value="all" data-text="all">Entire site</option>
+              <option value="off" data-text="off">No limit</option>
+            </select>
+          </label>
+        </div>
+        <button id="save" type="button" data-text="save">Save limits</button>
+      </section>
+      <section class="connection" id="connection" hidden>
+        <h2 id="manual"></h2>
+        <p id="syncInfo"></p>
         <a id="open" target="_blank" rel="noopener noreferrer">
           <span data-text="open">Open dashboard</span>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8"/></svg>
         </a>
-      </section>
-      <section class="connection">
-        <h2 id="manual"></h2>
         <form>
           <label for="origin" data-text="origin">Server address</label>
           <input type="url" id="origin" required spellcheck="false">
@@ -67,7 +102,7 @@
           <output role="status" aria-live="polite"></output>
           <button type="submit"></button>
         </form>
-        <button type="button" id="unlink" hidden data-text="unlink">Disconnect this browser</button>
+        <button type="button" id="unlink" class="secondary" hidden data-text="unlink">Disconnect this browser</button>
       </section>
     </main>
   </body>

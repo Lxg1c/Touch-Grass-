@@ -20,8 +20,11 @@ export function permission(origin) {
   return { origins: [protocol + '//' + hostname + '/*'] };
 }
 
-async function api(config, endpoint, body) {
+async function api(config, endpoint, body, browser) {
   const headers = { Authorization: 'Bearer ' + config.token };
+  // Only an authenticated worker talking to the desktop host can renew the
+  // browser handoff. An open options page must not keep native tracking off.
+  if (browser && isDashboard(config.origin)) headers['X-Touch-Grass-Browser'] = browser;
   if (body) headers['Content-Type'] = 'application/json';
   const response = await fetch(config.origin + endpoint, {
     method: body ? 'POST' : 'GET',
@@ -39,8 +42,8 @@ async function api(config, endpoint, body) {
   return state;
 }
 
-export async function request(config, body) {
-  const state = await api(config, body ? '/api/pulse' : '/api/state', body);
+export async function request(config, body, browser) {
+  const state = await api(config, body ? '/api/pulse' : '/api/state', body, browser);
   return { status: state.blocked ? 'limit' : 'ok', rules: webRules(state.rules) };
 }
 

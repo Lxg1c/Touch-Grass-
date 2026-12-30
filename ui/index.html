@@ -167,8 +167,12 @@
       </div>
       <div id="pairing" hidden>
         <div id="desktop">
-          <h3 data-t="browser"></h3><p id="linkInfo" data-t="install"></p>
-          <p id="windowsPath" hidden><code>%LOCALAPPDATA%\Programs\TouchGrass\Extension</code></p>
+          <div id="nativeControls" hidden>
+            <h3 data-t="nativeSites"></h3>
+            <p id="nativeHelp"></p>
+            <button type="button" class="full accent" id="toggleNative"></button>
+          </div>
+          <h3 data-t="extensionTitle"></h3><p id="linkInfo"></p>
           <button class="accent full" id="link" data-t="link"></button>
           <h3>Android · USB</h3><p data-t="adb"></p>
           <button id="arm" class="full" data-t="arm"></button>

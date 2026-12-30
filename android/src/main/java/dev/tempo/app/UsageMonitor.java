@@ -2,9 +2,11 @@ package dev.tempo.app;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.database.ContentObserver;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -22,12 +24,19 @@ final class UsageMonitor {
     private final Context app;
     private final Pairing pairing;
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final ContentObserver grantChanged = new ContentObserver(main) {
+        @Override public void onChange(boolean selfChange) {
+            refreshPairing();
+        }
+    };
+    private boolean watchingGrant;
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private final SharedPreferences.OnSharedPreferenceChangeListener preferences =
             (prefs, key) -> refreshPairing();
     private final Runnable tick = this::refresh;
     private final Runnable timeout = this::connectionTimedOut;
-    private volatile PlaybackListener media;
+    private final MediaMonitor media;
+    private PlaybackListener listener;
     private volatile AppGuard guard;
     private final BlockCache decision = new BlockCache();
     private boolean checkOnEntry;
@@ -48,6 +57,7 @@ final class UsageMonitor {
     UsageMonitor(TempoApp context) {
         app = context;
         pairing = new Pairing(app);
+        media = new MediaMonitor(app, this);
         pairing.prefs.registerOnSharedPreferenceChangeListener(preferences);
     }
 
@@ -56,7 +66,13 @@ final class UsageMonitor {
     }
 
     boolean mediaConnected() {
-        return media != null;
+        return media.connected();
+    }
+
+    boolean hasMediaSource() {
+        // A WebView disconnect updates preferences before the main thread is notified.
+        return (listener != null || guard != null) && endpoint != null
+                && endpoint.sameAs(pairing.current());
     }
 
     boolean blockedNow() {
@@ -76,12 +92,13 @@ final class UsageMonitor {
     }
 
     void attachMedia(PlaybackListener listener) {
-        media = listener;
+        this.listener = listener;
         refreshPairing();
     }
 
     void detachMedia(PlaybackListener listener) {
-        if (media == listener) media = null;
+        if (this.listener != listener) return;
+        this.listener = null;
         refreshPairing();
     }
 
@@ -96,13 +113,24 @@ final class UsageMonitor {
         refreshPairing();
     }
 
-    private void refreshPairing() {
-        Endpoint current = guard == null && media == null ? null : pairing.current();
+    void refreshPairing() {
+        Endpoint current = guard == null && listener == null ? null : pairing.current();
         if (endpoint != null && !endpoint.sameAs(current)) endSession();
         if (endpoint == null && current != null) {
             endpoint = current;
+            // A stopped listener may receive no disconnect callback on
+            // revocation. Observe only the switch, without polling or reading
+            // notifications. The monitor independently verifies every grant.
+            try {
+                app.getContentResolver().registerContentObserver(
+                        Settings.Secure.getUriFor(SystemAccess.LISTENERS), false, grantChanged);
+                watchingGrant = true;
+            } catch (IllegalArgumentException | SecurityException unavailable) {
+                // Service callbacks and dashboard resume also update access.
+            }
             applyRules(pairing.prefs.getString(Pairing.RULES, ""));
         }
+        media.sync();
         refresh();
     }
 
@@ -147,7 +175,7 @@ final class UsageMonitor {
     void refresh() {
         main.removeCallbacks(tick);
         if (endpoint == null) return;
-        boolean playing = media != null && media.playing();
+        boolean playing = media.playing();
         boolean active = rules.active(guard != null && guard.active(), playing);
         if (!active) clearTimeout();
         if (active && !timeoutArmed) {
@@ -198,7 +226,7 @@ final class UsageMonitor {
         if (message == R.string.offline) offline = true;
         AppRules.Mode left = guard == null ? AppRules.Mode.OFF : guard.leaveIfStillMatching();
         boolean acted = left != AppRules.Mode.OFF;
-        if (media != null && (rules.tracksMedia() || left == AppRules.Mode.SHORTS)) {
+        if (rules.tracksMedia() || left == AppRules.Mode.SHORTS) {
             acted |= media.pausePlaying(left == AppRules.Mode.SHORTS);
         }
         long now = SystemClock.elapsedRealtime();
@@ -219,6 +247,11 @@ final class UsageMonitor {
     }
 
     private void endSession() {
+        media.stop();
+        if (watchingGrant) {
+            app.getContentResolver().unregisterContentObserver(grantChanged);
+            watchingGrant = false;
+        }
         main.removeCallbacks(tick);
         clearTimeout();
         if (schedule.wasPlaying()) {

@@ -68,4 +68,4 @@ foreach ($folder in @($extension, $root)) {
         [IO.Directory]::Delete($folder, $false)
     }
 }
-Write-Output 'Touch Grass! removed. Remove the unpacked extension from each browser profile separately.'
+Write-Output 'Touch Grass! removed. Independently installed browser extensions are unchanged.'

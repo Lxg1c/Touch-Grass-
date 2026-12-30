@@ -29,6 +29,7 @@ public final class AppGuard extends AccessibilityService {
     private static final String[] REELS = {"clips_viewer_view_pager", "clips_viewer_pager"};
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable scan = this::inspect;
+    private final Runnable retryHome = this::retryWholeApp;
     private UsageMonitor monitor;
     private AppRules rules = AppRules.NONE;
     private Set<String> selected = Collections.emptySet();
@@ -107,7 +108,9 @@ public final class AppGuard extends AccessibilityService {
             setServiceInfo(info);
         }
         main.removeCallbacks(scan);
+        main.removeCallbacks(retryHome);
         matching = null;
+        nextExit = 0;
         triedBack = false;
         if (!selected.isEmpty()) rescan();
         if (monitor != null) monitor.refresh();
@@ -157,8 +160,9 @@ public final class AppGuard extends AccessibilityService {
         if (current == null || !current.feed() || !monitor.blockedNow()) clearCover();
         else if (!changed) showCover(current);
         if (changed) {
+            main.removeCallbacks(retryHome);
             triedBack = false;
-            if (current == null) nextExit = 0;
+            nextExit = 0;
             monitor.foregroundChanged();
         }
         nextScan = SystemClock.uptimeMillis() + (cover.visible() ? 80 : 160);
@@ -228,6 +232,15 @@ public final class AppGuard extends AccessibilityService {
         return false;
     }
 
+    // A rapid reopen can skip the transition through the launcher entirely.
+    // Retry locally only while the same whole-app screen is still blocked.
+    private void retryWholeApp() {
+        if (monitor != null && matching != null
+                && BlockCache.retryHome(monitor.blockedNow(), rules.mode(matching.id))) {
+            leaveIfStillMatching();
+        }
+    }
+
     AppRules.Mode leaveIfStillMatching() {
         long now = SystemClock.elapsedRealtime();
         if (matching == null) return AppRules.Mode.OFF;
@@ -245,6 +258,10 @@ public final class AppGuard extends AccessibilityService {
         if (!new AppPicker(this).allowed(current.id)) return AppRules.Mode.OFF;
         AppRules.Mode mode = rules.mode(current.id);
         nextExit = now + (mode == AppRules.Mode.ALL ? 350 : 900);
+        if (mode == AppRules.Mode.ALL) {
+            main.removeCallbacks(retryHome);
+            main.postDelayed(retryHome, BlockCache.RETRY_HOME_MS);
+        }
         // Exit just the short-video viewer first, so reopening still allows the normal feed.
         if (mode != AppRules.Mode.ALL && !triedBack) {
             triedBack = true;
@@ -274,6 +291,7 @@ public final class AppGuard extends AccessibilityService {
     public void onInterrupt() {
         clearCover();
         main.removeCallbacks(scan);
+        main.removeCallbacks(retryHome);
         matching = null;
         if (monitor != null) monitor.refresh();
         if (monitor != null && !selected.isEmpty()) main.postDelayed(scan, 600);
@@ -282,6 +300,7 @@ public final class AppGuard extends AccessibilityService {
     private void detach() {
         clearCover();
         main.removeCallbacks(scan);
+        main.removeCallbacks(retryHome);
         if (monitor != null) {
             unregisterReceiver(display);
             monitor.detachGuard(this);

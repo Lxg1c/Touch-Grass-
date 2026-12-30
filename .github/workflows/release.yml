@@ -38,7 +38,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path dist
           Copy-Item target/${{ matrix.target }}/release/tempo.exe dist/TouchGrass-${{ matrix.name }}.exe
-          Copy-Item -LiteralPath windows/Install.cmd, windows/Install.ps1, windows/Uninstall.ps1 -Destination dist
+          Copy-Item -LiteralPath windows/Install.cmd, windows/Install.ps1, windows/Uninstall.ps1, windows/TouchGrass.ico -Destination dist
       - name: Package macOS with a Finder launcher
         if: runner.os == 'macOS'
         run: |
@@ -128,7 +128,7 @@ jobs:
         working-directory: dist
         run: |
           zip -q -MM TouchGrass-Windows-Setup.zip Install.cmd Install.ps1 Uninstall.ps1 \
-            TouchGrass-Windows-x64.exe TouchGrass-Extension.zip
+            TouchGrass-Windows-x64.exe TouchGrass.ico
           unzip -tq TouchGrass-Windows-Setup.zip
       - name: Create checksums and publish a prerelease
         working-directory: dist
@@ -140,6 +140,6 @@ jobs:
             TouchGrass-Android-debug.apk TouchGrass-Extension.zip > SHA256SUMS.txt
           gh release create "build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Touch Grass! 0.4.0 · Build $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
-            --notes "Test build from $GITHUB_SHA. See the [installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md). On Windows, extract TouchGrass-Windows-Setup.zip, run Install.cmd and link the unpacked extension in each browser profile. Desktop binaries lack publisher signatures. The APK uses a temporary debug signing key. An older APK may need to be uninstalled before installation." \
+            --title "Touch Grass! 0.5.0 · Build $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
+            --notes "Test build from $GITHUB_SHA. See the [installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md). On Windows, extract TouchGrass-Windows-Setup.zip, run Install.cmd and choose This browser → Enable without an extension. For websites only, the extension can run on its own. Desktop binaries lack publisher signatures. The APK uses a temporary debug signing key. An older APK may need to be uninstalled before installation." \
             TouchGrass-* SHA256SUMS.txt

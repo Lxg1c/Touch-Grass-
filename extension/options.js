@@ -4,12 +4,16 @@ import './labels.js';
 
 const $ = selector => document.querySelector(selector);
 let connection, timer, version = 0;
+let editing = false;
+let storedLimit = 3600;
 const controls = document.querySelectorAll('#controls button');
 for (const button of controls) button.onclick = () => refresh(Number(button.value));
 let text;
 function translate(language) {
   text = globalThis.grassLabels(language);
   document.documentElement.lang = text.language;
+  $('#language').value = text.language;
+  $('#language').ariaLabel = text.languageLabel;
   for (const element of document.querySelectorAll('[data-text]')) {
     element.textContent = text[element.dataset.text];
   }
@@ -19,6 +23,59 @@ function translate(language) {
     button.ariaLabel = text.pause + ' ' + button.textContent;
   }
 }
+
+async function profile(action, data = {}) {
+  const result = await chrome.runtime.sendMessage({ type: 'profile', action, ...data });
+  if (!result?.ok) throw new Error(result?.error);
+  return result.state;
+}
+
+function chooseMode(always) {
+  if (always && !$('#minutes').checkValidity()) $('#minutes').value = Math.max(1, Math.ceil(storedLimit / 60));
+  $('#timed').setAttribute('aria-pressed', String(!always));
+  $('#always').setAttribute('aria-pressed', String(always));
+  $('#length').hidden = always;
+  $('#minutes').disabled = always;
+  $('#permanentHelp').hidden = !always;
+}
+
+function fillEditor(state) {
+  storedLimit = state.limit_seconds;
+  chooseMode(state.rules.always);
+  $('#minutes').value = Math.max(1, Math.ceil(state.limit_seconds / 60));
+  for (const site of ['youtube', 'instagram', 'tiktok']) {
+    $('#' + site).value = state.rules[site];
+  }
+}
+
+function edit() {
+  editing = true;
+  $('#saved').textContent = '';
+}
+$('#timed').onclick = () => { edit(); chooseMode(false); };
+$('#always').onclick = () => { edit(); chooseMode(true); };
+$('#local').addEventListener('input', edit);
+$('#minutes').onkeydown = event => {
+  if (event.key === 'Enter') $('#save').click();
+};
+$('#save').onclick = async () => {
+  if (connection || !$('#minutes').reportValidity()) return;
+  $('#save').disabled = true;
+  try {
+    const always = $('#always').getAttribute('aria-pressed') === 'true';
+    await profile('save', {
+      limit_seconds: Number($('#minutes').value) * 60,
+      rules: { always, youtube: $('#youtube').value, instagram: $('#instagram').value, tiktok: $('#tiktok').value },
+    });
+    editing = false;
+    $('#saved').textContent = text.saved;
+    await refresh();
+  } catch (error) {
+    $('#saved').textContent = error.message === 'invalid' ? text.invalid : text.localError;
+  } finally {
+    $('#save').disabled = false;
+  }
+};
 
 function clock(seconds) {
   const pad = n => String(n).padStart(2, '0');
@@ -38,13 +95,15 @@ function duration(seconds) {
 async function refresh(minutes) {
   clearTimeout(timer);
   const epoch = ++version;
-  if (!connection || document.hidden) return;
+  if (document.hidden && minutes === undefined) return;
   if (minutes !== undefined) controls.forEach(button => button.disabled = true);
   try {
-    const state = await dashboard(connection, minutes);
+    const state = connection ? await dashboard(connection, minutes) :
+      await profile(minutes === undefined ? 'read' : 'pause', { minutes });
     if (epoch !== version) return;
     if (![state.limit_seconds, state.remaining_seconds, state.used_seconds].every(Number.isFinite))
       throw new Error('network');
+    if (!connection && !editing) fillEditor(state);
     const paused = state.paused_until > state.now;
     const always = state.rules?.always === true;
     const remaining = paused ? state.paused_until - state.now : state.remaining_seconds;
@@ -67,7 +126,7 @@ async function refresh(minutes) {
     if (epoch !== version) return;
     $('#timer').hidden = true;
     $('#issue').hidden = false;
-    $('#issue').textContent = text[error.message] || text.network;
+    $('#issue').textContent = connection ? text[error.message] || text.network : text.localError;
     controls.forEach(button => button.disabled = true);
   } finally {
     if (epoch === version) timer = setTimeout(refresh, 2000);
@@ -75,31 +134,46 @@ async function refresh(minutes) {
 }
 document.addEventListener('visibilitychange', () => refresh());
 
+function panel(sync) {
+  $('#local').hidden = sync;
+  $('#connection').hidden = !sync;
+  $('#sync').hidden = Boolean(connection);
+  $('#sync').textContent = sync ? text.back : text.sync;
+  $('#sync').setAttribute('aria-expanded', String(sync));
+}
+
+function captions() {
+  $('#status').textContent = connection ? text.linked : text.profile;
+  $('#status').classList.toggle('linked', Boolean(connection));
+  $('#manual').textContent = connection ? text.connection : text.sync;
+  $('#syncInfo').textContent = connection ? text.managed : text.info;
+  $('#token').placeholder = connection ? text.replace : text.enter;
+  $('form button').textContent = connection ? text.update : text.connect;
+  $('#saved').textContent = '';
+  $('form output').textContent = '';
+}
+
 function render(config) {
   connection = config;
-  $('#status').textContent = config ? text.linked : text.unlinked;
-  $('#status').classList.toggle('linked', Boolean(config));
+  editing = false;
+  captions();
+  panel(Boolean(config));
   $('#open').href = config?.origin || DEFAULT_ORIGIN;
   $('#open').hidden = Boolean(config && !isDashboard(config.origin));
-  $('#intro').hidden = Boolean(config);
   $('#timer').hidden = true;
   $('#controls').hidden = true;
   $('#issue').hidden = true;
   $('#limit').textContent = '';
-  $('#manual').textContent = config ? text.connection : text.manual;
   $('#origin').value = config?.origin || DEFAULT_ORIGIN;
   $('#token').value = '';
-  $('#token').placeholder = config ? text.replace : text.enter;
-  $('form button').textContent = config ? text.update : text.connect;
   $('#unlink').hidden = !config;
-  $('output').textContent = '';
   refresh();
 }
 
 async function submit(link) {
   const button = link ? $('form button') : $('#unlink');
   button.disabled = true;
-  $('output').textContent = '';
+  $('form output').textContent = '';
   try {
     let message = { type: 'unlink' };
     if (link) {
@@ -113,18 +187,26 @@ async function submit(link) {
     if (!result?.ok) throw new Error(result?.error);
     $('#token').value = '';
   } catch (error) {
-    $('output').textContent = error instanceof TypeError ? text.address : text[error.message] || text.network;
+    $('form output').textContent = error instanceof TypeError ? text.address : text[error.message] || text.network;
   } finally {
     button.disabled = false;
   }
 }
 $('form').addEventListener('submit', event => { event.preventDefault(); submit(true); });
 $('#unlink').onclick = () => submit(false);
+$('#sync').onclick = () => panel($('#connection').hidden);
+$('#language').onchange = () => chrome.runtime.sendMessage({
+  type: 'language', language: $('#language').value,
+});
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if (changes.language) translate(changes.language.newValue);
   if (changes.config) render(changes.config.newValue);
-  else if (changes.language) render(connection);
+  else if (changes.language) {
+    captions();
+    panel(!$('#connection').hidden);
+    refresh();
+  }
 });
 const saved = await chrome.storage.local.get(['config', 'language']);
 translate(saved.language);

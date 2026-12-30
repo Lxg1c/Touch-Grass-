@@ -70,9 +70,11 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         view.onResume();
+        UsageMonitor monitor = UsageMonitor.get(this);
+        monitor.refreshPairing();
         // A system cleaner can stop a listener while leaving its grant intact.
         // Android may reconnect only the already authorized media listener.
-        if (pairing.current() != null && !UsageMonitor.get(this).mediaConnected()
+        if (pairing.current() != null && !monitor.mediaConnected()
                 && SystemAccess.hasListenerAccess(this)) {
             try {
                 NotificationListenerService.requestRebind(new ComponentName(this, PlaybackListener.class));

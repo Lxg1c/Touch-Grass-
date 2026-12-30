@@ -8,6 +8,19 @@ import java.util.Collections;
 import org.junit.Test;
 
 public class AppRulesTest {
+    @Test public void quickRetryOnlyAppliesToWholeAppsWhileStillBlocked() {
+        BlockCache cache = new BlockCache();
+        cache.update(true, 0);
+        long retry = BlockCache.RETRY_HOME_MS;
+        assertTrue(retry >= 350 && retry <= 450);
+        assertTrue(BlockCache.retryHome(cache.blocked(retry), ALL));
+        for (AppRules.Mode mode : Arrays.asList(OFF, SHORTS, REELS)) {
+            assertFalse(BlockCache.retryHome(cache.blocked(retry), mode));
+        }
+        cache.update(false, retry - 1);
+        assertFalse(BlockCache.retryHome(cache.blocked(retry), ALL));
+    }
+
     @Test public void defaultsTrackAllSupportedApps() {
         AppRules rules = new AppRules("all", "all", "all", Collections.emptyList());
         assertEquals(ALL, rules.mode(AppRules.YOUTUBE));

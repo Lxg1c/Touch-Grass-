@@ -65,6 +65,9 @@ pub struct Budget {
     pub rules: Rules,
     #[serde(default)]
     pub desktop_apps: Vec<String>,
+    // Machine-local opt-in, never included in the shared snapshot.
+    #[serde(default)]
+    pub native_sites: bool,
     day: String,
     paused_to_ms: i64,
     pub devices: BTreeMap<String, Device>,
@@ -107,6 +110,7 @@ impl Default for Budget {
             limit_seconds: 3600,
             rules: Rules::default(),
             desktop_apps: vec![],
+            native_sites: false,
             day: String::new(),
             paused_to_ms: 0,
             devices: BTreeMap::new(),

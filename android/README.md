@@ -1,6 +1,6 @@
 # Touch Grass! for Android
 
-The Android companion uses the same dashboard as the desktop host. Two optional services share one timer on the phone. The Rust host owns the daily budget, app rules, resets and temporary breaks. In 0.4.0, open **Settings → Phone protection** to check whether the services are actually running. Choose English, Russian, Spanish or German under **Settings → Language**.
+The Android companion uses the same dashboard as the desktop host. Two optional services share one timer on the phone. The Rust host owns the daily budget, app rules, resets and temporary breaks. In 0.5.0, open **Settings → Phone protection** to check whether the services are actually running. Choose English, Russian, Spanish or German under **Settings → Language**.
 
 ## Install and pair over USB
 
@@ -46,7 +46,7 @@ Open **Settings → Phone protection** in Touch Grass! or tap the dashboard warn
 | **Off** | The permission is disabled. Choose **Enable** for the feature you want and review the system prompt. |
 | **Stopped** | Android shows permission granted but the service is disconnected. Tap **Restore blocking**, switch the corresponding permission off and back on, then return to the dashboard. |
 
-For **App blocking**, open Android Accessibility settings and select **Touch Grass! · App limits**. For **Background YouTube**, select **Touch Grass!** under notification access. On Android 11 and newer, the notification shortcut opens the app-specific page where supported.
+For **App blocking**, open Android Accessibility settings and select **Touch Grass! · App limits**. If Android stops binding the notification listener while its permission is still granted, the app can also try to connect to media sessions while app blocking is running. It uses the same authorized component and stops monitoring when you revoke access or disconnect. For **Background YouTube**, select **Touch Grass!** under notification access. On Android 11 and newer, the notification shortcut opens the app-specific page where supported.
 
 The [accessibility service](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService) checks the active package while the screen is unlocked. At the limit it shows a message and returns Home when a selected app opens or remains open. In a short-video viewer it first tries Back so you can still use the feed. If the viewer stays open, it returns Home on the next check. Recent apps, Settings, phone and emergency handlers, launchers, keyboards, platform-signed apps and Touch Grass! are excluded. The picker lists eligible apps in your current Android profile.
 

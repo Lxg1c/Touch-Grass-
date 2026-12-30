@@ -1,5 +1,5 @@
 use crate::budget::{Budget, MAX_DEVICES, Pulse, Rules, Snapshot};
-use crate::desktop;
+use crate::{desktop, sites};
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, Request, State},
@@ -28,6 +28,7 @@ pub struct Server {
     path: PathBuf,
     budget: Mutex<Budget>,
     pairing: Mutex<Option<Instant>>,
+    extensions: Mutex<sites::Extensions>,
 }
 
 fn persist(path: &std::path::Path, data: &impl Serialize) -> io::Result<()> {
@@ -65,6 +66,7 @@ impl Server {
             path,
             budget: Mutex::new(budget),
             pairing: Mutex::new(None),
+            extensions: Mutex::new(sites::Extensions::default()),
         }))
     }
 
@@ -98,8 +100,20 @@ async fn authorized(State(s): State<Shared>, req: Request, next: Next) -> Respon
     if !bool::from(key.as_bytes().ct_eq(s.token.as_bytes())) {
         return Code::UNAUTHORIZED.into_response();
     }
+    if req.extensions().get::<DesktopRequest>().is_some()
+        && matches!(req.uri().path(), "/api/pulse" | "/api/state")
+        && let Some(browser) = req
+            .headers()
+            .get("x-touch-grass-browser")
+            .and_then(|v| v.to_str().ok())
+    {
+        s.extensions.lock().await.renew(browser);
+    }
     next.run(req).await
 }
+
+#[derive(Clone)]
+struct DesktopRequest;
 
 async fn local_only(req: Request, next: Next) -> Response {
     let headers = req.headers();
@@ -236,12 +250,17 @@ async fn rules(
 }
 
 async fn desktop_apps(State(s): State<Shared>) -> Json<Value> {
-    Json(json!({"os": std::env::consts::OS,"apps":s.budget.lock().await.desktop_apps}))
+    let available = sites::available();
+    let b = s.budget.lock().await;
+    Json(
+        json!({"os": std::env::consts::OS,"apps":b.desktop_apps,"sites":b.native_sites,"available":available}),
+    )
 }
 
 #[derive(Deserialize)]
 struct DesktopApps {
     apps: Vec<String>,
+    sites: Option<bool>,
 }
 
 async fn select_desktop_apps(
@@ -258,6 +277,9 @@ async fn select_desktop_apps(
     input.apps.dedup();
     s.apply(|b| {
         b.desktop_apps = input.apps;
+        if let Some(value) = input.sites {
+            b.native_sites = value;
+        }
         Ok(())
     })
     .await
@@ -267,18 +289,44 @@ async fn select_desktop_apps(
 // process. Read OS state off the HTTP executor and bill a single stream.
 pub async fn watch_apps(s: Shared) {
     let mut previous = false;
+    let mut monitor: Option<sites::Monitor> = None;
     loop {
-        tokio::time::sleep(Duration::from_millis(650)).await;
-        let selected = s.budget.lock().await.desktop_apps.clone();
-        let target = if selected.is_empty() {
-            None
-        } else {
-            tokio::task::spawn_blocking(desktop::foreground)
-                .await
-                .unwrap_or_default()
-                .filter(|name| selected.contains(name) && desktop::valid_app(name))
+        tokio::time::sleep(Duration::from_millis(550)).await;
+        let (selected, rules, enabled) = {
+            let b = s.budget.lock().await;
+            (b.desktop_apps.clone(), b.rules.clone(), b.native_sites)
         };
-        let active = target.is_some();
+        let native = enabled
+            && (rules.youtube != "off" || rules.instagram != "off" || rules.tiktok != "off");
+        if !native {
+            monitor = None;
+        }
+        if !native && selected.is_empty() && !previous {
+            continue;
+        }
+        let ext = s.extensions.lock().await.clone();
+        let probe_rules = rules.clone();
+        let running = monitor.take();
+        let Ok((next, target, sample)) = tokio::task::spawn_blocking(move || {
+            let target = if selected.is_empty() {
+                None
+            } else {
+                desktop::foreground()
+                    .filter(|name| selected.contains(name) && desktop::valid_app(name))
+            };
+            let mut next = native.then(|| running.unwrap_or_default());
+            let sample = next
+                .as_mut()
+                .map(|m| m.sample(&probe_rules, &ext))
+                .unwrap_or_default();
+            (next, target, sample)
+        })
+        .await
+        else {
+            continue;
+        };
+        monitor = next;
+        let active = target.is_some() || sample.active;
         if !active && !previous {
             continue;
         }
@@ -292,8 +340,21 @@ pub async fn watch_apps(s: Shared) {
                 Ok(())
             })
             .await;
-        if let (Ok(snapshot), Some(name)) = (response, target)
-            && snapshot.blocked
+        let blocked = response.as_ref().is_ok_and(|snapshot| snapshot.blocked);
+        if let Some(mut m) = monitor.take() {
+            let still_selected = {
+                let b = s.budget.lock().await;
+                b.native_sites && b.rules == rules
+            };
+            monitor = tokio::task::spawn_blocking(move || {
+                m.enforce(sample, blocked && still_selected);
+                m
+            })
+            .await
+            .ok();
+        }
+        if let Some(name) = target
+            && blocked
             && s.budget.lock().await.desktop_apps.contains(&name)
         {
             let _ = tokio::task::spawn_blocking(move || desktop::hide_current(&name)).await;
@@ -367,6 +428,7 @@ pub fn desktop(s: Shared) -> Router {
                 )
             }),
         )
+        .layer(axum::Extension(DesktopRequest))
         .layer(middleware::from_fn(local_only))
         .with_state(s)
 }

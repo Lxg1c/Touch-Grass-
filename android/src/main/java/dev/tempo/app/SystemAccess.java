@@ -15,18 +15,25 @@ import android.widget.Toast;
 
 /** Both the dashboard and the setup page read live system state. Only Android can grant access. */
 final class SystemAccess {
+    static final String LISTENERS = "enabled_notification_listeners";
+
     private SystemAccess() {}
 
     static boolean hasListenerAccess(Context context) {
-        ComponentName service = new ComponentName(context, PlaybackListener.class);
-        if (Build.VERSION.SDK_INT >= 27) {
-            return context.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(service);
-        }
-        String enabled = Settings.Secure.getString(context.getContentResolver(), "enabled_notification_listeners");
-        if (enabled != null) {
-            for (String item : enabled.split(":")) {
-                if (service.equals(ComponentName.unflattenFromString(item))) return true;
+        try {
+            ComponentName service = new ComponentName(context, PlaybackListener.class);
+            if (Build.VERSION.SDK_INT >= 27) {
+                NotificationManager manager = context.getSystemService(NotificationManager.class);
+                return manager != null && manager.isNotificationListenerAccessGranted(service);
             }
+            String enabled = Settings.Secure.getString(context.getContentResolver(), LISTENERS);
+            if (enabled != null) {
+                for (String item : enabled.split(":")) {
+                    if (service.equals(ComponentName.unflattenFromString(item))) return true;
+                }
+            }
+        } catch (IllegalStateException | SecurityException unavailable) {
+            // Treat a denied or unavailable permission check as no grant.
         }
         return false;
     }

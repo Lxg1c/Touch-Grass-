@@ -4,7 +4,7 @@ param([switch]$NoLaunch, [switch]$StartAtLogin)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-Add-Type -AssemblyName System.IO.Compression.FileSystem
+
 
 $title = 'Touch Grass!'
 $exeName = 'TouchGrass-Windows-x64.exe'
@@ -37,64 +37,12 @@ function Set-TouchGrassShortcut([string]$Path, [string]$Arguments) {
     $link.Save()
 }
 
-# Read all inputs before changing an existing installation. The extension
-# archive is flat. Never pass archive paths to a general-purpose extractor.
+# The app and its icon are self-contained. No browser extension is installed.
+$version = '0.5.0'
 $payload = @{}
-foreach ($file in @($exeName, 'Uninstall.ps1')) {
+foreach ($file in @($exeName, 'Uninstall.ps1', 'TouchGrass.ico')) {
     $payload[$file] = [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot $file))
 }
-$archive = [IO.Compression.ZipFile]::OpenRead((Join-Path $PSScriptRoot 'TouchGrass-Extension.zip'))
-try {
-    foreach ($entry in $archive.Entries) {
-        if ($entry.FullName -notmatch '^[a-z0-9][a-z0-9_.-]*\.(js|mjs|json|html|css|svg|png)\z' -or
-            $entry.Name -match '^(con|prn|nul|aux|com[0-9]|lpt[0-9])\.' -or $entry.Length -gt 8MB) {
-            throw "Unexpected extension file: $($entry.FullName)"
-        }
-        $file = 'Extension\' + $entry.Name
-        if ($payload.ContainsKey($file)) { throw "Duplicate extension file: $file" }
-        $stream = $entry.Open()
-        $bytes = [IO.MemoryStream]::new()
-        try {
-            $stream.CopyTo($bytes)
-            $payload[$file] = $bytes.ToArray()
-        } finally {
-            $stream.Dispose()
-            $bytes.Dispose()
-        }
-    }
-} finally {
-    $archive.Dispose()
-}
-$manifest = [Text.Encoding]::UTF8.GetString($payload['Extension\manifest.json']) | ConvertFrom-Json
-if ($manifest.name -ne $title -or $manifest.manifest_version -ne 3) {
-    throw 'This setup requires the matching Touch Grass! browser extension ZIP.'
-}
-
-# Store the same PNGs used by the browser in a multi-resolution Windows icon.
-$sizes = @(16, 32, 48, 128)
-$buffer = [IO.MemoryStream]::new()
-$writer = [IO.BinaryWriter]::new($buffer)
-try {
-    $writer.Write([uint16]0)
-    $writer.Write([uint16]1)
-    $writer.Write([uint16]$sizes.Count)
-    $offset = 6 + 16 * $sizes.Count
-    foreach ($size in $sizes) {
-        $png = $payload["Extension\icon-$size.png"]
-        $writer.Write([byte[]]@($size, $size, 0, 0))
-        $writer.Write([uint16]1)
-        $writer.Write([uint16]32)
-        $writer.Write([uint32]$png.Length)
-        $writer.Write([uint32]$offset)
-        $offset += $png.Length
-    }
-    foreach ($size in $sizes) { $writer.Write([byte[]]$payload["Extension\icon-$size.png"]) }
-    $payload['TouchGrass.ico'] = $buffer.ToArray()
-} finally {
-    $writer.Dispose()
-    $buffer.Dispose()
-}
-
 foreach ($path in @($root, $extension, $inventory, $menu, $startup)) { Assert-TouchGrassPath $path }
 $owned = @{}
 if (Test-Path -LiteralPath $inventory -PathType Leaf) {
@@ -126,7 +74,7 @@ if (Test-Path -LiteralPath $exe) {
     catch { throw 'Exit Touch Grass! from the notification area before updating.' }
 }
 
-[IO.Directory]::CreateDirectory($extension) | Out-Null
+[IO.Directory]::CreateDirectory($root) | Out-Null
 foreach ($file in $payload.Keys) {
     $path = Join-Path $root $file
     [IO.File]::WriteAllBytes($path, $payload[$file])
@@ -148,7 +96,7 @@ $uninstall = Join-Path $root 'Uninstall.ps1'
 $registration = @{
     DisplayName = $title
     DisplayIcon = "$icon,0"
-    DisplayVersion = $manifest.version
+    DisplayVersion = $version
     InstallLocation = $root
     UninstallString = '"{0}" -NoProfile -ExecutionPolicy RemoteSigned -File "{1}"' -f $powershell, $uninstall
 }
@@ -159,6 +107,6 @@ foreach ($key in $registration.Keys) {
 foreach ($key in @('NoModify', 'NoRepair')) {
     New-ItemProperty -LiteralPath $appKey -Name $key -Value 1 -PropertyType DWord -Force | Out-Null
 }
-Write-Output "Installed $title $($manifest.version) in $root"
-Write-Output "In Chrome or Edge, use Load unpacked and select $extension"
+Write-Output "Installed $title $($version) in $root"
+Write-Output "To limit sites, choose This browser > Enable without an extension in the dashboard."
 if (!$NoLaunch) { Start-Process -FilePath $exe -WorkingDirectory $root -WindowStyle Hidden }

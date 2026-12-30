@@ -4,6 +4,15 @@ mod budget;
 mod desktop;
 mod server;
 #[cfg(windows)]
+mod site_cover;
+#[cfg(windows)]
+mod site_media;
+mod sites;
+#[cfg(target_os = "macos")]
+mod sites_macos;
+#[cfg(windows)]
+mod sites_windows;
+#[cfg(windows)]
 mod windows_tray;
 
 use std::{env, io, path::PathBuf};

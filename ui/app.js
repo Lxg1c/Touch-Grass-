@@ -4,6 +4,14 @@ const android = window.TempoAndroid;
 const local = 'http://127.0.0.1:38765';
 const locales = ['en','ru','es','de'];
 const labels = {
+  nativeSites:["Website blocking in the app","Блокировка сайтов в приложении","Bloqueo web desde la app","Websites in der App sperren"],
+  extensionTitle:["Optional extension","Расширение по желанию","Extensión opcional","Optionale Erweiterung"],
+  nativeOn:["Desktop app · Site limits on","Приложение · Лимиты сайтов включены","App de escritorio · Límites activos","Desktop-App · Weblimits aktiv"],
+  nativeStart:["Enable without an extension","Включить без расширения","Activar sin extensión","Ohne Erweiterung aktivieren"],
+  nativeStop:["Turn off website blocking in the app","Отключить блокировку сайтов в приложении","Desactivar bloqueo web en la app","Websperre der App ausschalten"],
+  nativeWin:["The app checks the active Chrome or Edge page locally. It covers restricted pages and pauses matching Windows media sessions. Addresses and titles stay private.","Приложение проверяет адрес активной вкладки Chrome или Edge на компьютере, закрывает страницу заглушкой и ставит на паузу распознанный плеер Windows. Адреса и заголовки не сохраняются.","La app comprueba la página activa en Chrome o Edge, cubre los sitios bloqueados y pausa los reproductores identificados en Windows. No guarda direcciones ni títulos.","Die App prüft die aktive Seite in Chrome oder Edge lokal, verdeckt gesperrte Seiten und pausiert erkannte Windows-Player. Adressen und Titel werden nicht gespeichert."],
+  nativeMac:["With Accessibility access, the app checks the active browser page locally and hides the browser at the limit. Background audio may continue.","С разрешением «Универсальный доступ» приложение проверяет активную страницу и скрывает браузер при блокировке. Звук в фоне может продолжаться.","Con permiso de Accesibilidad, la app comprueba la página activa y oculta el navegador al alcanzar el límite. El audio puede continuar.","Mit Bedienungshilfen prüft die App die aktive Seite lokal und blendet den Browser beim Limit aus. Ton kann weiterlaufen."],
+  nativePermission:["Allow Accessibility in macOS, then reload","Разрешите универсальный доступ в macOS и обновите страницу","Permite Accesibilidad en macOS y recarga","Bedienungshilfen in macOS erlauben und neu laden"],
   manage:["Apps & sites","Приложения и сайты","Apps y sitios","Apps und Websites"],
   scope:["Choose entire apps or just short videos. Rules use the same limit on all linked devices.","Выберите приложения целиком или только короткие ролики. На всех устройствах действует общий лимит.","Elige apps completas o solo vídeos cortos. Todos los dispositivos comparten el límite.","Wähle ganze Apps oder nur Kurzvideos. Für alle Geräte gilt dasselbe Limit."],
   all:["Entire app","Всё приложение","Toda la app","Ganze App"],
@@ -39,7 +47,7 @@ const labels = {
   basis:["The timer resets at midnight on your computer. Each active device spends time. Changing the limit keeps today’s usage.","В полночь по времени компьютера отсчёт начнётся заново. Время списывается за каждое активное устройство. При смене лимита расход за день сохраняется.","El tiempo se reinicia a medianoche en el ordenador. Cada dispositivo activo consume tiempo. Cambiar el límite conserva el uso de hoy.","Der Timer startet um Mitternacht am Computer neu. Jedes aktive Gerät verbraucht Zeit. Änderungen behalten den heutigen Verbrauch bei."],
   privacy:["Your computer stores device names, time used and selected app IDs. Your browsing history and messages stay private.","На компьютере хранятся имена устройств, расход времени и выбранные приложения. История просмотров и сообщения не передаются.","El ordenador guarda nombres, tiempo e identificadores de las apps elegidas. No recibe tu historial ni mensajes.","Der Computer speichert Gerätenamen, Nutzungszeit und gewählte App-IDs. Verlauf und Nachrichten bleiben privat."],
   browser:["This browser","Этот браузер","Este navegador","Dieser Browser"],
-  install:["Websites need the Touch Grass! extension. In Chrome or Edge, open Extensions, turn on Developer mode, select Load unpacked and choose the extension folder. Reload this page.","Для блокировки сайтов нужно расширение Touch Grass! В Chrome или Edge откройте «Расширения», включите режим разработчика, нажмите «Загрузить распакованное расширение» и выберите папку расширения. Обновите эту страницу.","Para bloquear sitios necesitas la extensión Touch Grass! En Extensiones de Chrome o Edge activa el modo de desarrollador, elige Cargar descomprimida, selecciona la carpeta y recarga esta página.","Für Websites ist die Erweiterung Touch Grass! erforderlich. Öffne in Chrome oder Edge die Erweiterungen, aktiviere den Entwicklermodus, wähle „Entpackte Erweiterung laden“ und den Ordner. Lade diese Seite neu."],
+  install:["The extension works on its own for websites, including background players and identifiable Reels in the feed. To share time with this app, install it and link the browser.","Расширение может работать отдельно для сайтов, фоновых плееров и распознанных Reels в ленте. Для общего лимита с приложением подключите расширение к этой панели.","La extensión también funciona sola para sitios web, reproductores en segundo plano y Reels identificables. Vincúlala para compartir el límite.","Die Erweiterung funktioniert allein für Websites, Hintergrundplayer und erkennbare Reels. Verknüpfe sie für ein gemeinsames Limit."],
   link:["Link this browser","Подключить браузер","Vincular navegador","Browser verbinden"],
   linked:["Browser linked","Браузер подключён","Navegador vinculado","Browser verbunden"],
   missing:["Install the extension and reload this page.","Установите расширение и обновите страницу.","Instala la extensión y recarga esta página.","Installiere die Erweiterung und lade die Seite neu."],
@@ -78,8 +86,7 @@ const labels = {
   alwaysHelp:["Block selected apps and sections immediately, even after midnight. You can take a break or switch back to the timer. Today’s usage will be kept.","Выбранные приложения и разделы будут заблокированы сразу, в том числе после полуночи. Можно взять паузу или вернуть таймер. Расход за день сохранится.","Bloquea las apps y secciones elegidas incluso después de medianoche. Puedes hacer una pausa o volver al temporizador. Se conserva el uso de hoy.","Sperrt die gewählten Apps und Bereiche sofort, auch über Mitternacht hinaus. Pausen bleiben verfügbar. Beim Zurückwechseln bleibt die heutige Nutzung erhalten."],
   alwaysState:["Always blocked","Блокировка","Bloqueado","Gesperrt"],
   untilChange:["Until you turn it off","До отключения","Hasta desactivarlo","Bis zur Freigabe"],
-  needExt:["Sites are unprotected. Install the extension.","Сайты не блокируются. Установите расширение.","Falta la extensión para bloquear sitios.","Für Websites fehlt die Erweiterung."],
-  needLink:["Extension installed. Link this browser.","Расширение установлено. Подключите браузер.","Extensión instalada. Vincula el navegador.","Erweiterung installiert. Browser verbinden."],
+  needLink:["Extension · Separate timer. Link to share time.","Расширение · Отдельный таймер. Подключить к общему","Extensión · Temporizador propio. Vincular para compartir.","Erweiterung · Eigener Timer. Zum Teilen verknüpfen."],
   extActive:["Website blocking is connected","Блокировка сайтов подключена","Bloqueo de sitios conectado","Websiteschutz verbunden"],
   appLock:["App blocking","Блокировка приложений","Bloqueo de apps","App-Sperre"],
   background:["Background YouTube","YouTube в фоне","YouTube en segundo plano","YouTube im Hintergrund"],
@@ -160,12 +167,19 @@ function pingBrowser(){
 function displayBrowser(){
   if(android) return;
   const connected=browserLinked===true;
+  const native=desktopConfig?.sites===true;
+  const supported=['windows','macos'].includes(desktopConfig?.os);
+  const available=desktopConfig?.available;
+  $('nativeControls').hidden=!supported;
+  $('nativeHelp').textContent=t(desktopConfig?.os==='macos'?'nativeMac':'nativeWin');
+  $('toggleNative').textContent=t(native?'nativeStop':'nativeStart');
+  $('toggleNative').classList.toggle('accent',!native);
+  $('toggleNative').setAttribute('aria-pressed',String(native));
   $('browserStatus').hidden=false;
-  $('browserDetail').textContent=t(connected?'extActive':browserLinked===false?'needLink':'needExt');
-  $('browserStatus').classList.toggle('live',connected);
+  $('browserDetail').textContent=t(connected?'extActive':browserLinked===false?'needLink':native?(available?'nativeOn':'nativePermission'):'nativeStart');
+  $('browserStatus').classList.toggle('live',connected || (native && available && browserLinked===undefined));
   $('linkInfo').textContent=t(connected?'linked':browserLinked===false?'needLink':'install');
-  $('windowsPath').hidden=browserLinked!==undefined || desktopConfig?.os!=='windows';
-  $('link').hidden=connected;
+  $('link').hidden=browserLinked!==false;
 }
 function protection(info) {
   if(!info) return;
@@ -352,6 +366,19 @@ $('guardAction').onclick=()=>android.openAccessibility();
 $('mediaAction').onclick=()=>android.openSettings();
 $('powerAction').onclick=()=>android.openBattery();
 $('browserStatus').onclick=()=>show('pairing');
+$('toggleNative').onclick=async()=>{
+  if(android||!desktopConfig)return;
+  $('toggleNative').disabled=true;
+  try{
+    const config=await request('desktop');
+    await request('desktop',{apps:config.apps,sites:!config.sites});
+    desktopConfig=await request('desktop');
+    displayBrowser();
+    if(desktopConfig.sites && !desktopConfig.available)toast(t('nativePermission'));
+    else show();
+  }catch{toast(t('error'));}
+  finally{$('toggleNative').disabled=false;}
+};
 $('close').onclick=()=>show();
 $('connect').onclick=$('empty').onclick=$('goDevices').onclick=()=>show('pairing');
 $('edit').disabled=true;
