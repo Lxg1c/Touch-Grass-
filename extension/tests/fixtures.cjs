@@ -8,16 +8,16 @@ const origin = 'http://127.0.0.1:38765';
 const dir = resolve(__dirname, '..');
 
 const fixture = `<!doctype html>
-<style>body{background:#37374b;color:white;font:16px system-ui}video{width:100%}</style>
+<style>body{background:#262827;color:white;font:16px system-ui}video{width:100%}</style>
 <button id="browse">Browse</button><video muted playsinline></video>
 <script>
   const c = document.createElement('canvas');
   c.width = 480; c.height = 270;
   const ctx = c.getContext('2d');
   setInterval(() => {
-    ctx.fillStyle = '#242531';
+    ctx.fillStyle = '#181a19';
     ctx.fillRect(0,0,c.width,c.height);
-    ctx.fillStyle = '#9281ff';
+    ctx.fillStyle = '#adf58d';
     ctx.fillRect(Date.now()/10%420,85,40,40);
   }, 50);
   const v = document.querySelector('video');
@@ -34,12 +34,12 @@ async function until(predicate, label) {
 }
 
 // Reserve an ephemeral port for the mock API. Only patch its number in a
-// disposable bundle. Never contact an existing Tempo instance during this test.
+// disposable bundle. Never contact a running dashboard during this test.
 async function mockBundle(port) {
   const root = await mkdtemp(resolve(tmpdir(), 'tempo-chromium-'));
   const files = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
-    if (!entry.isFile() || !/\.(js|mjs|json|css|html|png)$/.test(entry.name)) continue;
+    if (!entry.isFile() || !/\.(js|mjs|json|css|html|png|svg)$/.test(entry.name)) continue;
     const data = await readFile(resolve(dir, entry.name));
     const output = resolve(root, entry.name);
     files.push(output);

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#18162d">
-  <title>Tempo</title>
+  <meta name="theme-color" content="#101112">
+  <title>Touch Grass!</title>
   <link href="./icon.svg" rel="icon">
   <link rel="stylesheet" href="./style.css">
   <script src="./app.js" defer></script>
@@ -12,7 +12,7 @@
 <body>
   <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
     <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
-    <symbol id="clockpause" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 6.4 2.6M10 9v6M14 9v6"/></symbol>
+    <symbol id="clockpause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14" stroke-width="3.2"/></symbol>
     <symbol id="computer" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2.4"/><path d="M12 17v3m-4 0h8"/></symbol>
     <symbol id="phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.6"/><path d="M11 19h2"/></symbol>
     <symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
@@ -27,51 +27,58 @@
   <main>
     <header>
       <img src="./icon.svg" width="38" height="38" alt="">
-      <div class="grow"><h1>Tempo</h1><small id="date"></small></div>
-      <span class="status" id="status"><i></i><span id="stateLabel">…</span></span>
+      <div class="grow"><h1>Touch Grass!</h1><small id="date"></small></div>
+      <span class="status" id="status" role="status"><i></i><span id="stateLabel">…</span></span>
       <button class="icon" id="settings" data-label="settings"><svg><use href="#tune"/></svg></button>
     </header>
     <section id="home">
       <div class="hero">
         <div class="dial">
           <svg viewBox="0 0 250 250" aria-hidden="true">
-            <defs><linearGradient id="lilac" x1="0%" y1="0%" x2="90%" y2="100%"><stop stop-color="#8171fa"/><stop offset="1" stop-color="#cabdff"/></linearGradient></defs>
+            <defs><linearGradient id="mint" x1="0%" y1="100%" x2="95%" y2="0%"><stop stop-color="#78dda9"/><stop offset="1" stop-color="#bbfb8d"/></linearGradient></defs>
             <circle class="track" cx="125" cy="125" r="112" />
             <circle class="arc" cx="125" cy="125" r="112" pathLength="1000" transform="rotate(-90 125 125)"/>
             <g id="ticks"></g>
           </svg>
-          <div class="time">
+          <div class="time" role="timer" aria-labelledby="remainingLabel">
             <span id="remainingLabel" data-t="remaining"></span>
             <strong id="remaining">–:––</strong>
             <span id="used">…</span>
           </div>
         </div>
-        <button id="edit" class="row full">
-          <svg class="purple"><use href="#clock"/></svg>
-          <span class="grow"><b data-t="daily"></b></span>
-          <b id="allowance"></b><svg class="muted"><use href="#next"/></svg>
-        </button>
-        <button id="manage" class="row full"><svg class="purple"><use href="#apps"/></svg>
-          <span class="grow"><b data-t="manage"></b><small id="summary"></small></span>
-          <svg class="muted"><use href="#next"/></svg>
-        </button>
       </div>
-      <div class="pause row">
-        <svg><use href="#clockpause"/></svg><b class="grow" id="pauseLabel" data-t="pause"></b>
-        <div id="presets"><button data-pause="5"></button><button data-pause="15"></button><button data-pause="30"></button></div>
-        <button data-pause="0" id="resume" class="accent" data-t="resume" hidden></button>
+      <div class="controls">
+        <div class="limits-group">
+          <button id="edit" class="row full">
+            <span class="square mint"><svg><use href="#clock"/></svg></span>
+            <span class="grow"><b data-t="daily"></b></span>
+            <b id="allowance"></b><svg class="muted"><use href="#next"/></svg>
+          </button>
+          <button id="manage" class="row full">
+            <span class="square mint"><svg><use href="#apps"/></svg></span>
+            <span class="grow"><b data-t="manage"></b><small id="summary"></small></span>
+            <svg class="muted"><use href="#next"/></svg>
+          </button>
+        </div>
+        <section class="pause" aria-labelledby="pauseLabel">
+          <h2 class="row"><svg><use href="#clockpause"/></svg><span id="pauseLabel" data-t="pause"></span></h2>
+          <div id="presets"><button data-pause="5"></button><button data-pause="15"></button><button data-pause="30"></button></div>
+          <button data-pause="0" id="resume" class="accent full" data-t="resume" hidden></button>
+        </section>
+        <section class="devices-group">
+          <div class="row devices-heading">
+            <h2 class="grow" data-t="devices"></h2>
+            <button id="connect" class="icon" data-label="connect"><svg><use href="#add"/></svg></button>
+          </div>
+          <button id="permission" class="full accent" data-t="grant" hidden></button>
+          <button id="accessibility" class="full" data-t="accessibility" hidden></button>
+          <div id="devices"></div>
+          <button id="empty" class="row full" hidden>
+            <svg><use href="#computer"/></svg><span class="grow" data-t="first"></span>
+            <svg class="muted"><use href="#next"/></svg>
+          </button>
+        </section>
       </div>
-      <div class="row devices-heading">
-        <h2 class="grow" data-t="devices"></h2>
-        <button id="connect" class="icon" data-label="connect"><svg><use href="#add"/></svg></button>
-      </div>
-      <button id="permission" class="full accent" data-t="grant" hidden></button>
-      <button id="accessibility" class="full" data-t="accessibility" hidden></button>
-      <div id="devices"></div>
-      <button id="empty" class="row full" hidden>
-        <svg><use href="#computer"/></svg><span class="grow" data-t="first"></span>
-        <svg><use href="#next"/></svg>
-      </button>
     </section>
     <section id="panel" hidden>
       <div class="row title">
@@ -86,6 +93,7 @@
         <button type="submit" class="accent full" data-t="save"></button>
       </form>
       <form id="rules" hidden>
+        <div class="services">
         <p data-t="scope"></p>
         <div class="rule row">
           <svg class="yt"><use href="#yt"/></svg><label class="grow" for="youtube">YouTube</label>
@@ -98,6 +106,7 @@
         <div class="rule row">
           <svg class="tt"><use href="#tt"/></svg><label class="grow" for="tiktok">TikTok</label>
           <select id="tiktok"><option value="all" data-t="all"></option><option value="off" data-t="off"></option></select>
+        </div>
         </div>
         <div id="pcRules" hidden>
           <h3 data-t="localApps"></h3>
@@ -125,6 +134,7 @@
         <button class="row full" id="goDevices"><span class="grow" data-t="connect"></span><svg><use href="#next"/></svg></button>
         <button class="row full" id="goLimits"><span class="grow" data-t="daily"></span><svg><use href="#next"/></svg></button>
         <button class="row full" id="goRules"><span class="grow" data-t="manage"></span><svg><use href="#next"/></svg></button>
+        <button type="button" class="full" id="setupAndroid" data-t="setupAndroid" hidden></button>
         <p data-t="basis"></p>
         <p data-t="privacy"></p>
       </div>
@@ -148,7 +158,7 @@
             <button class="accent full" id="usb" data-t="usb"></button>
             <h3>HTTPS</h3>
             <form id="login">
-              <label for="origin" data-t="origin"></label><input id="origin" type="url" placeholder="https://tempo.example.com" required>
+              <label for="origin" data-t="origin"></label><input id="origin" type="url" placeholder="https://limits.example.com" required>
               <label for="token" data-t="token"></label><input id="token" autocomplete="off" type="password" required>
               <button type="submit" class="full" data-t="connect"></button>
             </form>

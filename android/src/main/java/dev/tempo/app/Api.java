@@ -56,7 +56,7 @@ final class Api {
             int status = conn.getResponseCode();
             if (status >= 300 && status < 400) return Result.error(status, "Redirects are disabled.");
             try (InputStream input = status >= 400 ? conn.getErrorStream() : conn.getInputStream()) {
-                if (input == null) return Result.error(status, "Tempo returned no data.");
+                if (input == null) return Result.error(status, "The host returned no data.");
                 ByteArrayOutputStream buffer = new ByteArrayOutputStream();
                 byte[] chunk = new byte[4096];
                 int count;
@@ -66,10 +66,10 @@ final class Api {
                 }
                 return new Result(status, new JSONObject(buffer.toString("UTF-8")));
             } catch (JSONException invalidResponse) {
-                return Result.error(status >= 400 ? status : 502, "Unexpected response from Tempo.");
+                return Result.error(status >= 400 ? status : 502, "Unexpected response from the host.");
             }
         } catch (IOException | RuntimeException offline) {
-            return Result.error(0, "Cannot reach Tempo. Check the host and connection.");
+            return Result.error(0, "Cannot reach the host. Check the connection.");
         } finally {
             if (conn != null) conn.disconnect();
         }

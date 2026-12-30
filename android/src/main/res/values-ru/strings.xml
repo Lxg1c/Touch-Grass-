@@ -1,8 +1,25 @@
 <resources>
-    <string name="open_settings">Разрешите Tempo доступ к уведомлениям в настройках телефона.</string>
-    <string name="limit_reached">Tempo · Лимит на сегодня исчерпан. В Tempo можно временно снять ограничение.</string>
-    <string name="offline">Tempo · Сервер недоступен. Проверьте подключение и повторите попытку.</string>
-    <string name="guard_label">Tempo · Ограничения приложений</string>
-    <string name="guard_description">Tempo определяет открытое приложение и распознаёт полноэкранные Shorts и Reels по идентификаторам элементов. Сервис передаёт серверу сигнал активности и возвращает на главный экран при исчерпании лимита или потере связи. Сообщения и вводимый текст не читаются. Отключить сервис можно здесь в любой момент.</string>
-    <string name="open_accessibility">В настройках откройте «Специальные возможности» и выберите Tempo.</string>
+    <string name="open_settings">Разрешите Touch Grass! доступ к уведомлениям в настройках телефона.</string>
+    <string name="limit_reached">Лимит на сегодня исчерпан. Откройте Touch Grass! для временной паузы.</string>
+    <string name="offline">Touch Grass! · Сервер недоступен. Проверьте подключение.</string>
+    <string name="guard_label">Touch Grass! · Лимиты приложений</string>
+    <string name="guard_description">Touch Grass! определяет открытое приложение и распознаёт Shorts и Reels по идентификаторам элементов. Сервис передаёт серверу сигнал активности и выходит из выбранных приложений или лент при исчерпании лимита или потере связи. Сообщения и вводимый текст не читаются. Отключить сервис можно здесь в любой момент.</string>
+    <string name="open_accessibility">В настройках откройте «Специальные возможности» и выберите Touch Grass!</string>
+    <string name="setup_title">Настройка Android</string>
+    <string name="setup_back">Вернуться на главный экран приложения</string>
+    <string name="setup_intro">Выберите нужные функции. Разрешения можно изменить в любой момент.</string>
+    <string name="setup_enabled">Включено</string>
+    <string name="setup_disabled">Выключено</string>
+    <string name="setup_limits">Лимиты приложений</string>
+    <string name="setup_limits_help">Когда время закончится, служба специальных возможностей выйдет из выбранного приложения, Shorts или Reels. Она не читает сообщения и вводимый текст.</string>
+    <string name="setup_limits_action">Специальные возможности</string>
+    <string name="setup_media">YouTube в фоне</string>
+    <string name="setup_media_help">Доступ к уведомлениям позволяет учитывать и останавливать YouTube даже при выключенном экране. Текст уведомлений не читается.</string>
+    <string name="setup_media_action">Доступ к уведомлениям</string>
+    <string name="setup_battery">Питание</string>
+    <string name="setup_battery_help">Если таймер в фоне останавливается, проверьте настройки питания. В HyperOS выберите «О приложении» → «Питание» → «Нет ограничений». Этот режим проверяется вручную.</string>
+    <string name="setup_battery_action">О приложении</string>
+    <string name="setup_battery_standard">Android · Обычный режим</string>
+    <string name="setup_battery_exempt">Android · Без ограничений</string>
+    <string name="setup_battery_restricted">Android · Ограничено</string>
 </resources>

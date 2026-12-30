@@ -1,4 +1,4 @@
-// Use a disposable Tempo host. This test consumes time, registers a browser and
+// Use a disposable Touch Grass! host. This test consumes time, registers a browser and
 // a simulated phone, cancels pauses and restores the default 3600 second limit.
 const assert = require('node:assert/strict');
 const { launch, origin, until, servicePage } = require('./fixtures.cjs');
@@ -8,7 +8,7 @@ async function run() {
     headers: { 'X-Tempo-Dashboard': '1' },
     redirect: 'error',
   });
-  assert.equal(bootstrap.status, 200, 'A local isolated Tempo host is required');
+  assert.equal(bootstrap.status, 200, 'Run a local test instance of Touch Grass!');
   const { token } = await bootstrap.json();
   assert(token, 'No key returned from the local host');
   async function api(endpoint, body) {

@@ -1,0 +1,77 @@
+package dev.tempo.app;
+
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.app.Activity;
+import android.app.NotificationManager;
+import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import android.view.accessibility.AccessibilityManager;
+import android.widget.Toast;
+
+/** Both the dashboard and the setup page read live system state. Only Android can grant access. */
+final class SystemAccess {
+    private SystemAccess() {}
+
+    static boolean hasListenerAccess(Context context) {
+        ComponentName service = new ComponentName(context, PlaybackListener.class);
+        if (Build.VERSION.SDK_INT >= 27) {
+            return context.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(service);
+        }
+        String enabled = Settings.Secure.getString(context.getContentResolver(), "enabled_notification_listeners");
+        if (enabled != null) {
+            for (String item : enabled.split(":")) {
+                if (service.equals(ComponentName.unflattenFromString(item))) return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean hasGuardAccess(Context context) {
+        AccessibilityManager manager = context.getSystemService(AccessibilityManager.class);
+        ComponentName service = new ComponentName(context, AppGuard.class);
+        for (AccessibilityServiceInfo info :
+                manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
+            if (service.equals(ComponentName.unflattenFromString(info.getId()))) return true;
+        }
+        return false;
+    }
+
+    static void accessibility(Activity activity) {
+        if (!open(activity, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))) {
+            Toast.makeText(activity, R.string.open_accessibility, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    static void notifications(Activity activity) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            ComponentName service = new ComponentName(activity, PlaybackListener.class);
+            Intent detail = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                    .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, service.flattenToString());
+            if (open(activity, detail)) return;
+        }
+        if (!open(activity, new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))) {
+            Toast.makeText(activity, R.string.open_settings, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    static void battery(Activity activity) {
+        Uri app = Uri.fromParts("package", activity.getPackageName(), null);
+        if (!open(activity, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))) {
+            Toast.makeText(activity, R.string.setup_battery_help, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private static boolean open(Activity activity, Intent intent) {
+        try {
+            activity.startActivity(intent);
+            return true;
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            return false;
+        }
+    }
+}

@@ -35,7 +35,7 @@ async fn main() -> io::Result<()> {
     let shared = server::Server::load(data_dir()?)?;
     let upstream = TcpListener::bind("127.0.0.1:38766").await?;
     let usb = TcpListener::bind("127.0.0.1:38767").await?;
-    println!("Tempo is running at {url}\nKeep this window open. Press Ctrl+C to stop.");
+    println!("Touch Grass! is running at {url}\nKeep this window open. Press Ctrl+C to stop.");
     if !headless {
         let _ = open::that_detached(url);
     }

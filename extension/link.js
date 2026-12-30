@@ -1,4 +1,4 @@
-// Chrome match patterns ignore port numbers. Only the local Tempo dashboard
+// Chrome match patterns ignore port numbers. Only the local dashboard
 // may pass a key to the worker. No message is sent back with the key.
 (() => {
   if (location.port !== '38765' || window !== window.top || globalThis.tempoLink) return;

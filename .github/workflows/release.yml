@@ -1,4 +1,4 @@
-name: Build and publish Tempo
+name: Build and publish Touch Grass!
 
 on:
   push:
@@ -37,19 +37,19 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           New-Item -ItemType Directory -Path dist
-          Copy-Item target/${{ matrix.target }}/release/tempo.exe dist/Tempo-${{ matrix.name }}.exe
+          Copy-Item target/${{ matrix.target }}/release/tempo.exe dist/TouchGrass-${{ matrix.name }}.exe
       - name: Package macOS with a Finder launcher
         if: runner.os == 'macOS'
         run: |
           mkdir dist
           cp target/${{ matrix.target }}/release/tempo .
-          cat > Tempo.command <<'LAUNCHER'
+          cat > TouchGrass.command <<'LAUNCHER'
           #!/bin/sh
           cd "$(dirname "$0")" || exit 1
           exec ./tempo "$@"
           LAUNCHER
-          chmod +x Tempo.command tempo
-          zip -q dist/Tempo-${{ matrix.name }}.zip Tempo.command tempo
+          chmod +x TouchGrass.command tempo
+          zip -q dist/TouchGrass-${{ matrix.name }}.zip TouchGrass.command tempo
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: tempo-${{ matrix.name }}
@@ -77,16 +77,16 @@ jobs:
       - run: gradle -p android :assembleDebug :testDebugUnitTest --no-daemon
       - name: Verify the debug APK and dashboard
         run: |
-          cp android/build/outputs/apk/debug/android-debug.apk Tempo-Android-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify Tempo-Android-debug.apk
+          cp android/build/outputs/apk/debug/android-debug.apk TouchGrass-Android-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify TouchGrass-Android-debug.apk
           for file in index.html app.js style.css; do
             test -s "ui/$file"
-            unzip -p Tempo-Android-debug.apk "assets/$file" | cmp - "ui/$file"
+            unzip -p TouchGrass-Android-debug.apk "assets/$file" | cmp - "ui/$file"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: tempo-android
-          path: Tempo-Android-debug.apk
+          path: TouchGrass-Android-debug.apk
           if-no-files-found: error
 
   extension:
@@ -103,12 +103,12 @@ jobs:
       - name: Package extension with manifest at the archive root
         working-directory: extension
         run: |
-          zip -qr ../Tempo-Extension.zip . -x 'tests/*' '*.md' 'node_modules/*' 'package*.json' '.*'
-          unzip -p ../Tempo-Extension.zip manifest.json | cmp - manifest.json
+          zip -qr ../TouchGrass-Extension.zip . -x 'tests/*' '*.md' 'node_modules/*' 'package*.json' '.*'
+          unzip -p ../TouchGrass-Extension.zip manifest.json | cmp - manifest.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: tempo-extension
-          path: Tempo-Extension.zip
+          path: TouchGrass-Extension.zip
           if-no-files-found: error
 
   publish:
@@ -128,10 +128,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum Tempo-Windows-x64.exe Tempo-macOS-arm64.zip Tempo-macOS-x64.zip \
-            Tempo-Android-debug.apk Tempo-Extension.zip > SHA256SUMS.txt
+          sha256sum TouchGrass-Windows-x64.exe TouchGrass-macOS-arm64.zip TouchGrass-macOS-x64.zip \
+            TouchGrass-Android-debug.apk TouchGrass-Extension.zip > SHA256SUMS.txt
           gh release create "build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Tempo · Build $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
+            --title "Touch Grass! 0.3.0 · Build $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
             --notes "Test build from $GITHUB_SHA. See the [installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md). Desktop binaries are unsigned. The APK uses a temporary debug signing key. An older APK may need to be uninstalled before installation." \
-            Tempo-* SHA256SUMS.txt
+            TouchGrass-* SHA256SUMS.txt

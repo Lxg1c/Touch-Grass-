@@ -4,23 +4,45 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="dark">
-    <title>Tempo</title>
+    <title>Touch Grass!</title>
+    <link rel="icon" href="icon.svg">
     <link rel="stylesheet" href="options.css">
     <script type="module" src="options.js"></script>
   </head>
   <body>
     <main>
       <header>
-        <img src="icon-128.png" width="40" height="40" alt="">
-        <h1>Tempo</h1>
+        <img src="icon.svg" width="40" height="40" alt="">
+        <h1>Touch Grass!</h1>
         <span id="status"></span>
       </header>
-      <section>
-        <h2 data-text="title">One daily limit</h2>
-        <p data-text="info">Choose YouTube, Instagram and TikTok in Tempo. Active browsing and background playback share the same limit across devices.</p>
-        <a id="open" target="_blank" rel="noopener noreferrer" data-text="open">Open Tempo</a>
-        <div id="remote" hidden>
-          <strong id="budget"></strong>
+      <section class="overview">
+        <div class="row">
+          <h2 data-text="title">Daily limit</h2>
+          <span id="limit"></span>
+        </div>
+        <div id="intro">
+          <svg width="48" height="48" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M17 23H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h17a3 3 0 0 1 3 3v3M14 23v4m-5 0h8"/>
+            <rect x="20" y="14" width="9" height="14" rx="2"/>
+            <path d="M24 25h1"/>
+          </svg>
+          <h3 data-text="intro">One timer for all your devices</h3>
+          <p data-text="info">Link this browser in the desktop dashboard, or enter your server address and connection key here.</p>
+        </div>
+        <div id="timer" hidden>
+          <div class="dial">
+            <svg viewBox="0 0 250 250" aria-hidden="true">
+              <circle cx="125" cy="125" r="115"/>
+              <circle id="arc" cx="125" cy="125" r="115" pathLength="1000" transform="rotate(-90 125 125)"/>
+            </svg>
+            <span id="metric"></span>
+            <strong id="budget"></strong>
+            <span id="used"></span>
+          </div>
+        </div>
+        <p id="issue" role="status" hidden></p>
+        <div id="controls" hidden>
           <div id="presets">
             <span data-text="pause">Pause for</span>
             <button type="button" value="5">5 min</button>
@@ -29,21 +51,24 @@
           </div>
           <button type="button" id="resume" value="0" data-text="resume" hidden>Resume limit</button>
         </div>
-        <p id="host"></p>
+        <a id="open" target="_blank" rel="noopener noreferrer">
+          <span data-text="open">Open dashboard</span>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8"/></svg>
+        </a>
       </section>
-      <details>
-        <summary data-text="manual">Connect manually</summary>
+      <section class="connection">
+        <h2 id="manual"></h2>
         <form>
           <label for="origin" data-text="origin">Server address</label>
           <input type="url" id="origin" required spellcheck="false">
           <label for="token" data-text="key">Connection key</label>
-          <input type="password" id="token" required autocomplete="off" maxlength="2048">
+          <input type="password" id="token" required autocomplete="off" spellcheck="false" maxlength="2048">
           <p data-text="note">Only enter a key for a server you trust. Use HTTPS for a remote server.</p>
-          <button type="submit" data-text="connect">Connect</button>
+          <output role="status" aria-live="polite"></output>
+          <button type="submit"></button>
         </form>
-      </details>
-      <button type="button" id="unlink" hidden data-text="unlink">Disconnect this browser</button>
-      <output role="status" aria-live="polite"></output>
+        <button type="button" id="unlink" hidden data-text="unlink">Disconnect this browser</button>
+      </section>
     </main>
   </body>
 </html>

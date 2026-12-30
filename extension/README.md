@@ -1,19 +1,19 @@
-# Tempo browser extension
+# Touch Grass! browser extension
 
-This Manifest V3 extension connects a Chrome or Edge profile on Windows or macOS to the [Tempo server](../README.md). Install it in every browser profile where you watch YouTube.
+This Manifest V3 extension connects Chrome and Edge on Windows and macOS to [Touch Grass!](../README.md). Install it in each browser profile where you want YouTube, Instagram or TikTok to share your daily limit.
 
 ## Connect a browser
 
-1. Start Tempo. If you downloaded an extension ZIP, extract it to a permanent folder.
+1. Start **Touch Grass!** and extract the extension ZIP to a permanent folder.
 2. Visit `chrome://extensions` in Chrome or `edge://extensions` in Edge. Enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
-3. Open the local Tempo dashboard in that browser. Select **+** beside the devices and use the browser connection button. For manual setup, click the Tempo toolbar icon, choose **Connect manually**, enter the server address and connection key, then select **Connect**. A remote server must use HTTPS. Grant access only to a server you trust.
-4. Check for **Linked** in the extension settings. Start a video and confirm the browser appears in the dashboard. Reload any old tabs that still have an earlier version of the extension.
+3. Open the local dashboard in that browser. Select **+** beside the devices, then **Link this browser**. For manual setup, click the **Touch Grass!** toolbar icon. Under **Connect manually**, enter the server address and connection key, then select **Connect**. A remote server must use HTTPS. Grant access only to a server you trust.
+4. Check for **Linked** and your remaining time in the extension settings. Open a site covered by the limit and confirm the browser appears in the dashboard. Reload any old tabs that still have an earlier version of the extension.
 
-Use the toolbar icon to change servers or disconnect. A private window requires separate permission in your browser's extension settings.
+Click the toolbar icon to check your time, pause or resume the shared limit, switch servers or disconnect. A private window requires separate permission in your browser's extension settings.
 
 ## What counts
 
-Choose which services share the budget in the Tempo dashboard. The extension applies changes to open tabs.
+Choose which services share the budget in the dashboard. The extension applies changes to open tabs.
 
 | Service | Entire service | Short videos only | Off |
 | --- | --- | --- | --- |
@@ -25,9 +25,9 @@ Within the selected scope, a focused, visible page counts even when the player i
 
 Short-video rules use the current route. For example, an ordinary YouTube watch page remains available with a Shorts-only rule. Videos inside an Instagram home feed stay outside a Reels-only rule.
 
-When time runs out, Tempo pauses players and covers pages in scope. Embedded players show a smaller notice so the surrounding page remains usable. Select **Open Tempo** to pause the shared limit for 5, 15 or 30 minutes. This opens the desktop dashboard locally or the extension controls for a remote connection. When the block lifts, press play to resume media.
+When time runs out, the extension pauses players and covers pages in scope. Embedded players show a smaller notice so the surrounding page remains usable. Select **Open Touch Grass!** to pause the shared limit for 5, 15 or 30 minutes. This opens the desktop dashboard locally or the extension controls for a remote connection. When the block lifts, press play to resume media.
 
-The extension checks for changes roughly every two seconds while a page is focused, media is playing or a block notice is visible. New activity can start briefly while a check returns. If a linked host becomes unreachable, Tempo blocks pages covered by the last known rules until it reconnects. An unlinked browser has no restrictions. Older hosts without service rules only meter YouTube playback.
+The extension checks for changes roughly every two seconds while a page is focused, media is playing or a block notice is visible. New activity can start briefly while a check returns. If a linked host becomes unreachable, the extension blocks pages covered by the last known rules until it reconnects. An unlinked browser has no restrictions. Older hosts without service rules only meter YouTube playback.
 
 ## Data and access
 
@@ -43,7 +43,7 @@ Run the unit tests from the project root with Node.js 22 or newer.
 node --test extension/tests/*.test.mjs
 ```
 
-The browser test launches an isolated Chromium profile and local synthetic video fixtures. Its disposable extension bundle uses a random local port, so a running Tempo host stays untouched.
+The browser test launches an isolated Chromium profile and local synthetic video fixtures. Its disposable extension bundle uses a random local port, so a running desktop host stays untouched.
 
 ```sh
 npm install --no-save playwright

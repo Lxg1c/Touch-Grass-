@@ -7,21 +7,23 @@
 
   const text = navigator.language.startsWith('ru') ? {
     limit: 'Лимит на сегодня исчерпан',
-    network: 'Нет связи с Tempo',
-    token: 'Подключите Tempo заново',
-    help: 'Приостановите лимит в Tempo, чтобы продолжить.',
-    offline: 'Дождитесь восстановления связи с Tempo.',
+    network: 'Нет связи с сервером',
+    token: 'Подключите браузер заново',
+    help: 'Чтобы продолжить, приостановите лимит на 5, 15 или 30 минут.',
+    offline: 'Дождитесь восстановления связи с сервером.',
+    reconnect: 'Проверьте адрес сервера и ключ подключения.',
     feed: 'На главную',
-    open: 'Открыть Tempo',
+    open: 'Открыть Touch Grass!',
     dismiss: 'Закрыть',
   } : {
     limit: 'Daily limit reached',
-    network: 'Tempo is offline',
-    token: 'Reconnect Tempo',
-    help: 'Pause the limit in Tempo to keep watching.',
-    offline: 'Waiting for Tempo to reconnect.',
+    network: 'Server offline',
+    token: 'Reconnect this browser',
+    help: 'Pause the limit for 5, 15 or 30 minutes to continue.',
+    offline: 'Waiting for the server to reconnect.',
+    reconnect: 'Check the server address and connection key.',
     feed: 'Go to home feed',
-    open: 'Open Tempo',
+    open: 'Open Touch Grass!',
     dismiss: 'Dismiss',
   };
   let port, lastActive, notice;
@@ -62,7 +64,7 @@
       notice.addEventListener('cancel', event => event.preventDefault());
       notice.style.cssText = [
         'position:fixed', 'inset:0', 'margin:0', 'padding:0', 'border:0', 'width:100%',
-        'height:100%', 'max-width:none', 'max-height:none', 'background:#100f15',
+        'height:100%', 'max-width:none', 'max-height:none', 'background:#101111',
         'overflow:hidden', 'pointer-events:auto', 'opacity:1', 'visibility:visible',
       ].map(entry => entry + ' !important').join(';');
       notice.append(host);
@@ -76,50 +78,43 @@
         height: auto !important; color-scheme: dark !important;
       }
       section {
-        font: 14px/1.45 system-ui, sans-serif; color: #faf9ff;
+        font: 14px/1.45 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; color: #f4f6f4;
         display: grid; grid-template-columns: 35px 1fr 28px; gap: 5px 12px;
-        background: rgba(25,24,31,.94); backdrop-filter: blur(25px);
-        border: 1px solid #ffffff26; padding: 18px; border-radius: 20px;
-        box-shadow: 0 12px 36px #0004;
+        background: #1b1c1c; border: 1px solid #383b39; padding: 18px; border-radius: 20px;
       }
-      i { width: 35px; height: 35px; background: #9281ff; border-radius: 11px;
-          display: grid; place-items: center; grid-row: span 3; }
-      i::before { content:''; width: 18px; height: 18px; transform: rotate(-20deg);
-          border: 2px solid #1c143d; border-radius: 50%; border-top-color: transparent; }
-      i::after { content:''; width: 3px; height: 9px; border-inline: 3px solid #1c143d;
-          position: absolute; }
+      img { width: 35px; height: 35px; grid-row: span 3; }
       b { align-self: center; font-size: 15px; }
-      span { color: #c9c8d3; grid-column: 2 / -1; }
-      button { cursor: pointer; color: inherit; background: #ffffff0f; border: 0;
+      span { color: #b0b4b1; grid-column: 2 / -1; }
+      button { cursor: pointer; color: inherit; background: #2a2c2b; border: 0;
           font: inherit; border-radius: 9px; font-size: 18px; }
-      button:last-child { grid-column: 2 / -1; justify-self: start; color: #171136;
-          font-size: 13px; font-weight: 600; background: #ac9fff; padding: 7px 14px;
+      button:last-child { grid-column: 2 / -1; color: #12230f;
+          font-size: 13px; font-weight: 600; background: #adf58d; padding: 9px 14px;
           margin-top: 8px; }
       button:hover { filter: brightness(1.15); }
       @media (max-height: 220px), (max-width: 290px) {
         section { padding: 9px; grid-template-columns: 1fr 28px; gap: 3px; }
-        i, span { display: none; }
+        img, span { display: none; }
         button:last-child { grid-column: 1 / -1; margin-top: 3px; }
       }
       :host(.screen) {
         position: absolute !important; inset: 0 !important; width: 100% !important;
         height: 100% !important; display: grid !important; place-items: center !important;
-        background: radial-gradient(ellipse at 50% 30%, #302945, transparent 70%), #100f15 !important;
+        background: #101111 !important;
         overflow: auto !important; overscroll-behavior: contain !important;
       }
       .screen-panel {
         display: flex; flex-direction: column; align-items: center; gap: 12px;
-        width: min(386px, calc(100vw - 32px)); padding: clamp(16px,5vw,36px);
-        box-sizing: border-box; text-align: center; border-radius: 24px;
+        width: min(416px, calc(100vw - 32px)); padding: clamp(16px,5vw,36px);
+        box-sizing: border-box; text-align: center; border-radius: 22px;
       }
-      .screen-panel i { display: grid; width: 44px; height: 44px; border-radius: 14px; }
-      .screen-panel b { font-size: 22px; line-height: 1.25; letter-spacing: -.5px; }
+      .screen-panel img { display: block; width: 52px; height: 52px; margin-bottom: 6px; }
+      .screen-panel b { font-size: 24px; font-weight: 600; line-height: 1.25; letter-spacing: -.5px; }
       .screen-panel span { display: block; }
       .screen-panel button { font-size: 14px; width: 100%; padding: 11px 15px; }
-      .screen-panel button:last-child { order: 1; background: #ffffff10; color: inherit; margin: 0; }
-      .screen-panel button.primary { order: 0; background: #ac9fff; color: #171136;
+      .screen-panel button:last-child { order: 1; background: #2a2c2b; color: inherit; margin: 0; }
+      .screen-panel button.primary { order: 0; background: #adf58d; color: #12230f;
         font-size: 14px; font-weight: 600; margin-top: 9px; }
-      .screen-panel button:focus-visible { outline: 2px solid #d5ccff; outline-offset: 3px; }
+      button:focus-visible { outline: 2px solid #adf58d; outline-offset: 3px; }
     `);
     root.adoptedStyleSheets = [css];
     const panel = document.createElement('section');
@@ -127,11 +122,14 @@
     const label = document.createElement('b');
     label.textContent = text[reason];
     const detail = document.createElement('span');
-    detail.textContent = reason === 'limit' ? text.help : text.offline;
+    detail.textContent = reason === 'limit' ? text.help : reason === 'token' ? text.reconnect : text.offline;
     const open = document.createElement('button');
     open.textContent = text.open;
     open.onclick = () => port?.postMessage('dashboard');
-    panel.append(document.createElement('i'), label);
+    const icon = document.createElement('img');
+    icon.src = chrome.runtime.getURL('icon.svg');
+    icon.alt = '';
+    panel.append(icon, label);
     if (full) {
       host.className = 'screen';
       panel.className = 'screen-panel';

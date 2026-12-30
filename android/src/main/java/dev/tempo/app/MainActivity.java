@@ -1,26 +1,19 @@
 package dev.tempo.app;
 
 import android.annotation.SuppressLint;
-import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
-import android.app.NotificationManager;
-import android.content.ActivityNotFoundException;
-import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
-import android.provider.Settings;
 import android.view.WindowInsets;
-import android.view.accessibility.AccessibilityManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
-import android.widget.Toast;
 
 import org.json.JSONObject;
 
@@ -42,9 +35,9 @@ public final class MainActivity extends Activity {
         super.onCreate(saved);
         pairing = new Pairing(this);
         content = new FrameLayout(this);
-        content.setBackgroundColor(0xff111115);
+        content.setBackgroundColor(getColor(R.color.app_background));
         view = new WebView(this);
-        view.setBackgroundColor(0xff111115);
+        view.setBackgroundColor(getColor(R.color.app_background));
         if (Build.VERSION.SDK_INT >= 35) {
             content.setOnApplyWindowInsetsListener((v, insets) -> {
                 Insets edges = insets.getInsets(WindowInsets.Type.systemBars()
@@ -94,30 +87,6 @@ public final class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    private boolean hasListenerAccess() {
-        ComponentName service = new ComponentName(this, PlaybackListener.class);
-        if (Build.VERSION.SDK_INT >= 27) {
-            return getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(service);
-        }
-        String enabled = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
-        if (enabled != null) {
-            for (String item : enabled.split(":")) {
-                if (service.equals(ComponentName.unflattenFromString(item))) return true;
-            }
-        }
-        return false;
-    }
-
-    private boolean hasGuardAccess() {
-        AccessibilityManager manager = getSystemService(AccessibilityManager.class);
-        for (AccessibilityServiceInfo info :
-                manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
-            ComponentName name = ComponentName.unflattenFromString(info.getId());
-            if (new ComponentName(this, AppGuard.class).equals(name)) return true;
-        }
-        return false;
-    }
-
     private static String quote(String text) {
         return JSONObject.quote(text).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
     }
@@ -138,8 +107,8 @@ public final class MainActivity extends Activity {
             status.put("connected", endpoint != null);
             status.put("origin", endpoint != null ? endpoint.origin : "");
             status.put("deviceId", pairing.deviceId);
-            status.put("permission", hasListenerAccess());
-            status.put("accessibility", hasGuardAccess());
+            status.put("permission", SystemAccess.hasListenerAccess(MainActivity.this));
+            status.put("accessibility", SystemAccess.hasGuardAccess(MainActivity.this));
             return new JSONObject(status).toString();
         }
 
@@ -164,25 +133,18 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void openSetup() {
+            runOnUiThread(() -> startActivity(new Intent(MainActivity.this, SetupActivity.class)));
+        }
+
+        @JavascriptInterface
         public void openAccessibility() {
-            runOnUiThread(() -> {
-                try {
-                    startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-                } catch (ActivityNotFoundException | SecurityException unavailable) {
-                    Toast.makeText(MainActivity.this, R.string.open_accessibility, Toast.LENGTH_LONG).show();
-                }
-            });
+            runOnUiThread(() -> SystemAccess.accessibility(MainActivity.this));
         }
 
         @JavascriptInterface
         public void openSettings() {
-            runOnUiThread(() -> {
-                try {
-                    startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
-                } catch (ActivityNotFoundException | SecurityException unavailable) {
-                    Toast.makeText(MainActivity.this, R.string.open_settings, Toast.LENGTH_LONG).show();
-                }
-            });
+            runOnUiThread(() -> SystemAccess.notifications(MainActivity.this));
         }
 
         @JavascriptInterface

@@ -13,15 +13,16 @@ const labels = {
   localApps:['Apps on this computer','Программы на компьютере'],
   more:['Other Android apps','Другие приложения Android'],
   find:['Find an app','Найти приложение'],add:['Add app','Добавить программу'],
-  winHelp:['Choose an EXE or type its process name. Tempo minimizes matching windows when time runs out. The file stays on this computer.',
-    'Выберите EXE или введите имя процесса. Когда время закончится, Tempo свернёт окно. Файл останется на компьютере.'],
-  macHelp:['Enter a macOS bundle ID. Tempo hides the app once time runs out.',
-    'Введите идентификатор приложения macOS. Когда время закончится, Tempo скроет приложение.'],
+  winHelp:['Choose an EXE or type its process name. Touch Grass! minimizes matching windows when time runs out. The file stays on this computer.',
+    'Выберите EXE или введите имя процесса. Когда время закончится, Touch Grass! свернёт окно. Файл останется на компьютере.'],
+  macHelp:['Enter a macOS bundle ID. Touch Grass! hides the app once time runs out.',
+    'Введите идентификатор приложения macOS. Когда время закончится, Touch Grass! скроет приложение.'],
   badApp:['Check the app name. Protected apps cannot be added.','Проверьте имя. Защищённые приложения добавить нельзя.'],
   browse:['Choose an EXE…','Выбрать EXE…'],saveRules:['Save rules','Сохранить правила'],
   savedRules:['Rules saved','Правила сохранены'],
-  permissionInfo:['Accessibility lets Tempo detect the current app or short video viewer and return to Home when time runs out. Notification access controls background playback.',
-    'Специальные возможности позволяют Tempo определять приложение или раздел коротких видео и возвращать вас на главный экран. Доступ к уведомлениям нужен для фонового плеера.'],
+  permissionInfo:['Accessibility lets Touch Grass! detect the current app or short video viewer and return to Home when time runs out. Notification access controls background playback.',
+    'Специальные возможности позволяют Touch Grass! определять приложение или раздел коротких видео и возвращать вас на главный экран. Доступ к уведомлениям нужен для фонового плеера.'],
+  setupAndroid:['Permissions & background activity','Разрешения и работа в фоне'],
   accessibility:['Set up app blocking','Настроить блокировку приложений'],
   noRules:['No apps selected','Ничего не выбрано'],
   maxApps:['Too many apps selected. Remove a few and try again.','Слишком много приложений. Уберите несколько из списка.'],
@@ -37,8 +38,8 @@ const labels = {
   privacy:['The host stores usage totals, device labels and selected app IDs. Video titles, screen contents and browsing history stay on your device.',
     'Сервер хранит расход, имена устройств и идентификаторы выбранных программ. Названия видео, содержимое экрана и история просмотров остаются на устройстве.'],
   browser:['This browser','Этот браузер'],
-  install:['Load the unpacked Tempo extension in Chrome or Edge, refresh this page, then link it here.',
-    'Загрузите распакованное расширение Tempo в Chrome или Edge, обновите страницу и подключите браузер.'],
+  install:['Load the unpacked Touch Grass! extension in Chrome or Edge, refresh this page, then link it here.',
+    'Загрузите распакованное расширение Touch Grass! в Chrome или Edge, обновите страницу и подключите браузер.'],
   link:['Link this browser','Подключить браузер'], linked:['Browser linked','Браузер подключён'],
   missing:['Install the extension and reload this page.','Установите расширение и обновите страницу.'],
   adb:['Connect your phone and run adb reverse tcp:38765 tcp:38767. Start pairing here, then tap “Pair via USB” on the phone within 90 seconds.',
@@ -48,20 +49,20 @@ const labels = {
   remote:['Use a private HTTPS address for port 38766 and this secret key. Anyone with the key can change your limit.',
     'Используйте личный HTTPS-адрес для порта 38766 и секретный ключ. Владелец ключа сможет менять лимит.'],
   copy:['Copy secret key','Скопировать секретный ключ'], copied:['Key copied','Ключ скопирован'],
-  cable:['Connect to your computer and start USB pairing in the Tempo dashboard. The cable must stay connected.',
-    'Подсоедините кабель и начните подключение по USB в Tempo на компьютере. Кабель должен оставаться подключённым.'],
+  cable:['Connect to your computer and start USB pairing in the Touch Grass! dashboard. The cable must stay connected.',
+    'Подсоедините кабель и начните подключение по USB в Touch Grass! на компьютере. Кабель должен оставаться подключённым.'],
   usb:['Pair via USB','Подключить по USB'], access:['Notification access','Доступ к уведомлениям'],
   disconnect:['Disconnect this phone','Отключить телефон'], origin:['Host address','Адрес сервера'], token:['Secret key','Секретный ключ'],
-  listener:['To pause YouTube, Tempo needs notification access for media sessions. It ignores notification content.',
-    'Чтобы останавливать YouTube, Tempo нужен доступ к уведомлениям для управления плеером. Приложение не читает текст уведомлений.'],
+  listener:['To pause YouTube, Touch Grass! needs notification access for media sessions. It ignores notification content.',
+    'Чтобы останавливать YouTube, Touch Grass! нужен доступ к уведомлениям для управления плеером. Приложение не читает текст уведомлений.'],
   synced:['Synced','На связи'], offline:['Offline','Нет связи'], blocked:['Limit reached','Лимит исчерпан'],
   paused:['On a break','Пауза'], pauseLeft:['Break remaining','До конца паузы'], used:['used','потрачено'],
   playing:['Playing','Воспроизведение'], idle:['Idle','Ожидание'], seen:['Last seen','Последний раз'],
   pairError:['Start pairing on the computer and check the cable.','Начните подключение на компьютере и проверьте кабель.'],
-  noAuth:['Check the secret key.','Проверьте секретный ключ.'], error:['Cannot reach Tempo. Check your connection.','Не удалось связаться с Tempo. Проверьте подключение.'],
+  noAuth:['Check the secret key.','Проверьте секретный ключ.'], error:['Cannot reach the host. Check your connection.','Нет связи с компьютером. Проверьте подключение.'],
   min:['min','мин'], hour:['h','ч'], second:['s','с'], changed:['Limit saved','Лимит сохранён'],
   unpaired:['Not linked','Не подключено'], thisPhone:['This phone','Этот телефон'],
-  prompt:['Open notification access and enable Tempo to control YouTube.','Откройте доступ к уведомлениям и разрешите Tempo управлять YouTube.']
+  prompt:['Open notification access and enable Touch Grass! to control YouTube.','Откройте доступ к уведомлениям и разрешите Touch Grass! управлять YouTube.']
 };
 const t = key => labels[key][ru ? 1 : 0];
 document.documentElement.lang = language;
@@ -102,6 +103,7 @@ function show(next='') {
   $('panel').hidden = !next;
   for (const id of ['prefs','limits','pairing','rules']) $(id).hidden = next!==id;
   $('panelTitle').textContent = next ? t({prefs:'settings',limits:'daily',pairing:'connect',rules:'manage'}[next]) : '';
+  $('setupAndroid').hidden = !android?.openSetup;
   $('settings').hidden = next==='prefs';
   $('close').hidden = !!info && !info.connected && next==='pairing';
   $('goLimits').hidden = !state;
@@ -232,6 +234,7 @@ async function poll() {
   lastFetch=setTimeout(poll,document.hidden?6000:state && (state.paused_until || state.devices.some(d=>d.active))?1000:2400);
 }
 $('settings').onclick=()=>show('prefs');
+$('setupAndroid').onclick=()=>android.openSetup();
 $('close').onclick=()=>show();
 $('connect').onclick=$('empty').onclick=$('goDevices').onclick=()=>show('pairing');
 $('edit').disabled=true;

@@ -8,12 +8,13 @@ const { resolve } = require('node:path');
 const events = [];
 let blocked = false;
 let offline = false;
+let pausedUntil = null;
 let rules;
 let reads = 0;
 const server = createServer(async (req, res) => {
   if (!req.url.startsWith('/api/')) {
     res.writeHead(200, { 'Content-Type': 'text/html' });
-    return res.end('<title>Tempo test</title>');
+    return res.end('<title>Touch Grass! test</title>');
   }
   if (req.headers.authorization !== 'Bearer test-key') return res.writeHead(401).end();
   if (offline) return res.writeHead(503).end();
@@ -21,9 +22,17 @@ const server = createServer(async (req, res) => {
     let data = '';
     for await (const chunk of req) data += chunk;
     events.push(JSON.parse(data));
+  } else if (req.url === '/api/pause') {
+    let data = '';
+    for await (const chunk of req) data += chunk;
+    const { minutes } = JSON.parse(data);
+    pausedUntil = minutes ? 100 + 60 * minutes : null;
   } else reads++;
   res.writeHead(200, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify({ blocked, rules }));
+  res.end(JSON.stringify({
+    blocked, rules, now: 100, paused_until: pausedUntil,
+    remaining_seconds: blocked ? 0 : 2520, used_seconds: blocked ? 3600 : 1080, limit_seconds: 3600,
+  }));
 });
 
 async function testRules(context, dashboard, origin) {
@@ -75,7 +84,7 @@ async function testRules(context, dashboard, origin) {
   await expectActive(true);
   await page.click('#browse');
   assert.equal(await page.title(), 'browsing');
-  console.log('PASS whole-page block, autoplay, Open Tempo and resume');
+  console.log('PASS whole-page block, autoplay, Open Touch Grass! and resume');
 
   await play();
   rules.youtube = 'shorts';
@@ -151,6 +160,9 @@ async function run() {
     const options = await context.newPage();
     await options.goto(new URL('/options.html', worker.url()).href);
     await options.getByText('Not linked', { exact: true }).waitFor();
+    assert.equal(await options.title(), 'Touch Grass!');
+    assert.equal(await options.locator('h1').innerText(), 'Touch Grass!');
+    assert.equal(await options.evaluate(() => getComputedStyle(document.documentElement).backgroundImage), 'none');
     await options.fill('#token', 'wrong-key');
     await options.click('form button');
     await options.locator('output').filter({ hasText: 'Check the connection key' }).waitFor();
@@ -165,9 +177,23 @@ async function run() {
     }));
     assert.deepEqual(result, { ok: true, type: 'tempo:linked' });
     await options.getByText('Linked', { exact: true }).waitFor();
+    await options.bringToFront();
+    await options.getByText('42:00', { exact: true }).waitFor();
     if (process.env.TEMPO_TEST_SHOTS)
       await options.screenshot({ path: resolve(process.env.TEMPO_TEST_SHOTS, 'options.png') });
     console.log('PASS invalid key rejected and local dashboard linked');
+    for (const minutes of [5, 15, 30]) {
+      await options.click('#presets button[value="' + minutes + '"]');
+      await options.getByText('Break remaining', { exact: true }).waitFor();
+      assert.equal(pausedUntil, 100 + 60 * minutes);
+      await options.click('#resume');
+      await options.getByText('42:00', { exact: true }).waitFor();
+      assert.equal(pausedUntil, null);
+    }
+    await options.setViewportSize({ width: 360, height: 720 });
+    assert(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await options.setViewportSize({ width: 820, height: 610 });
+    console.log('PASS Touch Grass! options, all pause controls and narrow layout');
 
     const player = await context.newPage();
     await player.goto('https://www.youtube.com/watch?v=fixture');
@@ -220,6 +246,7 @@ async function run() {
     await options.getByText('Linked', { exact: true }).waitFor();
     console.log('PASS disconnect and manual reconnect');
     await player.close();
+    await options.close();
     await testRules(context, dashboard, origin);
   } finally {
     await context.close();

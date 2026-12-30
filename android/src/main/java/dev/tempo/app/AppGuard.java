@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Rect;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -17,6 +18,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /** Optional, user-enabled foreground enforcement. Never read text or input events. */
@@ -43,9 +45,16 @@ public final class AppGuard extends AccessibilityService {
 
     @Override
     protected void onServiceConnected() {
-        if (monitor != null) return;
+        if (monitor != null) {
+            configure(rules);
+            return;
+        }
+        // Package-filtered events may miss transitions via Home and Recents.
+        // Always query the current root instead of retaining a previous window.
+        if (Build.VERSION.SDK_INT >= 33) setCacheEnabled(false);
         monitor = UsageMonitor.get(this);
         IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        filter.addAction(Intent.ACTION_SCREEN_ON);
         filter.addAction(Intent.ACTION_USER_PRESENT);
         registerReceiver(display, filter);
         monitor.attachGuard(this);
@@ -72,6 +81,7 @@ public final class AppGuard extends AccessibilityService {
         matching = null;
         triedBack = false;
         if (!selected.isEmpty()) rescan();
+        if (monitor != null) monitor.refresh();
     }
 
     private void rescan() {
@@ -108,18 +118,25 @@ public final class AppGuard extends AccessibilityService {
         if (monitor == null) return;
         nextScan = SystemClock.uptimeMillis() + 180;
         String current = matchForeground();
-        if (current == null || !current.equals(matching)) triedBack = false;
-        matching = current;
-        // Only selected packages send events. Check for an exit or screen lock independently.
-        if (matching != null) main.postDelayed(scan, 600);
-        else if (SystemClock.uptimeMillis() < launchUntil && interactive()) main.postDelayed(scan, 240);
-        monitor.refresh();
+        // A warm launch can produce no window event at all. Keep a low-rate local
+        // fallback while unlocked, even after the launcher becomes visible.
+        if (!selected.isEmpty() && interactive()) {
+            long delay = SystemClock.uptimeMillis() < launchUntil ? 240 : current != null ? 600 : 1100;
+            main.postDelayed(scan, delay);
+        }
+        if (!Objects.equals(current, matching)) {
+            triedBack = false;
+            matching = current;
+            monitor.refresh();
+        }
     }
 
     @SuppressWarnings("deprecation") // recycle is required before API 33.
     private String matchForeground() {
         if (selected.isEmpty() || !interactive()) return null;
-        AccessibilityNodeInfo root = getRootInActiveWindow();
+        // Do not prefetch descendants when checking the active package.
+        AccessibilityNodeInfo root = Build.VERSION.SDK_INT >= 33
+                ? getRootInActiveWindow(0) : getRootInActiveWindow();
         if (root == null) return null;
         try {
             if (!root.isVisibleToUser() || root.getPackageName() == null) return null;
@@ -169,7 +186,9 @@ public final class AppGuard extends AccessibilityService {
             triedBack = true;
             if (performGlobalAction(GLOBAL_ACTION_BACK)) return mode;
         }
-        return performGlobalAction(GLOBAL_ACTION_HOME) ? mode : AppRules.Mode.OFF;
+        if (!performGlobalAction(GLOBAL_ACTION_HOME)) return AppRules.Mode.OFF;
+        launchUntil = SystemClock.uptimeMillis() + 1800;
+        return mode;
     }
 
     @Override
@@ -177,6 +196,7 @@ public final class AppGuard extends AccessibilityService {
         main.removeCallbacks(scan);
         matching = null;
         if (monitor != null) monitor.refresh();
+        if (monitor != null && !selected.isEmpty()) main.postDelayed(scan, 600);
     }
 
     private void detach() {

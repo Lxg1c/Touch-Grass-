@@ -1,9 +1,13 @@
 <resources>
     <style name="TempoTheme" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#111115</item>
-        <item name="android:statusBarColor">#111115</item>
-        <item name="android:navigationBarColor">#111115</item>
-        <item name="android:colorAccent">#9281FF</item>
+        <item name="android:windowBackground">@color/app_background</item>
+        <item name="android:statusBarColor">@color/app_background</item>
+        <item name="android:navigationBarColor">@color/app_background</item>
+        <item name="android:colorAccent">@color/grass</item>
     </style>
-    <color name="launcher_background">#9281FF</color>
+    <color name="grass">#ADF58D</color>
+    <color name="launcher_background">@color/grass</color>
+    <color name="app_background">#101210</color>
+    <color name="setup_primary">#F1F4EF</color>
+    <color name="setup_secondary">#BBC2B8</color>
 </resources>
