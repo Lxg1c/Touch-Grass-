@@ -1,9 +1,9 @@
 <p align="center"><img src="extension/icon-128.png" width="72" alt=""></p>
 <h1 align="center">Tempo</h1>
-<p align="center">One daily YouTube limit across your computers and Android phone.</p>
+<p align="center">One daily time limit across your computers and Android phone.</p>
 <p align="center"><a href="https://github.com/Lxg1c/Tempo/releases">Download test builds</a> · <a href="#quick-start">Quick start</a> · <a href="#connect-without-a-cable">Wireless setup</a> · <a href="#build-from-source">Build from source</a></p>
 
-Tempo counts playback, including background video. Watch 20 minutes on a phone and you have 40 minutes left on every linked device with the default one-hour limit. When time runs out, Tempo pauses the player. Search and comments remain available.
+Choose whole apps or just Shorts and Reels. Spend 20 minutes on a phone and you have 40 minutes left on every linked device with the default one-hour limit. When time runs out, Tempo blocks the selected screens. A 5, 15 or 30 minute break temporarily restores access everywhere.
 
 <p align="center">
   <img src="docs/dashboard.png" width="68%" alt="Tempo desktop dashboard with 32 minutes left, Chrome idle and Android playing">
@@ -12,6 +12,24 @@ Tempo counts playback, including background video. Watch 20 minutes on a phone a
 
 The screenshots show the running dashboard with sample usage data. The interface supports English and Russian. The glass panels and quick controls take inspiration from [Smooth](https://github.com/fursonek/smooth).
 
+## Choose what counts
+
+Open **Apps & sites** on the host or phone. The three services default to **Entire app**. Choose **No limit** to exclude a service. Rules share one timer and changes keep today's usage.
+
+| Service | Entire app | Short videos only |
+| --- | --- | --- |
+| YouTube | Site, Android app and YouTube Music, including supported background playback | Shorts only. Regular videos remain available. |
+| Instagram | Site and Android app | Reels only. Regular pages remain available. |
+| TikTok | Site and Android app | Use the whole service or turn its limit off. |
+
+<p align="center"><img src="docs/rules.png" width="650" alt="Apps and sites set to Shorts only, Reels only and all of TikTok"></p>
+
+- **Android** — Select other installed apps under **Apps & sites**. Turn on Tempo in Accessibility settings to count foreground use. At the limit Tempo returns you to the home screen when a selected app opens. Short-video rules use the viewer's accessibility IDs. Detection depends on the app version and can miss embedded clips or new layouts.
+- **Windows** — Choose an EXE or enter its exact process name, such as `Discord.exe`. The app uses the filename only. No binary is uploaded. At the limit Tempo minimizes the selected foreground window.
+- **macOS** — Enter a bundle identifier, for example `com.hnc.Discord`. Find one with `mdls -name kMDItemCFBundleIdentifier -raw /Applications/Discord.app`. Tempo hides the selected foreground application at the limit.
+
+Desktop application choices apply only on the machine running the Rust host. Minimizing or hiding a window preserves unsaved work and may leave background audio running. Many system tools, browsers and terminals are excluded to keep the controls accessible. Use the extension for browser sites on every machine.
+
 ## What to install
 
 | Where | Download from [Releases](https://github.com/Lxg1c/Tempo/releases) | Purpose |
@@ -19,7 +37,7 @@ The screenshots show the running dashboard with sample usage data. The interface
 | One Windows PC | `Tempo-Windows-x64.exe` | Runs the Rust host and opens its dashboard |
 | Or one Mac | `Tempo-macOS-arm64.zip` for Apple Silicon or `Tempo-macOS-x64.zip` for Intel | Runs the same host on macOS |
 | Every desktop browser | `Tempo-Extension.zip` | Checks playback in Chrome or Edge 120+ |
-| Android 8 or newer | `Tempo-Android-debug.apk` | Controls the official YouTube and YouTube Music apps through Android media sessions |
+| Android 8 or newer | `Tempo-Android-debug.apk` | Foreground app limits and YouTube media controls |
 
 **Use one host per shared budget.** Keep it awake and online. Running a separate host on each computer creates independent budgets. There is no Tempo account or hosted sync service. The host listens only on loopback. Use a USB cable for a quick test or a private HTTPS connection for everyday use.
 
@@ -31,7 +49,7 @@ These are preview builds. Desktop binaries are unsigned and the Mac archives are
 
 On Windows, run the EXE. On macOS, extract the archive and run `Tempo.command` in the same folder as `tempo`. Leave the terminal running. Close it or press Ctrl+C to stop the host. The dashboard opens in the default browser. Reopen it at [127.0.0.1:38765](http://127.0.0.1:38765/).
 
-Click **YouTube → Daily limit** to choose 1–1,440 minutes. Changing the limit keeps today's usage. The budget resets at midnight in the host's local time zone.
+Click **Daily limit** to choose 1–1,440 minutes. Changing the limit keeps today's usage. The budget resets at midnight in the host's local time zone.
 
 ### 2. Add the desktop browser
 
@@ -40,7 +58,7 @@ Click **YouTube → Daily limit** to choose 1–1,440 minutes. Changing the limi
 3. Open or refresh the Tempo dashboard in that browser. Select **+ → Link this browser**. Start a video and confirm the browser appears under **Devices**.
 4. For another computer, use the HTTPS instructions below. Repeat for each profile you want to limit.
 
-The extension handles regular YouTube, Shorts, YouTube Music and YouTube embeds. Muted and background playback count. Multiple tabs in one profile count once. See the [extension guide](extension/README.md) for permissions and troubleshooting.
+The extension counts focused browsing within selected sites and sections and detects background playback. Multiple tabs in one profile count once. At the limit a full-page notice covers restricted pages. Embedded players pause while the surrounding site stays usable. See the [extension guide](extension/README.md) for permissions and troubleshooting.
 
 ### 3. Add Android by USB
 
@@ -54,8 +72,9 @@ adb reverse tcp:38765 tcp:38767
 
 1. On the computer, select **+ → Start USB pairing**.
 2. Within 90 seconds, open Tempo on the phone and tap **Pair via USB**. The first successful claim closes pairing.
-3. Tap **Allow notification access**. Enable Tempo in Android settings. Android requires this permission to observe and pause other apps' [media sessions](https://developer.android.com/reference/android/media/session/MediaSessionManager). Tempo ignores notification contents.
-4. Start a YouTube video and check **Devices** on the host. The phone should appear when the first media session reports playback.
+3. Use **Set up app blocking** to open Accessibility settings. Enable Tempo if you want to enforce app and short-video rules. This powerful permission lets an accessibility service inspect the active window and perform navigation. Tempo matches packages and viewer identifiers locally.
+4. For background YouTube use, tap **Allow notification access**. Android requires this permission to observe and pause other apps' [media sessions](https://developer.android.com/reference/android/media/session/MediaSessionManager). Tempo ignores notification contents. Review [Android's restricted settings guidance](https://support.google.com/android/answer/12623953) if either permission is unavailable. Only grant sensitive permissions to a build you trust.
+5. Start a YouTube video in **Entire app** mode and check **Devices** on the host. With both services enabled, the phone still counts as a single device.
 
 Leave the cable connected for USB sync. Repeat the reverse command after reconnecting. To remove the forwarding rule run `adb reverse --remove tcp:38765`. Disconnect in the app before unplugging if you want to stop enforcing the limit. See [Android setup](android/README.md).
 
@@ -84,9 +103,9 @@ Use the resulting HTTPS origin with no path. Restrict access to your own devices
 
 - The Rust process owns the clock, serializes updates and saves the day, usage and pause deadline atomically. Two devices playing for a minute consume two minutes. Each client renews its playing status roughly every two seconds.
 - A disconnected client stops consuming time after at most five seconds. Linked clients pause supported players if the server is unreachable. A brief start is possible before the next check. Players never resume automatically.
-- The host saves a random device ID, device label, last contact and today's totals. It receives no video URLs, titles, audio or notification text. Inactive device entries expire after 30 days.
+- The host saves device IDs, labels, last contact, today's totals and selected app identifiers. Paired clients can retrieve the selected Android package IDs. The full list of installed apps remains on the phone. The host receives no video URLs, titles, audio or notification text. Inactive device entries expire after 30 days.
 - Windows stores data in `%LOCALAPPDATA%\Tempo`, macOS in `~/Library/Application Support/Tempo`. Set `TEMPO_HOME` to choose another folder. Treat this folder as private.
-- This is a voluntary tool. Other browser profiles, disabled extensions, standalone desktop players and mobile browsers are outside its scope. Android needs a controllable media session. Some Shorts, previews and OEM battery restrictions can prevent detection. No iOS client is included.
+- This is a voluntary tool. Other profiles and disabled extensions are outside its scope. Mobile browser tabs have no site-specific controls. Android needs a controllable media session for background YouTube. OEM battery restrictions can prevent detection. No iOS client is included.
 
 ## Build from source
 

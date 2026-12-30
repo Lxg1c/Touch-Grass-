@@ -1,4 +1,4 @@
-# Tempo for YouTube
+# Tempo browser extension
 
 This Manifest V3 extension connects a Chrome or Edge profile on Windows or macOS to the [Tempo server](../README.md). Install it in every browser profile where you watch YouTube.
 
@@ -13,17 +13,27 @@ Use the toolbar icon to change servers or disconnect. A private window requires 
 
 ## What counts
 
-The extension monitors playback on YouTube, YouTube Music, Shorts and embedded players, including privacy-enhanced embeds. Background and muted playback count. Pausing, closing the player or navigating away ends the current session. Multiple playing tabs in one profile send one activity signal. Known thumbnail previews are excluded.
+Choose which services share the budget in the Tempo dashboard. The extension applies changes to open tabs.
 
-When time runs out, Tempo pauses the player. Select **Open Tempo** to pause the limit for 5, 15 or 30 minutes. For a local connection, this opens the desktop dashboard. For a remote connection, pause controls are in the extension settings. Once the notice disappears, press play again. Dismissing a notice leaves the limit in effect. Browsing, search and comments stay available.
+| Service | Entire service | Short videos only | Off |
+| --- | --- | --- | --- |
+| YouTube | YouTube and YouTube Music | Shorts pages under `/shorts` | Unrestricted |
+| Instagram | All Instagram pages | Reels pages under `/reel`, `/reels` and profile Reels tabs | Unrestricted |
+| TikTok | All TikTok pages | — | Unrestricted |
 
-The worker checks the server roughly every two seconds during playback and while a block notice is visible. A new play attempt can start briefly while the first check returns. If a linked server becomes unreachable, the player pauses after the failed check. An unlinked browser has no restrictions.
+Within the selected scope, a focused, visible page counts even when the player is paused. Switching tabs or windows stops that charge unless media keeps playing. Muted and background playback count. Several active tabs in one browser profile share one activity signal. An embedded player counts only during playback, including YouTube privacy-enhanced embeds.
+
+Short-video rules use the current route. For example, an ordinary YouTube watch page remains available with a Shorts-only rule. Videos inside an Instagram home feed stay outside a Reels-only rule.
+
+When time runs out, Tempo pauses players and covers pages in scope. Embedded players show a smaller notice so the surrounding page remains usable. Select **Open Tempo** to pause the shared limit for 5, 15 or 30 minutes. This opens the desktop dashboard locally or the extension controls for a remote connection. When the block lifts, press play to resume media.
+
+The extension checks for changes roughly every two seconds while a page is focused, media is playing or a block notice is visible. New activity can start briefly while a check returns. If a linked host becomes unreachable, Tempo blocks pages covered by the last known rules until it reconnects. An unlinked browser has no restrictions. Older hosts without service rules only meter YouTube playback.
 
 ## Data and access
 
-- The worker sends a random profile ID, browser and OS name, and a playing flag. It sends no video titles, URLs or browsing history.
+- The worker sends a random profile ID, browser and OS name, and an activity flag. It sends no service names, titles, URLs, post content or browsing history.
 - The connection key is saved in local extension storage. Never share it or include it in screenshots. Automatic linking accepts messages only from the top-level local dashboard on port 38765. Remote HTTPS access is requested for the chosen host during manual setup.
-- YouTube site access and scripting let the extension monitor existing tabs and new players. This is a voluntary limit. Other profiles and apps require their own setup.
+- YouTube, Instagram and TikTok site access and scripting let the extension monitor existing tabs and new players. Upgrading from 0.1 may require accepting the additional site permissions. This is a voluntary limit. Other profiles and apps require their own setup.
 
 ## Tests
 
@@ -33,7 +43,7 @@ Run the unit tests from the project root with Node.js 22 or newer.
 node --test extension/tests/*.test.mjs
 ```
 
-The browser test launches an isolated Chromium profile and local synthetic video fixtures. It needs a free loopback port 38765. Stop your local Tempo server before running it.
+The browser test launches an isolated Chromium profile and local synthetic video fixtures. Its disposable extension bundle uses a random local port, so a running Tempo host stays untouched.
 
 ```sh
 npm install --no-save playwright
@@ -41,6 +51,6 @@ npx playwright install chromium --no-shell
 node extension/tests/browser.cjs
 ```
 
-The test exercises linking, invalid keys, background playback, tab aggregation, a blocked Short, autoplay, limit pauses, server failure, recovery and a privacy-enhanced embed. It does not open a real YouTube account.
+The test exercises linking, invalid keys, background playback, tab aggregation, whole-site and short-video rules, navigation inside a single page, autoplay, pauses, server failure, recovery and an embed. Player pages are local fixtures. It opens no social media accounts.
 
 For the full desktop integration test, start the Rust host with `--headless` and set `TEMPO_HOME` to an empty temporary directory before launch. Run `node extension/tests/host.cjs` in another terminal. It links Chromium through the real dashboard, exhausts the shared limit, checks pause and cancellation, and simulates a phone exhausting the budget. This test modifies usage and returns the limit to 3,600 seconds. Use a disposable host.

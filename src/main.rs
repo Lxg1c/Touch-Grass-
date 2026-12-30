@@ -1,4 +1,5 @@
 mod budget;
+mod desktop;
 mod server;
 
 use std::{env, io, path::PathBuf};
@@ -39,6 +40,7 @@ async fn main() -> io::Result<()> {
         let _ = open::that_detached(url);
     }
     tokio::select! {
+        _ = server::watch_apps(shared.clone()) => Ok(()),
         result = axum::serve(listener, server::desktop(shared.clone())) => result,
         result = axum::serve(usb, server::usb(shared.clone())) => result,
         result = axum::serve(upstream, server::proxy(shared)) => result,

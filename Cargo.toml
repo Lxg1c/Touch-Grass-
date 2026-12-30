@@ -1,9 +1,9 @@
 [package]
 name = "tempo"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 publish = false
-description = "One daily YouTube limit across your devices"
+description = "One daily app and video limit across your devices"
 
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }

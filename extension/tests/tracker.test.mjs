@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate as flush } from 'node:timers/promises';
 import { Tracker } from '../tracker.mjs';
-import { DEFAULT_ORIGIN, dashboard, isDashboard, parseOrigin, permission, request } from '../connection.mjs';
+import { DEFAULT_ORIGIN, dashboard, isDashboard, parseOrigin, permission, request, webRules } from '../connection.mjs';
 
 function frame() {
   const messages = [];
@@ -91,7 +91,7 @@ test('authenticated pulse, no redirects and no cookies', async t => {
   const config = { origin: DEFAULT_ORIGIN, token: 'test-key' };
   const body = { device_id: 'device-id', name: 'Chrome', active: true };
   const mock = t.mock.method(globalThis, 'fetch', async () => Response.json({ blocked: true }));
-  assert.equal(await request(config, body), 'limit');
+  assert.deepEqual(await request(config, body), {status: 'limit', rules: webRules()});
   const [url, init] = mock.mock.calls[0].arguments;
   assert.equal(url, DEFAULT_ORIGIN + '/api/pulse');
   assert.equal(init.redirect, 'error');
@@ -103,6 +103,15 @@ test('authenticated pulse, no redirects and no cookies', async t => {
   await assert.rejects(request(config), /network/);
   mock.mock.mockImplementation(async () => new Response(null, { status: 401 }));
   await assert.rejects(request(config), /token/);
+});
+
+test('only web rules leave the worker, with backward compatibility for old hosts', () => {
+  assert.deepEqual(webRules(), { youtube: 'media', instagram: 'off', tiktok: 'off' });
+  assert.deepEqual(webRules({}), { youtube: 'all', instagram: 'all', tiktok: 'all' });
+  const controls = { youtube: 'shorts', instagram: 'reels', tiktok: 'off' };
+  assert.deepEqual(webRules({ ...controls, apps: ['local.app'] }), controls);
+  const off = { youtube: 'off', instagram: 'off', tiktok: 'off' };
+  assert.deepEqual(webRules(off), off);
 });
 
 test('remote controls use the shared pause and resume API', async t => {

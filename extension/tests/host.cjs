@@ -1,7 +1,7 @@
 // Use a disposable Tempo host. This test consumes time, registers a browser and
 // a simulated phone, cancels pauses and restores the default 3600 second limit.
 const assert = require('node:assert/strict');
-const { launch, origin, until } = require('./fixtures.cjs');
+const { launch, origin, until, servicePage } = require('./fixtures.cjs');
 
 async function run() {
   const bootstrap = await fetch(origin + '/api/bootstrap', {
@@ -38,11 +38,10 @@ async function run() {
     const browserPlaying = async () => (await state()).devices.some(d => d.device_id === id && d.active);
     console.log('PASS real dashboard linked the extension');
 
-    const player = await context.newPage();
-    await player.goto('https://www.youtube.com/watch?v=fixture');
+    const player = await servicePage(context, 'https://www.youtube.com/watch?v=fixture');
     const play = () => player.evaluate(() => v.play());
     const assertBlocked = async () => {
-      await player.waitForSelector('[data-reason="limit"]:popover-open');
+      await player.waitForSelector('[data-reason="limit"]:is(:popover-open, :modal)');
       assert(await player.evaluate(() => v.paused), 'Player continued after limit');
       assert((await state()).blocked);
     };

@@ -1,0 +1,199 @@
+package dev.tempo.app;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Both optional Android services share one main-thread state machine and one device lease. */
+final class UsageMonitor {
+    private static final long RULE_REFRESH_MS = 15_000;
+    private final Context app;
+    private final Pairing pairing;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService network = Executors.newSingleThreadExecutor();
+    private final SharedPreferences.OnSharedPreferenceChangeListener preferences =
+            (prefs, key) -> refreshPairing();
+    private final Runnable tick = this::refresh;
+    private final Runnable timeout = this::connectionTimedOut;
+    private PlaybackListener media;
+    private AppGuard guard;
+    private Endpoint endpoint;
+    private AppRules rules = AppRules.NONE;
+    private String ruleJson = "";
+    private PlaybackSchedule schedule = new PlaybackSchedule();
+    private boolean timeoutArmed;
+    private long nextToast;
+    private long nextIdle;
+    private long lastState;
+
+    static UsageMonitor get(Context context) {
+        return ((TempoApp) context.getApplicationContext()).monitor;
+    }
+
+    UsageMonitor(TempoApp context) {
+        app = context;
+        pairing = new Pairing(app);
+        pairing.prefs.registerOnSharedPreferenceChangeListener(preferences);
+    }
+
+    void attachMedia(PlaybackListener listener) {
+        media = listener;
+        refreshPairing();
+    }
+
+    void detachMedia(PlaybackListener listener) {
+        if (media == listener) media = null;
+        refreshPairing();
+    }
+
+    void attachGuard(AppGuard service) {
+        guard = service;
+        guard.configure(rules);
+        refreshPairing();
+    }
+
+    void detachGuard(AppGuard service) {
+        if (guard == service) guard = null;
+        refreshPairing();
+    }
+
+    private void refreshPairing() {
+        Endpoint current = guard == null && media == null ? null : pairing.current();
+        if (endpoint != null && !endpoint.sameAs(current)) endSession();
+        if (endpoint == null && current != null) {
+            endpoint = current;
+            applyRules(pairing.prefs.getString(Pairing.RULES, ""));
+        }
+        refresh();
+    }
+
+    private void applyRules(String raw) {
+        if (raw.equals(ruleJson)) return;
+        try {
+            JSONObject json = new JSONObject(raw);
+            JSONArray extras = json.getJSONArray("apps");
+            List<String> apps = new ArrayList<>();
+            for (int i = 0; i < extras.length(); i++) apps.add(extras.getString(i));
+            rules = new AppRules(json.getString("youtube"), json.getString("instagram"),
+                    json.getString("tiktok"), apps);
+            ruleJson = raw;
+            if (guard != null) guard.configure(rules);
+        } catch (JSONException ignored) {
+            // A malformed reply cannot silently enable more apps.
+        }
+    }
+
+    void receive(Endpoint host, Api.Result result, long started) {
+        if (host == null || !host.sameAs(pairing.current()) || result.status != 200
+                || started < lastState || !(result.data.opt("blocked") instanceof Boolean)) return;
+        lastState = started;
+        JSONObject incoming = result.data.optJSONObject("rules");
+        if (incoming != null) {
+            String raw = incoming.toString();
+            if (endpoint != null && endpoint.sameAs(host)) applyRules(raw);
+            if (!raw.equals(pairing.prefs.getString(Pairing.RULES, ""))) {
+                pairing.prefs.edit().putString(Pairing.RULES, raw).apply();
+            }
+        }
+        if (endpoint != null && endpoint.sameAs(host) && result.data.optBoolean("blocked")) {
+            enforce(R.string.limit_reached);
+        }
+    }
+
+    void refresh() {
+        main.removeCallbacks(tick);
+        if (endpoint == null) return;
+        boolean playing = media != null && media.playing();
+        boolean active = rules.active(guard != null && guard.active(), playing);
+        if (!active) clearTimeout();
+        if (active && !timeoutArmed) {
+            timeoutArmed = true;
+            main.postDelayed(timeout, 4000);
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (schedule.pending()) return;
+        long delay = schedule.delay(active, now);
+        if (delay == PlaybackSchedule.IDLE) {
+            // Remote edits can enable an app that is currently excluded. No idle network
+            // traffic when only a dormant media listener is enabled or the screen is locked.
+            if (!playing && guard == null) return;
+            if (!playing && !guard.interactive()) {
+                main.postDelayed(tick, RULE_REFRESH_MS);
+                return;
+            }
+            delay = Math.max(0, nextIdle - now);
+        }
+        if (delay > 0) {
+            main.postDelayed(tick, delay);
+            return;
+        }
+        Endpoint host = endpoint;
+        schedule.start(active, now);
+        nextIdle = now + RULE_REFRESH_MS;
+        long started = SystemClock.elapsedRealtimeNanos();
+        network.execute(() -> {
+            Api.Result result = Api.pulse(host, pairing.deviceId, active);
+            main.post(() -> {
+                if (host != endpoint) return;
+                schedule.finished();
+                if (active) clearTimeout();
+                if (active && started >= lastState
+                        && (result.status != 200 || !(result.data.opt("blocked") instanceof Boolean))) {
+                    enforce(R.string.offline);
+                } else {
+                    receive(host, result, started);
+                }
+                refresh();
+            });
+        });
+    }
+
+    private void enforce(int message) {
+        AppRules.Mode left = guard == null ? AppRules.Mode.OFF : guard.leaveIfStillMatching();
+        boolean acted = left != AppRules.Mode.OFF;
+        if (media != null && (rules.tracksMedia() || left == AppRules.Mode.SHORTS)) {
+            acted |= media.pausePlaying(left == AppRules.Mode.SHORTS);
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (acted && now >= nextToast) {
+            Toast.makeText(app, message, Toast.LENGTH_LONG).show();
+            nextToast = now + 5000;
+        }
+    }
+
+    private void connectionTimedOut() {
+        enforce(R.string.offline);
+        main.postDelayed(timeout, 2000);
+    }
+
+    private void clearTimeout() {
+        main.removeCallbacks(timeout);
+        timeoutArmed = false;
+    }
+
+    private void endSession() {
+        main.removeCallbacks(tick);
+        clearTimeout();
+        if (schedule.wasPlaying()) {
+            Endpoint previous = endpoint;
+            network.execute(() -> Api.pulse(previous, pairing.deviceId, false));
+        }
+        endpoint = null;
+        schedule = new PlaybackSchedule();
+        rules = AppRules.NONE;
+        ruleJson = "";
+        if (guard != null) guard.configure(rules);
+    }
+}

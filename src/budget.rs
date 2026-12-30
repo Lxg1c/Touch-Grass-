@@ -6,6 +6,46 @@ use std::collections::BTreeMap;
 const LEASE_MS: i64 = 5_000;
 pub const MAX_DEVICES: usize = 64;
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rules {
+    pub youtube: String,
+    pub instagram: String,
+    pub tiktok: String,
+    pub apps: Vec<String>,
+}
+
+impl Default for Rules {
+    fn default() -> Self {
+        Self {
+            youtube: "all".into(),
+            instagram: "all".into(),
+            tiktok: "all".into(),
+            apps: vec![],
+        }
+    }
+}
+
+impl Rules {
+    pub fn valid(&self) -> bool {
+        matches!(self.youtube.as_str(), "all" | "shorts" | "off")
+            && matches!(self.instagram.as_str(), "all" | "reels" | "off")
+            && matches!(self.tiktok.as_str(), "all" | "off")
+            && self.apps.len() <= 64
+            && self.apps.iter().all(|package| {
+                package.len() <= 200
+                    && package.contains('.')
+                    && package != "dev.tempo.app"
+                    && package.split('.').all(|segment| {
+                        !segment.is_empty()
+                            && segment
+                                .bytes()
+                                .all(|c| c.is_ascii_alphanumeric() || c == b'_')
+                    })
+            })
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Device {
     pub name: String,
@@ -18,6 +58,10 @@ pub struct Device {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Budget {
     pub limit_seconds: i64,
+    #[serde(default)]
+    pub rules: Rules,
+    #[serde(default)]
+    pub desktop_apps: Vec<String>,
     day: String,
     paused_to_ms: i64,
     pub devices: BTreeMap<String, Device>,
@@ -34,6 +78,7 @@ pub struct Pulse {
 
 #[derive(Serialize)]
 pub struct Snapshot {
+    pub rules: Rules,
     pub limit_seconds: i64,
     pub remaining_seconds: i64,
     pub used_seconds: i64,
@@ -57,6 +102,8 @@ impl Default for Budget {
     fn default() -> Self {
         Self {
             limit_seconds: 3600,
+            rules: Rules::default(),
+            desktop_apps: vec![],
             day: String::new(),
             paused_to_ms: 0,
             devices: BTreeMap::new(),
@@ -139,6 +186,7 @@ impl Budget {
         let remaining = (self.limit_seconds - used).max(0);
         let blocked = self.paused_to_ms == 0 && remaining == 0;
         Snapshot {
+            rules: self.rules.clone(),
             limit_seconds: self.limit_seconds,
             used_seconds: used,
             remaining_seconds: remaining,
@@ -164,6 +212,26 @@ impl Budget {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn old_budget_migrates_and_rules_survive_restart() {
+        let mut b: Budget = serde_json::from_str(
+            r#"{"limit_seconds":120,"day":"day","devices":{},"paused_to_ms":0}"#,
+        )
+        .unwrap();
+        assert_eq!(b.rules, Rules::default());
+        b.rules.youtube = "shorts".into();
+        b.rules.instagram = "reels".into();
+        b.rules.apps.push("com.example.app".into());
+        assert!(b.rules.valid());
+        let restored: Budget = serde_json::from_slice(&serde_json::to_vec(&b).unwrap()).unwrap();
+        assert_eq!(restored.rules, b.rules);
+        assert_eq!(restored.limit_seconds, 120);
+        b.rules.tiktok = "shorts".into();
+        assert!(!b.rules.valid());
+        b.rules.tiktok = "off".into();
+        b.rules.apps.push("dev.tempo.app".into());
+        assert!(!b.rules.valid());
+    }
     fn at(b: &mut Budget, ms: i64, id: &str, active: bool) {
         b.advance_to(ms, "day", 0);
         b.pulse(Pulse {

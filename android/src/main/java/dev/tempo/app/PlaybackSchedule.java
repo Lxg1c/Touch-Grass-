@@ -32,4 +32,8 @@ final class PlaybackSchedule {
     boolean wasPlaying() {
         return Boolean.TRUE.equals(lastActive);
     }
+
+    boolean pending() {
+        return pending;
+    }
 }

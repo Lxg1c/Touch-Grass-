@@ -5,6 +5,26 @@ const local = 'http://127.0.0.1:38765';
 const language = localStorage.getItem('language') || (navigator.language.startsWith('ru') ? 'ru' : 'en');
 const ru = language === 'ru';
 const labels = {
+  manage:['Apps & sites','Приложения и сайты'],
+  scope:['Choose what uses your daily time. Once time runs out, only the selected apps and sections are blocked.',
+    'Выберите, на что тратить дневной лимит. Когда время закончится, заблокируются только выбранные приложения и разделы.'],
+  all:['Entire app','Всё приложение'],off:['No limit','Без лимита'],
+  shorts:['Shorts only','Только Shorts'],reels:['Reels only','Только Reels'],
+  localApps:['Apps on this computer','Программы на компьютере'],
+  more:['Other Android apps','Другие приложения Android'],
+  find:['Find an app','Найти приложение'],add:['Add app','Добавить программу'],
+  winHelp:['Choose an EXE or type its process name. Tempo minimizes matching windows when time runs out. The file stays on this computer.',
+    'Выберите EXE или введите имя процесса. Когда время закончится, Tempo свернёт окно. Файл останется на компьютере.'],
+  macHelp:['Enter a macOS bundle ID. Tempo hides the app once time runs out.',
+    'Введите идентификатор приложения macOS. Когда время закончится, Tempo скроет приложение.'],
+  badApp:['Check the app name. Protected apps cannot be added.','Проверьте имя. Защищённые приложения добавить нельзя.'],
+  browse:['Choose an EXE…','Выбрать EXE…'],saveRules:['Save rules','Сохранить правила'],
+  savedRules:['Rules saved','Правила сохранены'],
+  permissionInfo:['Accessibility lets Tempo detect the current app or short video viewer and return to Home when time runs out. Notification access controls background playback.',
+    'Специальные возможности позволяют Tempo определять приложение или раздел коротких видео и возвращать вас на главный экран. Доступ к уведомлениям нужен для фонового плеера.'],
+  accessibility:['Set up app blocking','Настроить блокировку приложений'],
+  noRules:['No apps selected','Ничего не выбрано'],
+  maxApps:['Too many apps selected. Remove a few and try again.','Слишком много приложений. Уберите несколько из списка.'],
   settings:['Settings','Настройки'], remaining:['Remaining today','Осталось сегодня'],
   daily:['Daily limit','Лимит на день'], pause:['Pause limit','Пауза'], resume:['Resume limit','Вернуть лимит'],
   devices:['Devices','Устройства'], connect:['Connect a device','Подключить устройство'],
@@ -14,8 +34,8 @@ const labels = {
   language:['Language','Язык'], back:['Back','Назад'],
   basis:['The budget resets at midnight on the host. Playing on two devices uses two minutes per minute. Pausing the limit stops counting everywhere.',
     'Лимит обновляется в полночь по времени сервера. За минуту просмотра на двух устройствах спишутся две минуты. Пауза останавливает отсчёт на всех устройствах.'],
-  privacy:['Tempo receives playback status and device names. Video titles and viewing history stay on your device.',
-    'Tempo получает состояние плеера и имена устройств. Названия видео и история просмотров остаются на устройстве.'],
+  privacy:['The host stores usage totals, device labels and selected app IDs. Video titles, screen contents and browsing history stay on your device.',
+    'Сервер хранит расход, имена устройств и идентификаторы выбранных программ. Названия видео, содержимое экрана и история просмотров остаются на устройстве.'],
   browser:['This browser','Этот браузер'],
   install:['Load the unpacked Tempo extension in Chrome or Edge, refresh this page, then link it here.',
     'Загрузите распакованное расширение Tempo в Chrome или Edge, обновите страницу и подключите браузер.'],
@@ -80,11 +100,12 @@ function show(next='') {
   page=next;
   $('home').hidden = !!next;
   $('panel').hidden = !next;
-  for (const id of ['prefs','limits','pairing']) $(id).hidden = next!==id;
-  $('panelTitle').textContent = next ? t({prefs:'settings',limits:'daily',pairing:'connect'}[next]) : '';
+  for (const id of ['prefs','limits','pairing','rules']) $(id).hidden = next!==id;
+  $('panelTitle').textContent = next ? t({prefs:'settings',limits:'daily',pairing:'connect',rules:'manage'}[next]) : '';
   $('settings').hidden = next==='prefs';
   $('close').hidden = !!info && !info.connected && next==='pairing';
   $('goLimits').hidden = !state;
+  $('goRules').hidden = !state?.rules;
   if (next==='limits') $('minutes').value = Math.max(1,Math.ceil(state.limit_seconds/60));
   $('desktop').hidden = !!info;
   $('mobile').hidden = !info;
@@ -147,7 +168,12 @@ function render(s) {
   $('presets').hidden=!!pause;
   $('resume').hidden=!pause;
   $('pauseLabel').textContent=t(pause?'paused':'pause');
-  $('permission').hidden=!info || info.permission;
+  $('permission').hidden=!info || info.permission || s.rules?.youtube!=='all';
+  $('accessibility').hidden=!info || info.accessibility || !android.openAccessibility;
+  $('enableApp').hidden=!info || info.accessibility || !android.openAccessibility;
+  $('manage').disabled=!s.rules;
+  $('goRules').hidden=!s.rules;
+  if(s.rules) renderSummary(s.rules);
   $('edit').disabled=false;
   $('goLimits').hidden=false;
   renderDevices(s,info);
@@ -209,6 +235,106 @@ $('settings').onclick=()=>show('prefs');
 $('close').onclick=()=>show();
 $('connect').onclick=$('empty').onclick=$('goDevices').onclick=()=>show('pairing');
 $('edit').disabled=true;
+$('manage').disabled=true;
+const services={youtube:'YouTube',instagram:'Instagram',tiktok:'TikTok'};
+let desktopConfig, selectedPc = new Set(), selectedPhone = new Set(), phoneList=[];
+function renderSummary(rules) {
+  const active=Object.entries(services).filter(([id])=>rules[id]!=='off')
+    .map(([id,name])=>rules[id]==='shorts'?'Shorts':rules[id]==='reels'?'Reels':name);
+  const extra=rules.apps.length+(desktopConfig?.apps.length||0);
+  if(extra) active.push('+'+extra);
+  $('summary').textContent=active.join(' · ') || t('noRules');
+}
+function renderLocalApps() {
+  $('pcList').replaceChildren(...Array.from(selectedPc,name=>{
+    const item=document.createElement('div'), label=document.createElement('span');
+    const remove=document.createElement('button');
+    item.className='row';
+    label.textContent=name;
+    remove.type='button';
+    remove.textContent='×';
+    remove.ariaLabel=(ru?'Убрать ':'Remove ')+name;
+    remove.onclick=()=>{selectedPc.delete(name);renderLocalApps();};
+    item.append(label,remove);
+    return item;
+  }));
+}
+function addProgram(){
+  const name=$('executable').value.trim().toLowerCase();
+  if(!name)return;
+  if((desktopConfig.os==='windows' && !name.endsWith('.exe')) || !name.includes('.')){
+    toast(t('badApp'));return;
+  }
+  selectedPc.add(name);
+  $('executable').value='';
+  renderLocalApps();
+}
+function renderPhoneChoices(){
+  const term=$('filter').value.toLowerCase();
+  $('appList').replaceChildren(...phoneList.filter(app=>app.name.toLowerCase().includes(term)).map(app=>{
+    const row=document.createElement('label'), box=document.createElement('input');
+    row.className='row';
+    box.type='checkbox';
+    box.checked=selectedPhone.has(app.id);
+    box.onchange=()=>{ if(box.checked) selectedPhone.add(app.id);else selectedPhone.delete(app.id); };
+    row.append(box,document.createTextNode(app.name));
+    return row;
+  }));
+}
+async function openRules(){
+  if(!state?.rules) return;
+  const rules=state.rules;
+  for(const id of Object.keys(services)) $(id).value=rules[id];
+  $('pcRules').hidden=true;
+  $('phoneRules').hidden=true;
+  selectedPhone=new Set(rules.apps);
+  if(android && android.launchableApps) {
+    $('phoneRules').hidden=false;
+    $('filter').value='';
+    $('filter').placeholder=t('find');
+    phoneList=JSON.parse(android.launchableApps());
+    phoneList.sort((a,b)=>Number(selectedPhone.has(b.id))-Number(selectedPhone.has(a.id)));
+    renderPhoneChoices();
+  } else if(!android) {
+    try {desktopConfig=await request('desktop');}
+    catch {toast(t('error'));return;}
+    selectedPc=new Set(desktopConfig.apps);
+    const win=desktopConfig.os==='windows';
+    $('pcRules').hidden=!win && desktopConfig.os!=='macos';
+    $('browse').hidden=!win;
+    $('pcHelp').textContent=t(win?'winHelp':'macHelp');
+    $('executable').value='';
+    $('executable').placeholder=win?'Example.exe':'com.example.app';
+    renderLocalApps();
+  }
+  show('rules');
+}
+$('goRules').onclick=$('manage').onclick=openRules;
+$('enableApp').onclick=$('accessibility').onclick=()=>android.openAccessibility();
+$('filter').oninput=renderPhoneChoices;
+$('browse').onclick=()=>$('pickFile').click();
+$('pickFile').onchange=e=>{
+  $('executable').value=e.target.files[0]?.name||'';
+  e.target.value='';
+  addProgram();
+};
+$('addApp').onclick=addProgram;
+$('executable').onkeydown=e=>{ if(e.key==='Enter'){e.preventDefault();addProgram();} };
+$('rules').onsubmit=async e=>{
+  e.preventDefault();
+  const rules={apps:android?[...selectedPhone]:state.rules.apps};
+  for(const id of Object.keys(services)) rules[id]=$(id).value;
+  if(rules.apps.length>64 || JSON.stringify(rules).length>4096 || selectedPc.size>64) return toast(t('maxApps'));
+  if(!android && desktopConfig) {
+    if($('executable').value.trim()) {addProgram();if($('executable').value.trim())return;}
+    const apps=[...selectedPc];
+    if(JSON.stringify(apps)!==JSON.stringify(desktopConfig.apps)){
+      try {await request('desktop',{apps});desktopConfig.apps=apps;}
+      catch {toast(t('badApp'));return;}
+    }
+  }
+  if(await refresh('rules',rules)){show();toast(t('savedRules'));}
+};
 $('edit').onclick=$('goLimits').onclick=()=>{ if(state) show('limits'); };
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') show(); });
 $('choices').onclick=e=>{if(e.target.tagName==='BUTTON') $('minutes').value=e.target.textContent;};
@@ -269,4 +395,5 @@ $('disconnect').onclick=()=>{
 window.addEventListener('focus',poll);
 document.addEventListener('visibilitychange',poll);
 show();
+if(!android)request('desktop').then(config=>{desktopConfig=config;if(state?.rules)renderSummary(state.rules);}).catch(()=>{});
 poll();

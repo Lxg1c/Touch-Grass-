@@ -35,7 +35,8 @@ final class Endpoint {
 
     static boolean allows(String method, String path) {
         return ("GET".equals(method) && ("/api/state".equals(path) || "/api/usb".equals(path)))
-                || ("POST".equals(method) && ("/api/pause".equals(path) || "/api/limit".equals(path)));
+                || ("POST".equals(method) && ("/api/pause".equals(path) || "/api/limit".equals(path)
+                        || "/api/rules".equals(path)));
     }
 
     boolean sameAs(Endpoint other) {

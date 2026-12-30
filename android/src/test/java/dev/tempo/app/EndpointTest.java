@@ -27,6 +27,8 @@ public class EndpointTest {
         assertTrue(Endpoint.allows("GET", "/api/state"));
         assertTrue(Endpoint.allows("POST", "/api/limit"));
         assertTrue(Endpoint.allows("POST", "/api/pause"));
+        assertTrue(Endpoint.allows("POST", "/api/rules"));
+        assertFalse(Endpoint.allows("GET", "/api/rules"));
         assertFalse(Endpoint.allows("POST", "/api/pulse"));
         assertFalse(Endpoint.allows("POST", "/api/usb"));
         assertFalse(Endpoint.allows("GET", "/api/state?token=abc"));

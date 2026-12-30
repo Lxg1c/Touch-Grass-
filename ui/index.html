@@ -17,6 +17,9 @@
     <symbol id="phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.6"/><path d="M11 19h2"/></symbol>
     <symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
     <symbol id="add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="apps" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+    <symbol id="ig" viewBox="0 0 24 24"><rect x="2.5" y="2.5" width="19" height="19" rx="5.6"/><circle cx="12" cy="12" r="4.3"/><circle cx="17.5" cy="6.7" r=".65"/></symbol>
+    <symbol id="tt" viewBox="0 0 24 24"><path stroke-width="3.7" d="M10 10a5.1 5.1 0 1 0 4 5V3q1.5 5.1 6.3 5.4"/></symbol>
     <symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
     <symbol id="back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
     <symbol id="yt" viewBox="0 0 24 24"><path fill="#ff5369" stroke="none" d="M23 12c0 7.6-.6 7.8-11 7.8S1 19.6 1 12s.6-7.8 11-7.8S23 4.4 23 12"/><path fill="white" stroke="none" d="M10 8.6V15.4L16 12z"/></symbol>
@@ -44,9 +47,13 @@
           </div>
         </div>
         <button id="edit" class="row full">
-          <svg class="yt"><use href="#yt"/></svg>
-          <span class="grow"><b>YouTube</b><small data-t="daily"></small></span>
+          <svg class="purple"><use href="#clock"/></svg>
+          <span class="grow"><b data-t="daily"></b></span>
           <b id="allowance"></b><svg class="muted"><use href="#next"/></svg>
+        </button>
+        <button id="manage" class="row full"><svg class="purple"><use href="#apps"/></svg>
+          <span class="grow"><b data-t="manage"></b><small id="summary"></small></span>
+          <svg class="muted"><use href="#next"/></svg>
         </button>
       </div>
       <div class="pause row">
@@ -59,6 +66,7 @@
         <button id="connect" class="icon" data-label="connect"><svg><use href="#add"/></svg></button>
       </div>
       <button id="permission" class="full accent" data-t="grant" hidden></button>
+      <button id="accessibility" class="full" data-t="accessibility" hidden></button>
       <div id="devices"></div>
       <button id="empty" class="row full" hidden>
         <svg><use href="#computer"/></svg><span class="grow" data-t="first"></span>
@@ -77,11 +85,46 @@
         <p data-t="basis"></p>
         <button type="submit" class="accent full" data-t="save"></button>
       </form>
+      <form id="rules" hidden>
+        <p data-t="scope"></p>
+        <div class="rule row">
+          <svg class="yt"><use href="#yt"/></svg><label class="grow" for="youtube">YouTube</label>
+          <select id="youtube"><option value="all" data-t="all"></option><option value="shorts" data-t="shorts"></option><option value="off" data-t="off"></option></select>
+        </div>
+        <div class="rule row">
+          <svg class="ig"><use href="#ig"/></svg><label class="grow" for="instagram">Instagram</label>
+          <select id="instagram"><option value="all" data-t="all"></option><option value="reels" data-t="reels"></option><option value="off" data-t="off"></option></select>
+        </div>
+        <div class="rule row">
+          <svg class="tt"><use href="#tt"/></svg><label class="grow" for="tiktok">TikTok</label>
+          <select id="tiktok"><option value="all" data-t="all"></option><option value="off" data-t="off"></option></select>
+        </div>
+        <div id="pcRules" hidden>
+          <h3 data-t="localApps"></h3>
+          <p id="pcHelp"></p>
+          <div class="row">
+            <input id="executable" autocapitalize="off" spellcheck="false" maxlength="160" data-label="localApps">
+            <button type="button" class="icon" id="addApp" data-label="add"><svg><use href="#add"/></svg></button>
+          </div>
+          <input type="file" id="pickFile" accept=".exe" hidden>
+          <button type="button" id="browse" class="full" data-t="browse"></button>
+          <div id="pcList"></div>
+        </div>
+        <div id="phoneRules" hidden>
+          <h3 data-t="more"></h3>
+          <p data-t="permissionInfo"></p>
+          <button type="button" id="enableApp" class="full" data-t="accessibility"></button>
+          <input type="search" id="filter" data-label="find">
+          <div id="appList"></div>
+        </div>
+        <button type="submit" class="full accent" id="saveRules" data-t="saveRules"></button>
+      </form>
       <div id="prefs" hidden>
         <label for="language" data-t="language"></label>
         <select id="language"><option value="ru">Русский</option><option value="en">English</option></select>
         <button class="row full" id="goDevices"><span class="grow" data-t="connect"></span><svg><use href="#next"/></svg></button>
         <button class="row full" id="goLimits"><span class="grow" data-t="daily"></span><svg><use href="#next"/></svg></button>
+        <button class="row full" id="goRules"><span class="grow" data-t="manage"></span><svg><use href="#next"/></svg></button>
         <p data-t="basis"></p>
         <p data-t="privacy"></p>
       </div>

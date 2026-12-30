@@ -10,6 +10,7 @@ import java.util.UUID;
 final class Pairing {
     static final String TOKEN = "token";
     static final String ORIGIN = "origin";
+    static final String RULES = "rules";
     final SharedPreferences prefs;
     final String deviceId;
 
@@ -32,10 +33,13 @@ final class Pairing {
     }
 
     void save(Endpoint endpoint) {
-        prefs.edit().putString(ORIGIN, endpoint.origin).putString(TOKEN, endpoint.token).apply();
+        if (!endpoint.sameAs(current())) {
+            prefs.edit().putString(ORIGIN, endpoint.origin).putString(TOKEN, endpoint.token)
+                    .remove(RULES).apply();
+        }
     }
 
     void forget() {
-        prefs.edit().remove(ORIGIN).remove(TOKEN).apply();
+        prefs.edit().remove(ORIGIN).remove(TOKEN).remove(RULES).apply();
     }
 }

@@ -1,4 +1,4 @@
-import { isDashboard, parseOrigin, permission, request } from './connection.mjs';
+import { isDashboard, parseOrigin, permission, request, webRules } from './connection.mjs';
 import { Tracker } from './tracker.mjs';
 
 const local = chrome.storage.local;
@@ -9,7 +9,7 @@ const system = /Mac/.test(navigator.platform) ? 'macOS' :
 
 const ready = (async () => {
   await local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
-  const saved = await local.get(['config', 'deviceId']);
+  const saved = await local.get(['config', 'deviceId', 'rules']);
   if (!saved.deviceId) {
     saved.deviceId = crypto.randomUUID();
     await local.set({ deviceId: saved.deviceId });
@@ -17,21 +17,36 @@ const ready = (async () => {
   return saved;
 })();
 
-const tracker = new Tracker(async active => {
-  const { config, deviceId } = await ready;
-  if (!config) return 'unlinked';
-  return request(config, { device_id: deviceId, name: browser + ' · ' + system, active });
+const tracker = new Tracker(async (active, previous) => {
+  const saved = await ready;
+  const { config, deviceId } = saved;
+  if (!config) return { status: 'unlinked' };
+  // Idle and exempt pages need rule updates, but must not start a lease.
+  const body = active || previous ? { device_id: deviceId, name: browser + ' · ' + system, active } : undefined;
+  try {
+    const result = await request(config, body);
+    if (saved.config === config && JSON.stringify(saved.rules) !== JSON.stringify(result.rules)) {
+      saved.rules = result.rules;
+      await local.set({ rules: result.rules });
+    }
+    return result;
+  } catch (error) {
+    return {
+      status: error.message === 'token' ? 'token' : 'network',
+      rules: saved.rules || webRules(),
+    };
+  }
 });
 
 chrome.runtime.onConnect.addListener(port => {
   if (port.name !== 'tempo:player' || !port.sender?.tab ||
-      !/^https:\/\/([\w-]+\.)*youtube(-nocookie)?\.com\//i.test(port.sender.url)) return;
+      !/^https:\/\/([\w-]+\.)*(youtube(-nocookie)?|instagram|tiktok)\.com\//i.test(port.sender.url)) return;
   port.onDisconnect.addListener(() => tracker.remove(port));
   port.onMessage.addListener(async message => {
     if (typeof message === 'boolean') tracker.set(port, message);
     if (message === 'dashboard') {
       const { config } = await ready;
-      if (config && isDashboard(config.origin) && tracker.decision !== 'token')
+      if (config && isDashboard(config.origin) && tracker.decision?.status !== 'token')
         chrome.tabs.create({ url: config.origin });
       else chrome.runtime.openOptionsPage();
     }
@@ -45,16 +60,18 @@ async function configure(input, sender) {
   const saved = await ready;
   const old = saved.config;
   let config = null;
+  let rules = null;
   if (input.type === 'link') {
     const origin = parseOrigin(input.origin);
     if (typeof input.token !== 'string' || !/^[!-~]{1,2048}$/.test(input.token))
       throw new Error('token');
     if (!await chrome.permissions.contains(permission(origin))) throw new Error('permission');
     config = { origin, token: input.token };
-    await request(config); // Keep the last working connection if this one fails.
+    rules = (await request(config)).rules; // Keep working credentials if this fails.
   }
-  await local.set({ config });
+  await local.set({ config, rules });
   saved.config = config;
+  saved.rules = rules;
   tracker.check();
   if (old && !isDashboard(old.origin) &&
       (!config || new URL(old.origin).hostname !== new URL(config.origin).hostname)) {

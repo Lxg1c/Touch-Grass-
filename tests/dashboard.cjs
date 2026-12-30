@@ -21,7 +21,13 @@ const usb='http://127.0.0.1:38767';
   for(const origin of [proxy,usb]) {
     assert.equal((await send(origin+'/api/bootstrap',null,header)).status,404);
     assert.equal((await send(origin+'/api/pair',{},auth)).status,404);
+    assert.equal((await send(origin+'/api/desktop',{apps:[]},auth)).status,404);
   }
+  const defaults={youtube:'all',instagram:'all',tiktok:'all',apps:[]};
+  assert.equal((await send(host+'/api/rules',{...defaults,tiktok:'reels'},auth)).status,400);
+  assert.equal((await send(host+'/api/rules',{...defaults,apps:['dev.tempo.app']},auth)).status,400);
+  assert.equal((await send(host+'/api/desktop',{apps:['explorer.exe']},auth)).status,400);
+  assert.equal((await send(usb+'/api/rules',defaults,auth)).status,200);
   assert.equal((await send(host+'/api/bootstrap')).status,403);
   assert.equal((await send(host+'/api/bootstrap',null,{...header,'x-forwarded-for':'192.0.2.1'})).status,403);
   assert.equal((await send(host+'/api/pair',{},auth)).status,200);
@@ -32,7 +38,7 @@ const usb='http://127.0.0.1:38767';
   const browser=await chromium.launch({channel:'chromium',headless:true});
   try {
     await fs.mkdir('docs',{recursive:true});
-    const page=await browser.newPage({locale:'en-US',viewport:{width:980,height:800}});
+    const page=await browser.newPage({locale:'en-US',viewport:{width:980,height:850}});
     page.setDefaultTimeout(5000);
     page.on('pageerror',console.error);
     await send(host+'/api/pause',{minutes:0},auth);
@@ -43,6 +49,21 @@ const usb='http://127.0.0.1:38767';
     await page.getByText('Synced',{exact:true}).waitFor();
     await page.screenshot({path:'docs/dashboard.png',animations:'disabled'});
     await pulse(false);
+    await page.click('#manage');
+    await page.selectOption('#youtube','shorts');
+    await page.selectOption('#instagram','reels');
+    await page.screenshot({path:'docs/rules.png',animations:'disabled'});
+    await page.click('#saveRules');
+    await page.getByText('Rules saved',{exact:true}).waitFor();
+    assert.deepEqual((await (await send(usb+'/api/state',null,auth)).json()).rules,
+      {...defaults,youtube:'shorts',instagram:'reels'});
+    await page.click('#manage');
+    await page.selectOption('#youtube','all');
+    await page.selectOption('#instagram','all');
+    await page.click('#saveRules');
+    await page.waitForSelector('#manage');
+    assert.deepEqual((await (await send(proxy+'/api/state',null,auth)).json()).rules,defaults);
+    console.log('PASS whole apps, Shorts/Reels settings, Android and remote propagation');
     await page.click('#edit');
     await page.fill('#minutes','45');
     await page.click('#limits button[type=submit]');
@@ -68,6 +89,9 @@ const usb='http://127.0.0.1:38767';
     for(const width of [320,360,400,768,1280]){
       await page.setViewportSize({width,height:760});
       assert.ok(await page.evaluate(()=>document.body.scrollWidth <= window.innerWidth));
+      await page.click('#manage');
+      assert.ok(await page.evaluate(()=>document.body.scrollWidth <= window.innerWidth));
+      await page.click('#close');
     }
     console.log('PASS limit editing, 5/15/30 breaks, RU/EN and five viewport sizes');
   } finally {await browser.close();}

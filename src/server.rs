@@ -1,4 +1,5 @@
-use crate::budget::{Budget, MAX_DEVICES, Pulse, Snapshot};
+use crate::budget::{Budget, MAX_DEVICES, Pulse, Rules, Snapshot};
+use crate::desktop;
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, Request, State},
@@ -189,6 +190,7 @@ async fn limit(State(s): State<Shared>, Json(p): Json<Limit>) -> Result<Json<Sna
 
 async fn pulse(State(s): State<Shared>, Json(p): Json<Pulse>) -> Result<Json<Snapshot>, Code> {
     if p.device_id.is_empty()
+        || p.device_id == "desktop-local"
         || p.device_id.len() > 96
         || p.name.trim().is_empty()
         || p.name.len() > 128
@@ -210,6 +212,89 @@ async fn pulse(State(s): State<Shared>, Json(p): Json<Pulse>) -> Result<Json<Sna
     .await
 }
 
+async fn rules(
+    State(s): State<Shared>,
+    Json(mut input): Json<Rules>,
+) -> Result<Json<Snapshot>, Code> {
+    if !input.valid() {
+        return Err(Code::BAD_REQUEST);
+    }
+    input.apps.sort();
+    input.apps.dedup();
+    s.apply(|b| {
+        b.rules = input;
+        Ok(())
+    })
+    .await
+}
+
+async fn desktop_apps(State(s): State<Shared>) -> Json<Value> {
+    Json(json!({"os": std::env::consts::OS,"apps":s.budget.lock().await.desktop_apps}))
+}
+
+#[derive(Deserialize)]
+struct DesktopApps {
+    apps: Vec<String>,
+}
+
+async fn select_desktop_apps(
+    State(s): State<Shared>,
+    Json(mut input): Json<DesktopApps>,
+) -> Result<Json<Snapshot>, Code> {
+    for name in &mut input.apps {
+        *name = name.trim().to_lowercase();
+    }
+    if input.apps.len() > 64 || !input.apps.iter().all(|name| desktop::valid_app(name)) {
+        return Err(Code::BAD_REQUEST);
+    }
+    input.apps.sort();
+    input.apps.dedup();
+    s.apply(|b| {
+        b.desktop_apps = input.apps;
+        Ok(())
+    })
+    .await
+}
+
+// Local, explicit selections only. Never report the name of the foreground
+// process. Read OS state off the HTTP executor and bill a single stream.
+pub async fn watch_apps(s: Shared) {
+    let mut previous = false;
+    loop {
+        tokio::time::sleep(Duration::from_millis(650)).await;
+        let selected = s.budget.lock().await.desktop_apps.clone();
+        let target = if selected.is_empty() {
+            None
+        } else {
+            tokio::task::spawn_blocking(desktop::foreground)
+                .await
+                .unwrap_or_default()
+                .filter(|name| selected.contains(name) && desktop::valid_app(name))
+        };
+        let active = target.is_some();
+        if !active && !previous {
+            continue;
+        }
+        let response = s
+            .apply(|b| {
+                b.pulse(Pulse {
+                    device_id: "desktop-local".into(),
+                    name: if cfg!(windows) { "Windows" } else { "macOS" }.into(),
+                    active,
+                });
+                Ok(())
+            })
+            .await;
+        if let (Ok(snapshot), Some(name)) = (response, target)
+            && snapshot.blocked
+            && s.budget.lock().await.desktop_apps.contains(&name)
+        {
+            let _ = tokio::task::spawn_blocking(move || desktop::hide_current(&name)).await;
+        }
+        previous = active;
+    }
+}
+
 async fn state(State(s): State<Shared>) -> Result<Json<Snapshot>, Code> {
     s.apply(|_| Ok(())).await
 }
@@ -219,6 +304,7 @@ fn api(s: &Shared) -> Router<Shared> {
         .route("/api/state", get(state))
         .route("/api/limit", post(limit))
         .route("/api/pause", post(pause))
+        .route("/api/rules", post(rules))
         .route("/api/pulse", post(pulse))
         .route_layer(middleware::from_fn_with_state(s.clone(), authorized))
         .layer(DefaultBodyLimit::max(4096))
@@ -237,6 +323,8 @@ pub fn usb(s: Shared) -> Router {
 pub fn desktop(s: Shared) -> Router {
     let arm = Router::new()
         .route("/api/pair", post(arm_usb))
+        .route("/api/desktop", get(desktop_apps).post(select_desktop_apps))
+        .layer(DefaultBodyLimit::max(16384))
         .route_layer(middleware::from_fn_with_state(s.clone(), authorized));
     api(&s)
         .merge(arm)

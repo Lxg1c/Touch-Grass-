@@ -41,7 +41,18 @@ async function api(config, endpoint, body) {
 
 export async function request(config, body) {
   const state = await api(config, body ? '/api/pulse' : '/api/state', body);
-  return state.blocked ? 'limit' : 'ok';
+  return { status: state.blocked ? 'limit' : 'ok', rules: webRules(state.rules) };
+}
+
+// Keep phone app lists and device details inside the worker. Hosts predating
+// the rules API only covered YouTube playback.
+export function webRules(rules) {
+  if (!rules) return { youtube: 'media', instagram: 'off', tiktok: 'off' };
+  return {
+    youtube: ['shorts', 'off'].includes(rules.youtube) ? rules.youtube : 'all',
+    instagram: ['reels', 'off'].includes(rules.instagram) ? rules.instagram : 'all',
+    tiktok: rules.tiktok === 'off' ? 'off' : 'all',
+  };
 }
 
 // Remote servers expose only the API. Keep pause controls in a trusted

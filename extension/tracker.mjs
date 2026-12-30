@@ -43,8 +43,9 @@ export class Tracker {
       return;
     }
     this.busy = true;
+    const previous = this.sentActive;
     this.sentActive = this.active;
-    const result = await this.pulse(this.sentActive).catch(error =>
+    const result = await this.pulse(this.sentActive, previous).catch(error =>
       error.message === 'token' ? 'token' : 'network');
     this.busy = false;
     if (this.pending) {

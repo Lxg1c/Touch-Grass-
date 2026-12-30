@@ -1,5 +1,5 @@
 // Isolated Chromium profile. All player pages are fixtures served by Playwright.
-const { launch, origin, until } = require('./fixtures.cjs');
+const { launch, until, mockBundle, servicePage } = require('./fixtures.cjs');
 const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
 const { once } = require('node:events');
@@ -8,6 +8,8 @@ const { resolve } = require('node:path');
 const events = [];
 let blocked = false;
 let offline = false;
+let rules;
+let reads = 0;
 const server = createServer(async (req, res) => {
   if (!req.url.startsWith('/api/')) {
     res.writeHead(200, { 'Content-Type': 'text/html' });
@@ -19,15 +21,131 @@ const server = createServer(async (req, res) => {
     let data = '';
     for await (const chunk of req) data += chunk;
     events.push(JSON.parse(data));
-  }
+  } else reads++;
   res.writeHead(200, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify({ blocked }));
+  res.end(JSON.stringify({ blocked, rules }));
 });
 
+async function testRules(context, dashboard, origin) {
+  rules = { youtube: 'all', instagram: 'all', tiktok: 'all', apps: ['private.app'] };
+  const page = await servicePage(context, 'https://www.youtube.com/');
+  const expectActive = value => until(() => events.at(-1)?.active === value, 'Expected activity ' + value);
+  const expectScreen = mode => page.waitForSelector('dialog[data-scope="' + mode + '"]:modal');
+  const expectClear = () => page.waitForSelector('[data-reason]', { state: 'detached' });
+  const spa = path => page.evaluate(path => history.pushState({}, '', path), path);
+  const play = () => page.evaluate(() => v.play());
+  const pause = () => page.evaluate(() => v.pause());
+  const nextRead = () => {
+    const previous = reads;
+    return until(() => reads > previous, 'Missing rules refresh');
+  };
+  await expectActive(true);
+  assert(await page.evaluate(() => v.paused), 'Browsing needs no video');
+  await dashboard.bringToFront();
+  await expectActive(false);
+  assert(!await page.evaluate(() => document.hasFocus()));
+  await play();
+  await expectActive(true);
+  await pause();
+  await expectActive(false);
+  console.log('PASS focused browsing, idle unfocused tab, background video and stop');
+
+  blocked = true;
+  await page.bringToFront();
+  await expectScreen('all');
+  await page.keyboard.press('Escape');
+  await expectScreen('all');
+  await page.evaluate(() => v.play().catch(() => {}));
+  await until(() => page.evaluate(() => v.paused), 'Blocked autoplay');
+  assert(await page.evaluate(() => {
+    const screen = document.querySelector('dialog').getBoundingClientRect();
+    return screen.width >= innerWidth && screen.height >= innerHeight &&
+      document.elementFromPoint(10, 10) !== document.querySelector('#browse');
+  }), 'Block screen did not cover the page');
+  if (process.env.TEMPO_TEST_SHOTS)
+    await page.screenshot({ path: resolve(process.env.TEMPO_TEST_SHOTS, 'service-block.png') });
+  const opened = context.waitForEvent('page');
+  await page.keyboard.press('Enter');
+  const openedDashboard = await opened;
+  await openedDashboard.waitForURL(origin + '/');
+  blocked = false;
+  await expectClear();
+  await openedDashboard.close();
+  await page.bringToFront();
+  await expectActive(true);
+  await page.click('#browse');
+  assert.equal(await page.title(), 'browsing');
+  console.log('PASS whole-page block, autoplay, Open Tempo and resume');
+
+  await play();
+  rules.youtube = 'shorts';
+  await expectActive(false);
+  blocked = true;
+  await nextRead();
+  assert(!await page.evaluate(() => v.paused));
+  await spa('/shorts/fixture');
+  await expectScreen('shorts');
+  assert(await page.evaluate(() => v.paused));
+  await spa('/watch?v=fixture');
+  await expectClear();
+  await play();
+  await nextRead();
+  assert(!await page.evaluate(() => v.paused));
+  await pause();
+  blocked = false;
+  await spa('/shorts/other');
+  await expectActive(true);
+  rules.youtube = 'off';
+  await expectActive(false);
+  console.log('PASS Shorts-only mode, single-page navigation and disabling YouTube');
+
+  blocked = true;
+  rules.instagram = 'reels';
+  await page.goto('https://www.instagram.com/');
+  await play();
+  await nextRead();
+  assert(!await page.evaluate(() => v.paused));
+  await spa('/reel/fixture/');
+  await expectScreen('reels');
+  assert(await page.evaluate(() => v.paused));
+  await spa('/p/fixture/');
+  await expectClear();
+  await spa('/profile/reels/');
+  await expectScreen('reels');
+  rules.instagram = 'off';
+  await expectClear();
+  await spa('/');
+  blocked = false;
+  rules.instagram = 'all';
+  await expectActive(true);
+  blocked = true;
+  await expectScreen('all');
+  await expectActive(false);
+  console.log('PASS Instagram feed, Reels, posts and live rule changes');
+
+  blocked = false;
+  await page.goto('https://www.tiktok.com/');
+  await expectActive(true);
+  blocked = true;
+  await expectScreen('all');
+  await expectActive(false);
+  rules.tiktok = 'off';
+  await expectClear();
+  await play();
+  await nextRead();
+  assert(!await page.evaluate(() => v.paused));
+  assert(events.every(e => Object.keys(e).sort().join() === 'active,device_id,name' &&
+    e.name === events[0].name && e.device_id === events[0].device_id));
+  console.log('PASS TikTok all/off and no service details in activity signals');
+}
+
 async function run() {
-  server.listen(38765, '127.0.0.1');
+  server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  const context = await launch();
+  const { port } = server.address();
+  const origin = 'http://127.0.0.1:' + port;
+  const bundle = await mockBundle(port);
+  const context = await launch(bundle.root);
   try {
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
     const options = await context.newPage();
@@ -101,8 +219,11 @@ async function run() {
     await options.click('form button');
     await options.getByText('Linked', { exact: true }).waitFor();
     console.log('PASS disconnect and manual reconnect');
+    await player.close();
+    await testRules(context, dashboard, origin);
   } finally {
     await context.close();
+    await bundle.dispose();
   }
 }
 run().catch(error => {

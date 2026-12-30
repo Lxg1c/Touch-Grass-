@@ -73,8 +73,27 @@ strong{font-size:clamp(34px,11.8vw,52px);font-weight:550;letter-spacing:-2.2px;l
 strong.long{font-size:clamp(27px,8.5vw,39px)}
 .time,#allowance,.device b,.pause{font-variant-numeric:tabular-nums}
 #used{font-size:12px;color:#b8b5d7}
-#edit{border-radius:15px;background:#ffffff0e;padding:10px 12px;gap:10px}
-#edit small{margin-top:0;font-weight:400}
+#edit,#manage{border-radius:15px;background:#ffffff0e;padding:12px;gap:10px}
+#manage{margin-top:5px}
+#manage small{font-weight:400;line-height:1.35;overflow-wrap:anywhere}
+.purple{width:24px;height:24px;color:#c4bbff}
+#manage:disabled{opacity:.55}
+#panel .rule label{font-size:14px;color:inherit;margin:0;font-weight:600}
+#panel .rule select{padding:9px 7px;width:50%;font-size:13px;font-weight:500;max-width:185px}
+.rule{gap:9px;padding:8px 0;border-bottom:1px solid #ffffff0f}
+.rule svg{width:24px;height:24px}
+.ig{color:#ff88b4}
+.tt{color:#f5f2ff;filter:drop-shadow(-1px -1px 0 #5ce5ec) drop-shadow(1px 1px 0 #ff4161)}
+#pcRules .row input{flex:1;min-width:0}
+#pcList,#appList{max-height:172px;overflow:auto;overscroll-behavior:contain}
+#panel #appList label,#pcList .row{padding:8px 5px;margin:0;cursor:pointer;color:inherit;overflow-wrap:anywhere}
+#panel #appList input{width:19px;height:19px;accent-color:#b7aaff;flex-shrink:0}
+#pcList .row{font-size:13px}
+#pcList .row span{flex:1}
+#pcList button{padding:4px 11px;font-size:17px}
+#enableApp,#browse,#filter{margin:8px 0}
+#saveRules{margin-top:16px}
+#accessibility{font-size:13px;margin:4px 0}
 .yt{width:32px;height:32px}
 .pause{gap:8px;padding:9px 10px 9px 13px;margin-top:10px;border-radius:16px;background:var(--soft);font-size:13px}
 .pause>svg{color:#d8d1ff}
@@ -110,7 +129,7 @@ strong.long{font-size:clamp(27px,8.5vw,39px)}
   padding:12px 18px;text-align:center;font-size:13px
 }
 @media (hover:hover) {
-  button:not(:disabled):hover,#edit:hover,#empty:hover{background:#ffffff26;box-shadow:0 3px 10px #0001}
+  button:not(:disabled):hover,#edit:hover,#manage:hover,#empty:hover{background:#ffffff26;box-shadow:0 3px 10px #0001}
   button.accent:hover:not(:disabled),#presets button:nth-child(2):hover,#resume:hover{background:#bcafff}
 }
 @media (max-width:490px) {
@@ -124,6 +143,10 @@ strong.long{font-size:clamp(27px,8.5vw,39px)}
   #presets{gap:5px}
 }
 @media (max-width:370px) {
+  #panel .rule{gap:5px}
+  #panel .rule label{font-size:12px}
+  #panel .rule select{font-size:12px;padding:8px 3px}
+  #panel .rule svg{width:18px}
   .pause>svg{display:none}
   .pause button{padding:9px 7px}
   main{padding:12px}

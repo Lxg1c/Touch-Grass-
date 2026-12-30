@@ -1,6 +1,8 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const { resolve } = require('node:path');
+const { mkdtemp, readdir, readFile, writeFile, unlink, rmdir } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
 const { setTimeout: sleep } = require('node:timers/promises');
 const origin = 'http://127.0.0.1:38765';
 const dir = resolve(__dirname, '..');
@@ -31,10 +33,32 @@ async function until(predicate, label) {
   }
 }
 
-async function launch() {
+// Reserve an ephemeral port for the mock API. Only patch its number in a
+// disposable bundle. Never contact an existing Tempo instance during this test.
+async function mockBundle(port) {
+  const root = await mkdtemp(resolve(tmpdir(), 'tempo-chromium-'));
+  const files = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    if (!entry.isFile() || !/\.(js|mjs|json|css|html|png)$/.test(entry.name)) continue;
+    const data = await readFile(resolve(dir, entry.name));
+    const output = resolve(root, entry.name);
+    files.push(output);
+    await writeFile(output, /\.m?js$/.test(entry.name) ?
+      data.toString().replaceAll('38765', String(port)) : data);
+  }
+  return {
+    root,
+    async dispose() {
+      for (const path of files) await unlink(path);
+      await rmdir(root);
+    },
+  };
+}
+
+async function launch(bundle = dir) {
   const context = await chromium.launchPersistentContext('', {
     channel: 'chromium', headless: true, locale: 'en-US', viewport: { width: 820, height: 610 },
-    args: ['--disable-extensions-except=' + dir, '--load-extension=' + dir],
+    args: ['--disable-extensions-except=' + bundle, '--load-extension=' + bundle],
   });
   context.setDefaultTimeout(6000);
   context.on('weberror', err => console.error(err.error()));
@@ -46,4 +70,13 @@ async function launch() {
   return context;
 }
 
-module.exports = { launch, origin, until };
+async function servicePage(context, url) {
+  const page = await context.newPage();
+  await page.goto(url);
+  // Playwright ordinarily makes every tab report focus simultaneously.
+  const session = await context.newCDPSession(page);
+  await session.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+  return page;
+}
+
+module.exports = { launch, origin, until, mockBundle, servicePage };

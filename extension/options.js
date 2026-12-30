@@ -2,8 +2,8 @@ import { DEFAULT_ORIGIN, dashboard, isDashboard, parseOrigin, permission } from 
 
 const ru = navigator.language.startsWith('ru');
 const text = ru ? {
-  title: 'Просмотр YouTube',
-  info: 'Лимит общий для всех устройств. Учитывается и воспроизведение в фоне.',
+  title: 'Общий лимит на день',
+  info: 'Выберите YouTube, Instagram и TikTok в Tempo. В общий лимит входят просмотр сайтов и фоновое воспроизведение на всех устройствах.',
   open: 'Открыть Tempo',
   manual: 'Подключить вручную',
   origin: 'Адрес сервера',

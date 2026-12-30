@@ -1,5 +1,8 @@
 <resources>
     <string name="open_settings">Разрешите Tempo доступ к уведомлениям в настройках телефона.</string>
-    <string name="limit_reached">Tempo · Лимит YouTube на сегодня исчерпан. В Tempo можно временно снять ограничение.</string>
-    <string name="offline">Tempo · Воспроизведение остановлено. Проверьте подключение к серверу и повторите попытку.</string>
+    <string name="limit_reached">Tempo · Лимит на сегодня исчерпан. В Tempo можно временно снять ограничение.</string>
+    <string name="offline">Tempo · Сервер недоступен. Проверьте подключение и повторите попытку.</string>
+    <string name="guard_label">Tempo · Ограничения приложений</string>
+    <string name="guard_description">Tempo определяет открытое приложение и распознаёт полноэкранные Shorts и Reels по идентификаторам элементов. Сервис передаёт серверу сигнал активности и возвращает на главный экран при исчерпании лимита или потере связи. Сообщения и вводимый текст не читаются. Отключить сервис можно здесь в любой момент.</string>
+    <string name="open_accessibility">В настройках откройте «Специальные возможности» и выберите Tempo.</string>
 </resources>

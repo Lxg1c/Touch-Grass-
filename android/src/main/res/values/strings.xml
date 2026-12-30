@@ -1,5 +1,8 @@
 <resources>
     <string name="open_settings">Open Settings and enable notification access for Tempo.</string>
-    <string name="limit_reached">Tempo · You’ve used your daily YouTube time. Open Tempo for a break.</string>
-    <string name="offline">Tempo · Playback paused. Reconnect to your host and try again.</string>
+    <string name="limit_reached">Tempo · Daily limit reached. Open Tempo for a temporary break.</string>
+    <string name="offline">Tempo · Cannot reach the host. Check the connection and try again.</string>
+    <string name="guard_label">Tempo · App limits</string>
+    <string name="guard_description">Tempo checks the foreground app and identifies full-screen Shorts and Reels by view ID. It sends a usage timer to your host and takes you Home at the limit or if the host becomes unreachable. It does not read messages or typed text. Turn this service off here at any time.</string>
+    <string name="open_accessibility">Open Accessibility in Settings and select Tempo.</string>
 </resources>

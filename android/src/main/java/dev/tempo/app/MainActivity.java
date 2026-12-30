@@ -1,6 +1,7 @@
 package dev.tempo.app;
 
 import android.annotation.SuppressLint;
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
@@ -9,8 +10,10 @@ import android.content.Intent;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.WindowInsets;
+import android.view.accessibility.AccessibilityManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -21,6 +24,7 @@ import android.widget.Toast;
 
 import org.json.JSONObject;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -104,6 +108,16 @@ public final class MainActivity extends Activity {
         return false;
     }
 
+    private boolean hasGuardAccess() {
+        AccessibilityManager manager = getSystemService(AccessibilityManager.class);
+        for (AccessibilityServiceInfo info :
+                manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
+            ComponentName name = ComponentName.unflattenFromString(info.getId());
+            if (new ComponentName(this, AppGuard.class).equals(name)) return true;
+        }
+        return false;
+    }
+
     private static String quote(String text) {
         return JSONObject.quote(text).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
     }
@@ -125,6 +139,7 @@ public final class MainActivity extends Activity {
             status.put("origin", endpoint != null ? endpoint.origin : "");
             status.put("deviceId", pairing.deviceId);
             status.put("permission", hasListenerAccess());
+            status.put("accessibility", hasGuardAccess());
             return new JSONObject(status).toString();
         }
 
@@ -144,6 +159,22 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String launchableApps() {
+            return new AppPicker(MainActivity.this).list();
+        }
+
+        @JavascriptInterface
+        public void openAccessibility() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                } catch (ActivityNotFoundException | SecurityException unavailable) {
+                    Toast.makeText(MainActivity.this, R.string.open_accessibility, Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void openSettings() {
             runOnUiThread(() -> {
                 try {
@@ -156,7 +187,8 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface
         public void request(String id, String method, String path, String body) {
-            if (!Endpoint.allows(method, path) || (body != null && body.length() > 4096)) {
+            if (!Endpoint.allows(method, path)
+                    || (body != null && body.getBytes(StandardCharsets.UTF_8).length > 4096)) {
                 reply(id, Api.Result.error(400, "Invalid request."));
                 return;
             }
@@ -166,7 +198,12 @@ public final class MainActivity extends Activity {
                     reply(id, Api.Result.error(409, "Pairing changed."));
                     return;
                 }
-                reply(id, Api.request(endpoint, method, path, body == null ? "" : body));
+                long started = SystemClock.elapsedRealtimeNanos();
+                Api.Result result = Api.request(endpoint, method, path, body == null ? "" : body);
+                if (!"/api/usb".equals(path)) {
+                    runOnUiThread(() -> UsageMonitor.get(MainActivity.this).receive(endpoint, result, started));
+                }
+                reply(id, result);
             });
         }
     }
