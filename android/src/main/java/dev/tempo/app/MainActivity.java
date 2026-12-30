@@ -256,6 +256,11 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String selectedAppLabel(String id) {
+            return AppPicker.selectedLabel(MainActivity.this, pairing, id);
+        }
+
+        @JavascriptInterface
         public void openStudy() {
             runOnUiThread(() -> {
                 if (!isFinishing() && !isDestroyed()) SystemAccess.study(MainActivity.this);

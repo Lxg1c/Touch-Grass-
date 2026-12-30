@@ -42,7 +42,7 @@ final class Endpoint {
 
     static boolean allows(String method, String path, String body) {
         if (!allows(method, path)) return false;
-        int limit = "/api/rules".equals(path) ? 16_384 : 4096;
+        int limit = "/api/rules".equals(path) ? 32_768 : 4096;
         return body == null || (body.length() <= limit && body.getBytes(StandardCharsets.UTF_8).length <= limit);
     }
 

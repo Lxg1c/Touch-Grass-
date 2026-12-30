@@ -1,6 +1,6 @@
 //! Native website protection. A URL is used for one observation and never
 //! crosses the API, persists to disk, or becomes a device label.
-use crate::budget::Rules;
+use crate::budget::{Rules, Snapshot};
 use std::{
     collections::BTreeMap,
     time::{Duration, Instant},
@@ -16,6 +16,21 @@ pub enum Site {
 }
 
 impl Site {
+    fn service(self) -> &'static str {
+        match self {
+            Self::Youtube | Self::Shorts => "youtube",
+            Self::Instagram | Self::Reels => "instagram",
+            Self::Tiktok => "tiktok",
+        }
+    }
+
+    pub fn blocked(self, state: &Snapshot) -> bool {
+        state
+            .app_timers
+            .get(self.service())
+            .map_or(state.blocked, |timer| timer.blocked)
+    }
+
     pub fn forced(self, r: &Rules) -> bool {
         match self {
             Self::Youtube => r.youtube == "always",
@@ -110,6 +125,7 @@ pub struct Monitor {
 #[derive(Default)]
 pub(crate) struct Activity {
     timed: bool,
+    separate: Vec<String>,
     forced: bool,
 }
 
@@ -118,7 +134,13 @@ impl Activity {
         if site.forced(r) {
             self.forced = true;
         } else if site.applies(r) {
-            self.timed = true;
+            if r.app_limits.contains_key(site.service()) {
+                if !self.separate.iter().any(|key| key == site.service()) {
+                    self.separate.push(site.service().into());
+                }
+            } else {
+                self.timed = true;
+            }
         }
     }
 
@@ -128,6 +150,8 @@ impl Activity {
         }
         Sample {
             active: self.timed && !r.always,
+            active_apps: self.separate,
+            site,
             force_page: site.is_some_and(|s| s.forced(r)),
             enforce: self.forced || (self.timed && r.always),
             ..Default::default()
@@ -138,6 +162,8 @@ impl Activity {
 #[derive(Default)]
 pub struct Sample {
     pub active: bool,
+    pub active_apps: Vec<String>,
+    site: Option<Site>,
     force_page: bool,
     enforce: bool,
     #[cfg(windows)]
@@ -179,6 +205,8 @@ impl Monitor {
         let mut sample = playing.sample(watched.map(|(site, _)| *site), r);
         sample.timed_document = watched.is_some();
         if let Some((site, d)) = &doc {
+            // A timed section can be embedded in an unrestricted page.
+            sample.site = Some(*site);
             sample.permanent_cards = match site {
                 Site::Youtube => r.block_shorts,
                 Site::Instagram => r.block_reels,
@@ -203,7 +231,10 @@ impl Monitor {
         Sample::default()
     }
 
-    pub fn enforce(&mut self, sample: Sample, blocked: bool) {
+    pub fn enforce(&mut self, sample: Sample, state: Option<&Snapshot>) {
+        let blocked = sample
+            .site
+            .is_some_and(|site| state.is_some_and(|s| site.blocked(s)));
         #[cfg(windows)]
         {
             self.covered = true;
@@ -219,9 +250,7 @@ impl Monitor {
                     self.cover.update(None);
                 }
             }
-            if blocked || sample.needs_enforcement() {
-                self.media.pause(blocked);
-            }
+            self.media.pause(state);
         }
         #[cfg(target_os = "macos")]
         if let Some(url) = sample.url.as_ref().filter(|_| sample.block_page(blocked)) {
@@ -269,6 +298,21 @@ mod tests {
             Some(Site::Instagram)
         );
     }
+    #[test]
+    fn concurrent_streams_share_only_the_selected_service_timer() {
+        let mut r = Rules::default();
+        r.app_limits.insert("youtube".into(), 300);
+        let mut playing = Activity::default();
+        playing.observe(Site::Youtube, &r);
+        playing.observe(Site::Shorts, &r);
+        let sample = playing.sample(Some(Site::Instagram), &r);
+        assert!(sample.active);
+        assert_eq!(sample.active_apps, ["youtube"]);
+        let sample = Activity::default().sample(Some(Site::Youtube), &r);
+        assert!(!sample.active);
+        assert_eq!(sample.active_apps, ["youtube"]);
+    }
+
     #[test]
     fn selected_sections_only() {
         let r = Rules {

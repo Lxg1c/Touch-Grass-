@@ -39,6 +39,10 @@
             <span id="used"></span>
           </div>
         </div>
+        <div id="appTimers" hidden>
+          <div class="row"><strong data-text="independent">Site timers</strong><span data-text="left">Remaining today</span></div>
+          <dl></dl>
+        </div>
         <p id="issue" role="status" hidden></p>
         <div id="controls" hidden>
           <div id="presets">
@@ -79,45 +83,103 @@
             <span id="noSites" data-text="noSites" hidden>No sites selected</span>
           </summary>
           <div class="services">
-            <div>
-              <label class="field">
-                <span class="site"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3Z"/></svg>YouTube</span>
-                <select id="youtube" aria-describedby="youtubeHint">
-                  <option value="off" data-text="off">No limit</option>
-                  <option value="block_shorts" data-text="denyShorts">Block only Shorts</option>
-                  <option value="all" data-text="all">Time entire site</option>
-                  <option value="all_no_shorts" data-text="withoutShorts">Timer without Shorts</option>
-                  <option value="shorts" data-text="shorts">Time only Shorts</option>
-                  <option value="always" data-text="denyApp">Always block site</option>
-                </select>
-              </label>
+            <fieldset>
+              <legend><span class="site"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3Z"/></svg>YouTube</span></legend>
+              <div class="scope">
+                <label>
+                  <span data-text="wholeSite">Whole site</span>
+                  <select id="youtube" aria-describedby="youtubeHint">
+                    <option value="off" data-text="off">No limit</option>
+                    <option value="all" data-text="daily">Daily timer</option>
+                    <option value="always" data-text="block">Block</option>
+                  </select>
+                </label>
+                <label>
+                  <span>Shorts</span>
+                  <select id="shorts" aria-describedby="youtubeHint">
+                    <option value="off" data-text="off">No limit</option>
+                    <option value="all" data-text="daily">Daily timer</option>
+                    <option value="always" data-text="block">Block</option>
+                  </select>
+                </label>
+              </div>
+              <div class="scope timing" hidden>
+                <label>
+                  <span data-text="time">Time</span>
+                  <select id="youtubeTime">
+                    <option value="shared" data-text="shared">Shared</option>
+                    <option value="custom" data-text="custom">Custom</option>
+                  </select>
+                </label>
+                <label hidden>
+                  <span data-text="minutes">Minutes per day</span>
+                  <input id="youtubeMinutes" type="number" inputmode="numeric" min="1" max="1440" step="1" required disabled>
+                </label>
+              </div>
               <p id="youtubeHint" aria-live="polite"></p>
-            </div>
-            <div>
-              <label class="field">
-                <span class="site"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.25"/><circle cx="17.5" cy="6.5" r=".55"/></svg>Instagram</span>
-                <select id="instagram" aria-describedby="instagramHint">
-                  <option value="off" data-text="off">No limit</option>
-                  <option value="block_reels" data-text="denyReels">Block only Reels</option>
-                  <option value="all" data-text="all">Time entire site</option>
-                  <option value="all_no_reels" data-text="withoutReels">Timer without Reels</option>
-                  <option value="reels" data-text="reels">Time only Reels</option>
-                  <option value="always" data-text="denyApp">Always block site</option>
-                </select>
-              </label>
+            </fieldset>
+            <fieldset>
+              <legend><span class="site"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.25"/><circle cx="17.5" cy="6.5" r=".55"/></svg>Instagram</span></legend>
+              <div class="scope">
+                <label>
+                  <span data-text="wholeSite">Whole site</span>
+                  <select id="instagram" aria-describedby="instagramHint">
+                    <option value="off" data-text="off">No limit</option>
+                    <option value="all" data-text="daily">Daily timer</option>
+                    <option value="always" data-text="block">Block</option>
+                  </select>
+                </label>
+                <label>
+                  <span>Reels</span>
+                  <select id="reels" aria-describedby="instagramHint">
+                    <option value="off" data-text="off">No limit</option>
+                    <option value="all" data-text="daily">Daily timer</option>
+                    <option value="always" data-text="block">Block</option>
+                  </select>
+                </label>
+              </div>
+              <div class="scope timing" hidden>
+                <label>
+                  <span data-text="time">Time</span>
+                  <select id="instagramTime">
+                    <option value="shared" data-text="shared">Shared</option>
+                    <option value="custom" data-text="custom">Custom</option>
+                  </select>
+                </label>
+                <label hidden>
+                  <span data-text="minutes">Minutes per day</span>
+                  <input id="instagramMinutes" type="number" inputmode="numeric" min="1" max="1440" step="1" required disabled>
+                </label>
+              </div>
               <p id="instagramHint" aria-live="polite"></p>
-            </div>
-            <div>
-              <label class="field">
-                <span class="site"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3h3c.4 3 2 4.5 5 5v3a9 9 0 0 1-5-1.6v6A6 6 0 1 1 10 9v3a3 3 0 1 0 3 3Z"/></svg>TikTok</span>
-                <select id="tiktok" aria-describedby="tiktokHint">
-                  <option value="off" data-text="off">No limit</option>
-                  <option value="all" data-text="all">Time entire site</option>
-                  <option value="always" data-text="denyApp">Always block site</option>
-                </select>
-              </label>
+            </fieldset>
+            <fieldset>
+              <legend><span class="site"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3h3c.4 3 2 4.5 5 5v3a9 9 0 0 1-5-1.6v6A6 6 0 1 1 10 9v3a3 3 0 1 0 3 3Z"/></svg>TikTok</span></legend>
+              <div class="scope">
+                <label>
+                  <span data-text="wholeSite">Whole site</span>
+                  <select id="tiktok" aria-describedby="tiktokHint">
+                    <option value="off" data-text="off">No limit</option>
+                    <option value="all" data-text="daily">Daily timer</option>
+                    <option value="always" data-text="block">Block</option>
+                  </select>
+                </label>
+              </div>
+              <div class="scope timing" hidden>
+                <label>
+                  <span data-text="time">Time</span>
+                  <select id="tiktokTime">
+                    <option value="shared" data-text="shared">Shared</option>
+                    <option value="custom" data-text="custom">Custom</option>
+                  </select>
+                </label>
+                <label hidden>
+                  <span data-text="minutes">Minutes per day</span>
+                  <input id="tiktokMinutes" type="number" inputmode="numeric" min="1" max="1440" step="1" required disabled>
+                </label>
+              </div>
               <p id="tiktokHint" aria-live="polite"></p>
-            </div>
+            </fieldset>
           </div>
         </details>
         <div class="save-row">

@@ -69,9 +69,10 @@ public final class AppGuard extends AccessibilityService {
             this.site = site;
         }
 
-        AppRules.Mode action(AppRules rules, boolean blocked) {
-            return site != null ? ChromeSite.action(rules, id, site, blocked)
-                    : rules.restriction(id, screen, blocked);
+        AppRules.Mode action(AppRules rules, UsageMonitor monitor) {
+            return site != null ? ChromeSite.action(rules, id, site,
+                    monitor.blockedNow(id), monitor.blockedNow(site.service))
+                    : rules.restriction(id, screen, monitor.blockedNow(id));
         }
 
         boolean feed() {
@@ -180,10 +181,9 @@ public final class AppGuard extends AccessibilityService {
                 && !getSystemService(KeyguardManager.class).isKeyguardLocked();
     }
 
-    boolean active() {
-        if (matching == null) return false;
-        return matching.site != null ? ChromeSite.charge(rules, matching.id, matching.site)
-                : rules.charge(matching.id, matching.screen);
+    AppRules.Usage usage(boolean media) {
+        return matching == null ? rules.usage(null, AppRules.Mode.OFF, null, media)
+                : rules.usage(matching.id, matching.screen, matching.site, media);
     }
 
     private void inspect() {
@@ -192,12 +192,12 @@ public final class AppGuard extends AccessibilityService {
         Match current = matchForeground();
         if (!tabConfirmed) tab.clear();
         boolean changed = current == null ? matching != null : !current.sameScreen(matching);
-        boolean wasActive = active();
-        matching = current;
         if (changed) {
+            AppRules.Usage before = usage(false);
+            matching = current;
             cancelExit();
-            if (wasActive != active()) monitor.foregroundChanged();
-        }
+            if (!before.sameAs(usage(false))) monitor.foregroundChanged();
+        } else matching = current;
         enforce();
         nextScan = SystemClock.uptimeMillis() + (cover.visible() ? 32 : 60);
         // A warm launch can produce no window event at all. Keep a low-rate local
@@ -205,7 +205,7 @@ public final class AppGuard extends AccessibilityService {
         if (!selected.isEmpty() && interactive()) {
             long delay = tab.visible() || cover.visible() ? 110
                     : SystemClock.uptimeMillis() < launchUntil ? 80
-                    : current != null ? 500 : monitor.blockedNow() ? 320 : 1000;
+                    : current != null ? 500 : monitor.anyBlocked() ? 320 : 1000;
             main.postDelayed(scan, delay);
         }
     }
@@ -244,7 +244,8 @@ public final class AppGuard extends AccessibilityService {
                 ChromeSite site = browserSite(root, id);
                 // A hidden or focused bar drops the sample without rearming Back.
                 navigation.observe(id, site == null
-                        || ChromeSite.action(rules, id, site, monitor.blockedNow()) == AppRules.Mode.PAGE);
+                        || ChromeSite.action(rules, id, site, monitor.blockedNow(id),
+                        monitor.blockedNow(site.service)) == AppRules.Mode.PAGE);
                 if (site != null && site.applies(rules)) {
                     return new Match(id, window, AppRules.Mode.ALL, Collections.emptyList(), site);
                 }
@@ -257,7 +258,7 @@ public final class AppGuard extends AccessibilityService {
                     navigation.observe(id, true);
                     return new Match(id, window, viewer);
                 }
-                if (rules.restriction(id, viewer, monitor.blockedNow()) == viewer) {
+                if (rules.restriction(id, viewer, monitor.blockedNow(id)) == viewer) {
                     Rect target = TabLock.find(root, id);
                     if (target != null) {
                         tab.show(window, target, id, () -> {
@@ -370,7 +371,7 @@ public final class AppGuard extends AccessibilityService {
 
     void enforce() {
         AppRules.Mode action = monitor == null || matching == null ? AppRules.Mode.OFF
-                : matching.action(rules, monitor.blockedNow());
+                : matching.action(rules, monitor);
         if (pending != null && pendingAction != action) cancelExit();
         if (action == AppRules.Mode.REELS && matching.feed()) {
             cover.show(matching.areas);
@@ -390,7 +391,7 @@ public final class AppGuard extends AccessibilityService {
         Match expected = pending;
         pending = null;
         if (monitor == null || expected == null || !expected.sameScreen(matching)) return;
-        if (pendingAction != expected.action(rules, monitor.blockedNow())) return;
+        if (pendingAction != expected.action(rules, monitor)) return;
         if (!new AppPicker(this).allowed(expected.id)) return;
         boolean home = pendingAction == AppRules.Mode.ALL;
         if (home && AppRules.YOUTUBE.equals(expected.id) && monitor.youtubePlaying()) return;
@@ -398,7 +399,7 @@ public final class AppGuard extends AccessibilityService {
         // The second inspection must independently confirm a visible restricted
         // address in the same foreground window. Never reuse a previous URL.
         if (pendingAction == AppRules.Mode.PAGE && (!monitor.browserGuard(expected.id) || current == null
-                || current.site == null || current.action(rules, monitor.blockedNow()) != pendingAction)) return;
+                || current.site == null || current.action(rules, monitor) != pendingAction)) return;
         if (!expected.sameScreen(current) || !navigation.claim(expected.id, pendingAction,
                 SystemClock.elapsedRealtime())) return;
         // Never repeat Home on the same visit, even if Android rejected the

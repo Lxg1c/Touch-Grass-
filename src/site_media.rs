@@ -1,7 +1,7 @@
 //! Match a browser media session only after seeing the corresponding limited
 //! document in front. Keep a process-local fingerprint, never a title or URL.
 use crate::{
-    budget::Rules,
+    budget::{Rules, Snapshot},
     sites::{Activity, Extensions, Site},
     sites_windows::Document,
 };
@@ -37,7 +37,7 @@ impl Drop for Apartment {
 pub struct Media {
     hashes: RandomState,
     known: Vec<(&'static str, Site, u64)>,
-    matched: Vec<(Session, u64, bool)>,
+    matched: Vec<(Session, u64, Site, bool)>,
 }
 
 fn source(id: &str) -> Option<&'static str> {
@@ -166,7 +166,7 @@ impl Media {
                 next.push((browser, site, id));
                 if playing(&session) {
                     activity.observe(site, r);
-                    self.matched.push((session, id, site.forced(r)));
+                    self.matched.push((session, id, site, site.forced(r)));
                 }
             }
         }
@@ -174,15 +174,15 @@ impl Media {
         activity
     }
 
-    pub fn pause(&mut self, budget_blocked: bool) {
+    pub fn pause(&mut self, state: Option<&Snapshot>) {
         if self.matched.is_empty() {
             return;
         }
         let Some(_apt) = Apartment::start() else {
             return;
         };
-        for (session, key, forced) in self.matched.drain(..) {
-            if !forced && !budget_blocked {
+        for (session, key, site, forced) in self.matched.drain(..) {
+            if !forced && !state.is_some_and(|s| site.blocked(s)) {
                 continue;
             }
             if playing(&session) && title(&session).is_some_and(|t| self.hashes.hash_one(&t) == key)

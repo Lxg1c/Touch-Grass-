@@ -12,6 +12,7 @@ use chrono::Local;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
+    collections::BTreeMap,
     fs,
     io::{self, Write},
     path::PathBuf,
@@ -209,6 +210,10 @@ async fn limit(State(s): State<Shared>, Json(p): Json<Limit>) -> Result<Json<Sna
 async fn pulse(State(s): State<Shared>, Json(p): Json<Pulse>) -> Result<Json<Snapshot>, Code> {
     if p.device_id.is_empty()
         || p.device_id == "desktop-local"
+        || p.active_apps.len() > 67
+        || p.active_apps
+            .iter()
+            .any(|key| key.len() > 200 || key.contains(':'))
         || p.device_id.len() > 96
         || p.name.trim().is_empty()
         || p.name.len() > 128
@@ -261,6 +266,18 @@ async fn rules(
                 return Err(Code::BAD_REQUEST);
             }
         }
+        // A legacy editor can still change modes. Keep independent clocks
+        // wherever the corresponding service still consumes time.
+        if payload.get("app_limits").is_none() {
+            for (key, &seconds) in &b.rules.app_limits {
+                if input.can_time(key) {
+                    input.app_limits.insert(key.clone(), seconds);
+                }
+            }
+        }
+        if !input.valid() {
+            return Err(Code::BAD_REQUEST);
+        }
         b.rules = input;
         Ok(())
     })
@@ -271,7 +288,8 @@ async fn desktop_apps(State(s): State<Shared>) -> Json<Value> {
     let available = sites::available();
     let b = s.budget.lock().await;
     Json(
-        json!({"os": std::env::consts::OS,"apps":b.desktop_apps,"blocked_apps":b.blocked_desktop_apps,"sites":b.native_sites,"available":available}),
+        json!({"os": std::env::consts::OS,"apps":b.desktop_apps,"blocked_apps":b.blocked_desktop_apps,
+            "app_limits":b.desktop_limits,"app_timers":b.desktop_timers(),"sites":b.native_sites,"available":available}),
     )
 }
 
@@ -279,6 +297,7 @@ async fn desktop_apps(State(s): State<Shared>) -> Json<Value> {
 struct DesktopApps {
     apps: Vec<String>,
     blocked_apps: Option<Vec<String>>,
+    app_limits: Option<BTreeMap<String, i64>>,
     sites: Option<bool>,
 }
 
@@ -312,6 +331,17 @@ async fn select_desktop_apps(
             if input.apps.len() + b.blocked_desktop_apps.len() > 64 {
                 return Err(Code::BAD_REQUEST);
             }
+        }
+        if let Some(limits) = input.app_limits {
+            if limits
+                .iter()
+                .any(|(key, limit)| !input.apps.contains(key) || !(60..=86400).contains(limit))
+            {
+                return Err(Code::BAD_REQUEST);
+            }
+            b.desktop_limits = limits;
+        } else {
+            b.desktop_limits.retain(|name, _| input.apps.contains(name));
         }
         b.desktop_apps = input.apps;
         if let Some(value) = input.sites {
@@ -377,7 +407,10 @@ pub async fn watch_apps(s: Shared) {
             continue;
         };
         monitor = next;
-        let active = matches!(target, Some((false, _))) || sample.active;
+        let desktop = target
+            .as_ref()
+            .and_then(|(permanent, name)| (!permanent).then_some(name));
+        let active = desktop.is_some() || sample.active || !sample.active_apps.is_empty();
         let forced = matches!(target, Some((true, _))) || sample.needs_enforcement();
         if !active && !previous && !forced {
             continue;
@@ -385,10 +418,20 @@ pub async fn watch_apps(s: Shared) {
         let response = s
             .apply(|b| {
                 if active || previous {
+                    let mut active_apps = sample.active_apps.clone();
+                    let mut shared = sample.active;
+                    if let Some(name) = desktop.filter(|name| b.desktop_apps.contains(name)) {
+                        if b.desktop_limits.contains_key(name) {
+                            active_apps.push(format!("desktop:{name}"));
+                        } else {
+                            shared = true;
+                        }
+                    }
                     b.pulse(Pulse {
                         device_id: "desktop-local".into(),
                         name: if cfg!(windows) { "Windows" } else { "macOS" }.into(),
-                        active,
+                        active: shared,
+                        active_apps,
                     });
                 }
                 Ok(())
@@ -402,9 +445,9 @@ pub async fn watch_apps(s: Shared) {
             };
             monitor = tokio::task::spawn_blocking(move || {
                 if still_selected {
-                    m.enforce(sample, blocked);
+                    m.enforce(sample, response.as_deref().ok());
                 } else {
-                    m.enforce(sites::Sample::default(), false);
+                    m.enforce(sites::Sample::default(), None);
                 }
                 m
             })
@@ -414,6 +457,10 @@ pub async fn watch_apps(s: Shared) {
         if let Some((_, name)) = target {
             let hide = {
                 let b = s.budget.lock().await;
+                let blocked = b
+                    .desktop_timers()
+                    .get(&name)
+                    .map_or(blocked, |timer| timer.blocked);
                 b.blocked_desktop_apps.contains(&name)
                     || (blocked && b.desktop_apps.contains(&name))
             };
@@ -436,7 +483,7 @@ fn api(s: &Shared) -> Router<Shared> {
         .route("/api/pause", post(pause))
         .route(
             "/api/rules",
-            post(rules).layer(DefaultBodyLimit::max(16384)),
+            post(rules).layer(DefaultBodyLimit::max(32768)),
         )
         .route("/api/pulse", post(pulse))
         .route_layer(middleware::from_fn_with_state(s.clone(), authorized))
@@ -457,7 +504,7 @@ pub fn desktop(s: Shared) -> Router {
     let arm = Router::new()
         .route("/api/pair", post(arm_usb))
         .route("/api/desktop", get(desktop_apps).post(select_desktop_apps))
-        .layer(DefaultBodyLimit::max(16384))
+        .layer(DefaultBodyLimit::max(32768))
         .route_layer(middleware::from_fn_with_state(s.clone(), authorized));
     api(&s)
         .merge(arm)
@@ -505,4 +552,62 @@ pub fn desktop(s: Shared) -> Router {
         .layer(axum::Extension(DesktopRequest))
         .layer(middleware::from_fn(local_only))
         .with_state(s)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn separate_clocks_survive_legacy_edits_and_ignore_exhausted_shared_time() {
+        let dir = tempfile::tempdir().unwrap();
+        let server = Server::load(dir.path().into()).unwrap();
+        let host = State(server.clone());
+        let legacy = json!({"youtube":"all","instagram":"reels","tiktok":"off","apps":[]});
+        let mut edit = legacy.clone();
+        edit["app_limits"] = json!({"youtube":1800,"instagram":300});
+        edit["block_shorts"] = json!(true);
+        let _ = rules(host.clone(), Json(edit)).await.unwrap();
+        let _ = limit(
+            host.clone(),
+            Json(Limit {
+                limit_seconds: 60,
+                always: Some(true),
+            }),
+        )
+        .await
+        .unwrap();
+        let state = rules(host.clone(), Json(legacy.clone())).await.unwrap();
+        assert!(state.blocked && state.rules.block_shorts);
+        assert!(!sites::Site::Youtube.blocked(&state));
+        assert!(sites::Site::Shorts.forced(&state.rules));
+        assert_eq!(state.app_timers["instagram"].remaining_seconds, 300);
+        let input = |key: &str| {
+            Json(Pulse {
+                device_id: "phone".into(),
+                name: "Phone".into(),
+                active: false,
+                active_apps: vec![key.into()],
+            })
+        };
+        assert!(
+            pulse(host.clone(), input("desktop:private.exe"))
+                .await
+                .is_err()
+        );
+        let _ = pulse(host.clone(), input("youtube")).await.unwrap();
+        let snapshot = Server::load(dir.path().into())
+            .unwrap()
+            .budget
+            .lock()
+            .await
+            .snapshot();
+        assert_eq!(snapshot.app_timers["youtube"].limit_seconds, 1800);
+        let mut edit = legacy.clone();
+        edit["app_limits"] = json!({"tiktok":3600});
+        assert!(rules(host.clone(), Json(edit)).await.is_err());
+        let mut edit = legacy;
+        edit["app_limits"] = json!({});
+        assert!(rules(host, Json(edit)).await.unwrap().app_timers.is_empty());
+    }
 }

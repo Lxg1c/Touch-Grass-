@@ -55,7 +55,41 @@ async function api(config, endpoint, body, browser) {
 
 export async function request(config, body, browser) {
   const state = await api(config, body ? '/api/pulse' : '/api/state', body, browser);
-  return { status: state.blocked ? 'limit' : 'ok', rules: webRules(state.rules) };
+  return decision(state);
+}
+
+export const services = ['youtube', 'instagram', 'tiktok'];
+export const validLimit = seconds => Number.isInteger(seconds) && seconds >= 1 && seconds <= 86400;
+
+// Keep counters in the worker. Per-page decisions only need a yes/no answer.
+export function decision(state) {
+  const rules = webRules(state.rules);
+  const result = { status: state.blocked ? 'limit' : 'ok', rules };
+  if (rules.app_limits) {
+    result.appBlocked = {};
+    for (const site of Object.keys(rules.app_limits)) {
+      const blocked = state.app_timers?.[site]?.blocked;
+      if (typeof blocked === 'boolean') result.appBlocked[site] = blocked;
+    }
+  }
+  return result;
+}
+
+export function forSite(result, site) {
+  if (!result?.rules?.app_limits) return result;
+  const { appBlocked, ...page } = result;
+  if (!page.rules.app_limits[site]) return page;
+  page.rules = { ...page.rules, always: false };
+  if (page.status === 'ok' || page.status === 'limit') {
+    const blocked = appBlocked?.[site];
+    page.status = blocked === undefined ? 'network' : blocked ? 'limit' : 'ok';
+  }
+  return page;
+}
+
+export function activity(sites, rules) {
+  const apps = sites.filter(site => rules?.app_limits?.[site]);
+  return { active: sites.length > apps.length, ...(apps.length && { active_apps: apps }) };
 }
 
 // Keep phone app lists and device details inside the worker. Hosts predating
@@ -69,6 +103,8 @@ export function webRules(rules) {
     if (section && value === section) return fixed === true ? 'off' : section;
     return 'all';
   }
+  const limits = Object.fromEntries(services.filter(site => validLimit(rules.app_limits?.[site]))
+    .map(site => [site, rules.app_limits[site]]));
   return {
     youtube: mode(rules.youtube, 'shorts', rules.block_shorts),
     instagram: mode(rules.instagram, 'reels', rules.block_reels),
@@ -76,6 +112,7 @@ export function webRules(rules) {
     block_shorts: rules.block_shorts === true,
     block_reels: rules.block_reels === true,
     always: rules.always === true,
+    ...(Object.keys(limits).length && { app_limits: limits }),
   };
 }
 

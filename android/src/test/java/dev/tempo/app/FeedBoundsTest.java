@@ -56,13 +56,13 @@ public class FeedBoundsTest {
 
     @Test public void breakCancelsCachedBlockAndOldDecisionsExpire() {
         BlockCache cache = new BlockCache();
-        assertFalse(cache.blocked(0));
-        cache.update(true, 1000);
-        assertTrue(cache.blocked(1500));
-        cache.update(false, 1600);
-        assertFalse(cache.blocked(1600));
-        cache.update(true, 1800);
-        assertFalse(cache.blocked(5800));
+        assertFalse(cache.blocked(null, 0));
+        cache.update(true, Collections.emptySet(), 1000);
+        assertTrue(cache.blocked(null, 1500));
+        cache.update(false, Collections.emptySet(), 1600);
+        assertFalse(cache.blocked(null, 1600));
+        cache.update(true, Collections.emptySet(), 1800);
+        assertFalse(cache.blocked(null, 5800));
     }
 
     @Test public void alwaysDoesNotEnableExcludedAppsOrOverrideHostPause() {

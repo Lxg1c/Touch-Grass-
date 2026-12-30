@@ -32,19 +32,19 @@ enum ChromeSite {
         return false;
     }
 
-    static boolean charge(AppRules rules, String browser, ChromeSite site) {
-        if (rules.mode(browser) == Mode.ALWAYS) return false;
-        if (rules.charge(browser, Mode.ALL)) return true;
+    static boolean chargePage(AppRules rules, String browser, ChromeSite site) {
+        if (browser == null || rules.mode(browser) == Mode.ALWAYS) return false;
         return BrowserAddress.resource(browser) != null && site != null && site != OTHER
                 && rules.charge(site.service, site.screen)
                 && rules.restriction(site.service, site.screen, false) == Mode.OFF;
     }
 
-    static Mode action(AppRules rules, String browser, ChromeSite site, boolean blocked) {
+    static Mode action(AppRules rules, String browser, ChromeSite site,
+                       boolean browserBlocked, boolean siteBlocked) {
         // An explicitly selected whole-browser limit is independent of page access.
-        if (rules.restriction(browser, Mode.ALL, blocked) == Mode.ALL) return Mode.ALL;
+        if (rules.restriction(browser, Mode.ALL, browserBlocked) == Mode.ALL) return Mode.ALL;
         if (BrowserAddress.resource(browser) != null && site != null && site != OTHER
-                && rules.restriction(site.service, site.screen, blocked) != Mode.OFF) return Mode.PAGE;
+                && rules.restriction(site.service, site.screen, siteBlocked) != Mode.OFF) return Mode.PAGE;
         return Mode.OFF;
     }
 

@@ -225,39 +225,56 @@ i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;bo
 #prefs .full+p{margin-top:1.6rem}
 #limits p{margin:1.5rem 0}
 #choices button{padding:.75rem}
-#panel .rule label{font-size:1rem;color:inherit;margin:0;font-weight:600}
 #panel #ruleBudget{font-size:.94rem;color:var(--mint);margin:0 0 .75rem;font-variant-numeric:tabular-nums}
 #panel #ruleBudget.closed,.rule small.closed{color:var(--amber)}
-.rule small.unlimited{color:var(--mint)}
-.rule.row{display:grid;grid-template-columns:1.55rem 1fr minmax(0,17rem);gap:.5rem .7rem;padding:.92rem 0;border-bottom:1px solid var(--line)}
-.rule svg{width:1.55rem;height:1.55rem}
-.rule small{grid-column:2/-1;line-height:1.42;margin:0}
-#panel .rule select,#panel #pcList select{font-size:.94rem;padding:.58rem .64rem;font-weight:500;min-width:0}
-#panel #pcList select{width:auto;max-width:62%}
 #rules .services{min-width:0;container-type:inline-size}
-@container(max-width:27rem){
-  .rule.row{grid-template-columns:1.55rem minmax(0,1fr)}
-  .rule select,.rule small{grid-column:1/-1}
-}
-
-/* Enhanced service rows. The native selects remain available on older WebViews. */
-.rule.row.withPicker{display:block;padding:0;border:0;margin:.55rem 0}
+.rule{margin:.65rem 0;background:var(--panel);border-radius:1.12rem;padding:.3rem .96rem}
+.rule h3{display:flex;align-items:center;gap:.65rem;font-size:1.07rem;min-height:44px}
+.rule h3 svg{width:1.55rem;height:1.55rem}
+.rule small{line-height:1.42;margin:.3rem 0 .65rem}
+.ruleField,.timeMode,.extraMode{display:flex;align-items:center;gap:.45rem;min-width:0}
+.ruleField+.ruleField,.timeMode{border-top:1px solid var(--line)}
+#panel .ruleField label{flex:1;margin:0}
+#panel .ruleField select{max-width:60%}
 .ruleTrigger{
-  display:grid;grid-template-columns:1.55rem minmax(0,1fr) 1.15rem;gap:.28rem .8rem;
-  width:100%;min-height:48px;align-items:center;text-align:left;overflow-wrap:anywhere;
-  border:1px solid var(--line);border-radius:1.1rem;background:var(--control);padding:1rem;
+  display:flex;gap:.5rem;align-items:center;justify-content:space-between;min-height:46px;
+  padding:.38rem 0;width:100%;text-align:left;background:none;border-radius:.45rem;
+  font-size:.96rem;font-weight:450;line-height:1.28;
 }
-.ruleTrigger .ruleText{display:flex;align-items:baseline;justify-content:space-between;gap:.2rem .7rem;line-height:1.32}
-.ruleTrigger .ruleValue{font-size:.94rem;color:var(--mint);text-align:right}
-.ruleTrigger .ruleChevron{grid-column:3;grid-row:1/3;align-self:center;color:var(--dim);width:1.15rem}
-.ruleTrigger small{grid-column:2;grid-row:2}
-.ruleTrigger small.unlimited{color:var(--dim)}
-.ruleTrigger:active,.ruleTrigger:focus-visible{border-color:var(--mint)}
-@container(max-width:26rem){
-  .ruleTrigger{padding:.87rem;gap:.34rem .68rem}
-  .ruleTrigger>svg:first-child{align-self:start;margin-top:.02rem}
-  .ruleTrigger .ruleText{display:grid}
-  .ruleTrigger .ruleValue{text-align:left}
+.ruleText,.timeMode .grow{color:#d8dcda}
+.ruleTrigger .ruleValue{
+  margin-left:auto;border-radius:.6rem;font-weight:550;font-size:.91rem;white-space:nowrap;
+  padding:.4rem .65rem;background:#2c3030;color:#d4dad6
+}
+.ruleValue[data-mode=all]{color:var(--mint);background:#253a29}
+.ruleValue[data-mode=always]{color:#ffcb8b;background:#3c3023}
+.ruleTrigger .ruleChevron{width:1rem;height:1rem;color:var(--dim)}
+.ruleTrigger:disabled{opacity:.68}
+.ruleTrigger:disabled .ruleChevron{visibility:hidden}
+.timeMode{min-height:50px;flex-wrap:wrap;font-size:.96rem}
+#panel .timeMode select,#panel .extraMode select{
+  width:auto;max-width:100%;font-size:.92rem;padding:.35rem .5rem;font-weight:550;min-width:0;
+  color:var(--mint);border:0;background:transparent
+}
+#panel .extraMode select{background:var(--control);color:var(--text);border-radius:.7rem}
+#panel .timeMode option,#panel .extraMode option{background:var(--control);color:var(--text)}
+.timerInput{display:flex;gap:.35rem;align-items:center;font-size:.89rem;color:var(--dim)}
+#panel .timerInput input[type=number]{background:var(--bg);color:var(--text);padding:.35rem;width:4.7rem;text-align:center;border-radius:.7rem}
+#panel .timerInput input:invalid{border-color:var(--red)}
+#separateTimers h2{margin-bottom:.55rem}
+#separateList{max-height:14rem;overflow:auto}
+.timerReading{display:flex;align-items:baseline;gap:.42rem;padding:.55rem 0;font-variant-numeric:tabular-nums}
+.timerReading+.timerReading{border-top:1px solid var(--line)}
+.timerReading span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.timerReading b{color:var(--mint)}
+.timerReading b.empty{color:var(--amber)}
+@container(max-width:21rem){
+  .rule{padding:.25rem .74rem}
+  .ruleTrigger{gap:.24rem;font-size:.925rem}
+  .ruleTrigger .ruleValue{padding:.38rem .5rem;font-size:.875rem}
+  .timeMode{gap:.15rem}
+  #panel .timeMode select{padding-inline:.26rem}
+  #panel .timerInput input[type=number]{width:4.1rem}
 }
 
 /* Modal rule choices share one selection and the same labels as the selects. */
@@ -335,12 +352,13 @@ html:has(#rulePicker[open]){overflow:hidden}
 #appsPending{padding:.75rem 0}
 #appsPending:has(+ #appList[aria-busy=true]){height:clamp(180px,30vh,380px)}
 #panel #appList label,#pcList .row{padding:.48rem .3rem;margin:0;cursor:pointer;color:inherit;overflow-wrap:anywhere}
-#appList .phoneChoice{display:flex;align-items:center;gap:.45rem;padding:.15rem 0}
-#panel #appList label{display:flex;min-height:44px;gap:.55rem}
-#panel #appList select{width:auto;max-width:65%;padding:.5rem .4rem;font-size:.88rem;cursor:pointer}
-#panel #appList input{width:20px;height:20px;min-height:0;accent-color:var(--mint);flex:none}
-#pcList .row span{flex:1}
-#pcList button{padding:.2rem .8rem;font-size:1.18rem;min-height:36px}
+#appList .phoneChoice,#pcList .row{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;padding:.15rem 0}
+#panel #appList label{display:flex;min-height:44px;gap:.55rem;flex:1 1 7rem}
+#panel #appList input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--mint);flex:none}
+#pcList .row>span{flex:1 1 7rem}
+#pcList button{padding:.2rem .8rem;font-size:1.18rem;min-height:44px}
+.extraMode{flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+.extraMode:has(.timerInput:not([hidden])){flex-basis:100%;order:3;justify-content:space-between}
 #enableApp,#browse,#filter{margin:.65rem 0}
 #saveRules{margin-top:1.3rem}
 #toast{

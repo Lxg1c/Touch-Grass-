@@ -92,6 +92,10 @@
           </button>
           <div id="rulesDrawer" hidden></div>
         </div>
+        <section id="separateTimers" hidden>
+          <h2 data-t="ownTimers"></h2>
+          <div id="separateList"></div>
+        </section>
         <section class="devices-group">
           <div class="row devices-heading">
             <h2 class="grow" data-t="devices"></h2>
@@ -134,35 +138,23 @@
       <form id="rules" hidden>
         <div class="services">
         <p id="ruleBudget" aria-live="polite"></p>
-        <div class="rule row">
-          <svg class="yt"><use href="#yt"/></svg><label class="grow" for="youtube">YouTube</label>
-          <select id="youtube" aria-describedby="youtubeHint">
-            <option value="off" data-t="off"></option>
-            <option value="block_shorts" data-t="denyShorts"></option>
-            <option value="all" data-t="timedApp"></option>
-            <option value="all_no_shorts" data-t="withoutShorts"></option>
-            <option value="shorts" data-t="shortsTimer"></option>
-            <option value="always" data-t="denyApp"></option>
-          </select>
+        <section class="rule" aria-labelledby="youtubeTitle">
+          <h3 id="youtubeTitle"><svg class="yt" aria-hidden="true"><use href="#yt"/></svg>YouTube</h3>
+          <div class="ruleField"><label for="youtube" data-t="wholeApp"></label><select id="youtube"></select></div>
+          <div class="ruleField"><label for="shorts">Shorts</label><select id="shorts"></select></div>
           <small id="youtubeHint" aria-live="polite"></small>
-        </div>
-        <div class="rule row">
-          <svg class="ig"><use href="#ig"/></svg><label class="grow" for="instagram">Instagram</label>
-          <select id="instagram" aria-describedby="instagramHint">
-            <option value="off" data-t="off"></option>
-            <option value="block_reels" data-t="denyReels"></option>
-            <option value="all" data-t="timedApp"></option>
-            <option value="all_no_reels" data-t="withoutReels"></option>
-            <option value="reels" data-t="reelsTimer"></option>
-            <option value="always" data-t="denyApp"></option>
-          </select>
+        </section>
+        <section class="rule" aria-labelledby="instagramTitle">
+          <h3 id="instagramTitle"><svg class="ig" aria-hidden="true"><use href="#ig"/></svg>Instagram</h3>
+          <div class="ruleField"><label for="instagram" data-t="wholeApp"></label><select id="instagram"></select></div>
+          <div class="ruleField"><label for="reels">Reels</label><select id="reels"></select></div>
           <small id="instagramHint" aria-live="polite"></small>
-        </div>
-        <div class="rule row">
-          <svg class="tt"><use href="#tt"/></svg><label class="grow" for="tiktok">TikTok</label>
-          <select id="tiktok" aria-describedby="tiktokHint"><option value="off" data-t="off"></option><option value="all" data-t="timedApp"></option><option value="always" data-t="denyApp"></option></select>
+        </section>
+        <section class="rule" aria-labelledby="tiktokTitle">
+          <h3 id="tiktokTitle"><svg class="tt" aria-hidden="true"><use href="#tt"/></svg>TikTok</h3>
+          <div class="ruleField"><label for="tiktok" data-t="wholeApp"></label><select id="tiktok"></select></div>
           <small id="tiktokHint" aria-live="polite"></small>
-        </div>
+        </section>
         <div id="browserGuards" hidden>
           <label>
             <b class="grow" data-t="browserGuard"></b>
@@ -253,7 +245,7 @@
   </main>
   <template id="ruleTrigger">
     <button class="ruleTrigger" type="button" aria-haspopup="dialog" aria-controls="rulePicker">
-      <span class="ruleText"><b></b><span class="ruleValue"></span></span>
+      <span class="ruleText"></span><span class="ruleValue"></span>
       <svg class="ruleChevron" aria-hidden="true"><use href="#next"/></svg>
     </button>
   </template>

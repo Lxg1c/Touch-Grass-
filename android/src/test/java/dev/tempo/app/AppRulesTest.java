@@ -72,7 +72,7 @@ public class AppRulesTest {
             AppRules rules = new AppRules("off", "off", "off",
                     Arrays.asList(AppRules.YOUTUBE, AppRules.MUSIC, AppRules.INSTAGRAM),
                     always, true, true);
-            assertFalse(rules.active(false, true));
+            assertFalse(rules.usage(null, OFF, null, true).active());
             assertFalse(rules.tracksMedia());
             assertFalse(rules.alwaysBlockMedia());
             for (String id : Arrays.asList(AppRules.YOUTUBE, AppRules.MUSIC, AppRules.INSTAGRAM)) {
@@ -129,7 +129,7 @@ public class AppRulesTest {
         AppRules rules = new AppRules("always", "always", "always", Collections.emptyList(), false, true, true);
         assertTrue(rules.alwaysBlockMedia());
         assertFalse(rules.tracksMedia());
-        assertFalse(rules.active(false, true));
+        assertFalse(rules.usage(null, OFF, null, true).active());
         for (String id : Arrays.asList(AppRules.YOUTUBE, AppRules.MUSIC,
                 AppRules.INSTAGRAM, "com.zhiliaoapp.musically")) {
             assertTrue(rules.enabled().contains(id));
@@ -167,9 +167,9 @@ public class AppRulesTest {
         assertEquals(SHORTS, rules.mode(AppRules.YOUTUBE));
         assertEquals(OFF, rules.mode(AppRules.MUSIC));
         assertEquals(REELS, rules.mode(AppRules.INSTAGRAM));
-        assertFalse(rules.active(false, true));
-        assertTrue(rules.active(true, false));
-        assertTrue(rules.active(true, true));
+        assertFalse(rules.usage(null, OFF, null, true).active());
+        assertTrue(rules.usage(AppRules.YOUTUBE, SHORTS, null, false).active());
+        assertTrue(rules.usage(AppRules.YOUTUBE, SHORTS, null, true).active());
         assertFalse(rules.enabled().contains("com.ss.android.ugc.trill"));
     }
 
@@ -181,7 +181,7 @@ public class AppRulesTest {
                 "com.google.android.apps.safetyhub", "com.vendor.incallui", AppRules.YOUTUBE,
                 AppRules.INSTAGRAM, "com.ss.android.ugc.trill", "com.example.chat"));
         assertEquals(Collections.singleton("com.example.chat"), rules.enabled());
-        assertFalse(rules.active(false, true));
+        assertFalse(rules.usage(null, OFF, null, true).active());
         assertEquals(ALL, rules.mode("com.example.chat"));
         assertEquals(OFF, rules.mode("com.example.chat.extra"));
     }
@@ -190,7 +190,7 @@ public class AppRulesTest {
         AppRules rules = new AppRules("reels", "shorts", "partial", Collections.emptyList());
         assertTrue(rules.enabled().isEmpty());
         assertTrue(AppRules.NONE.enabled().isEmpty());
-        assertFalse(AppRules.NONE.active(false, true));
+        assertFalse(AppRules.NONE.usage(null, OFF, null, true).active());
     }
 
     @Test public void thumbnailsAreTooSmallToBeFullScreenViewers() {
@@ -203,15 +203,15 @@ public class AppRulesTest {
     @Test public void overlappingServicesKeepOnlyOneTimeline() {
         AppRules rules = new AppRules("all", "all", "all", Collections.emptyList());
         PlaybackSchedule schedule = new PlaybackSchedule();
-        schedule.start(rules.active(true, false), 0);
+        schedule.start(rules.usage(AppRules.YOUTUBE, SHORTS, null, false), 0);
         assertTrue(schedule.pending());
         schedule.finished();
-        assertEquals(1800, schedule.delay(rules.active(true, true), 200));
-        assertEquals(1100, schedule.delay(rules.active(false, true), 900));
-        assertEquals(0, schedule.delay(rules.active(false, false), 1000));
-        schedule.start(false, 1000);
+        assertEquals(1800, schedule.delay(rules.usage(AppRules.YOUTUBE, SHORTS, null, true), 200));
+        assertEquals(1100, schedule.delay(rules.usage(null, OFF, null, true), 900));
+        assertEquals(0, schedule.delay(AppRules.Usage.IDLE, 1000));
+        schedule.start(AppRules.Usage.IDLE, 1000);
         schedule.finished();
         assertFalse(schedule.pending());
-        assertEquals(PlaybackSchedule.IDLE, schedule.delay(false, 1200));
+        assertEquals(PlaybackSchedule.IDLE, schedule.delay(AppRules.Usage.IDLE, 1200));
     }
 }

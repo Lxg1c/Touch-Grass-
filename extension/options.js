@@ -1,5 +1,5 @@
 import { DEFAULT_ORIGIN, dashboard, isDashboard, parseOrigin, permission } from './connection.mjs';
-import { siteChoice, siteRules } from './budget.mjs';
+import { editorChoices, sectionChoice, siteChoice, siteRules } from './budget.mjs';
 
 import './labels.js';
 
@@ -78,18 +78,47 @@ function chooseMode(always) {
 }
 
 const sites = { youtube: 'Shorts', instagram: 'Reels', tiktok: '' };
+const summaries = {
+  always: 'denyApp', block_shorts: 'denyShorts', block_reels: 'denyReels',
+  all_no_shorts: 'withoutShorts', all_no_reels: 'withoutReels',
+};
+// A site-wide rule can temporarily override a section. Remember the user's
+// own selection until they save, even across a pause or a language change.
+const sections = { shorts: 'off', reels: 'off' };
+const timed = value => ['all', 'shorts', 'reels'].includes(value);
+function draftRules() {
+  const rules = siteRules({
+    always: $('#always').getAttribute('aria-pressed') === 'true',
+    youtube: $('#youtube').value, instagram: $('#instagram').value, tiktok: $('#tiktok').value,
+    ...sections,
+  });
+  for (const site of Object.keys(sites)) {
+    if (timed(rules[site]) && $('#' + site + 'Time').value === 'custom') {
+      rules.app_limits ??= {};
+      rules.app_limits[site] = $('#' + site + 'Minutes').valueAsNumber * 60;
+    }
+  }
+  return rules;
+}
+
 // Reuse the accessible service names and the icons from the editor, without
 // duplicating any select controls or changing their state on collapse.
 for (const site of Object.keys(sites)) {
   const badge = document.createElement('span');
   badge.dataset.site = site;
-  const name = $('#' + site).previousElementSibling.cloneNode(true);
+  const name = $('#' + site).closest('fieldset').querySelector('.site').cloneNode(true);
   const mode = document.createElement('span');
   badge.append(name, mode);
   $('#activeSites').append(badge);
+  const row = document.createElement('div');
+  row.id = site + 'Balance';
+  const title = document.createElement('dt');
+  title.textContent = name.textContent;
+  row.append(title, document.createElement('dd'));
+  $('#appTimers dl').append(row);
 }
 
-function hint(value, always, expired, paused) {
+function hint(value, always, expired, paused, custom) {
   if (value === 'off') return text.unrestricted;
   if (value === 'always') return text.fixedSite;
   if (value.startsWith('block_')) return text.fixedSection;
@@ -99,24 +128,42 @@ function hint(value, always, expired, paused) {
     const reason = always ? text.infinityOn : text.exhausted;
     return reason + ' ' + (combined ? text.lockedCombined : value === 'all' ? text.lockedSite : text.lockedSection);
   }
-  return combined ? text.combined : value === 'all' ? text.timedSite : text.timedSection;
+  if (combined) return text.combined;
+  if (value !== 'all') return text.timedSection;
+  return custom ? text.customSite : text.timedSite;
 }
 
 function updateHints() {
   if (!profileState || connection) return;
-  const always = $('#always').getAttribute('aria-pressed') === 'true';
+  const rules = draftRules();
   const minutes = $('#minutes').valueAsNumber;
   const expired = minutes === Math.ceil(storedLimit / 60) ? profileState.remaining_seconds === 0 :
     minutes > 0 && minutes * 60 <= profileState.used_seconds;
   const paused = profileState.paused_until > profileState.now;
   for (const [site, section] of Object.entries(sites)) {
-    const menu = $('#' + site);
+    if (section) {
+      const key = section.toLowerCase();
+      const menu = $('#' + key);
+      const whole = $('#' + site).value;
+      menu.querySelector('[value=off]').disabled = whole !== 'off';
+      menu.disabled = whole === 'always';
+      menu.value = sectionChoice(whole, sections[key]);
+    }
+    const choice = siteChoice(site, rules);
+    const time = $('#' + site + 'Time');
+    const custom = Object.hasOwn(rules.app_limits || {}, site);
+    const input = $('#' + site + 'Minutes');
+    time.closest('.timing').hidden = !timed(rules[site]);
+    input.disabled = !custom;
+    input.parentElement.hidden = !custom;
     const badge = $('[data-site="' + site + '"]');
-    badge.hidden = menu.value === 'off';
-    const selected = menu.selectedOptions[0].textContent;
+    badge.hidden = choice === 'off';
+    const selected = text[summaries[choice] || choice];
     if (badge.lastElementChild.textContent !== selected) badge.lastElementChild.textContent = selected;
     const node = $('#' + site + 'Hint');
-    const copy = hint(menu.value, always, expired, paused).replace('{section}', section);
+    const spent = profileState.app_timers?.[site]?.used_seconds || 0;
+    const out = custom ? rules.app_limits[site] <= spent : expired;
+    const copy = hint(choice, rules.always && !custom, out, paused, custom).replace('{section}', section);
     badge.title = copy;
     if (node.textContent !== copy) node.textContent = copy;
   }
@@ -127,7 +174,14 @@ function fillEditor(state) {
   storedLimit = state.limit_seconds;
   chooseMode(state.rules.always);
   $('#minutes').value = Math.max(1, Math.ceil(state.limit_seconds / 60));
-  for (const site of Object.keys(sites)) $('#' + site).value = siteChoice(site, state.rules);
+  const choices = editorChoices(state.rules);
+  for (const site of Object.keys(sites)) {
+    $('#' + site).value = choices[site];
+    const seconds = state.rules.app_limits?.[site];
+    $('#' + site + 'Time').value = seconds ? 'custom' : 'shared';
+    $('#' + site + 'Minutes').value = Math.ceil((seconds || storedLimit) / 60);
+  }
+  for (const key of Object.keys(sections)) sections[key] = choices[key];
 }
 
 function edit() {
@@ -137,17 +191,25 @@ function edit() {
 }
 $('#timed').onclick = () => { edit(); chooseMode(false); updateHints(); };
 $('#always').onclick = () => { edit(); chooseMode(true); updateHints(); };
-$('#local').addEventListener('input', () => { edit(); updateHints(); });
-$('#minutes').onkeydown = event => {
-  if (event.key === 'Enter') $('#save').click();
-};
+$('#local').addEventListener('input', event => {
+  edit();
+  if (Object.hasOwn(sections, event.target.id)) sections[event.target.id] = event.target.value;
+  updateHints();
+});
+$('#local').addEventListener('keydown', event => {
+  if (event.target.matches('input') && event.key === 'Enter') $('#save').click();
+});
 $('#save').onclick = async () => {
   if (connection || !$('#minutes').reportValidity()) return;
+  const invalid = $('.timing input:invalid');
+  if (invalid) {
+    disclosure.open = true;
+    invalid.reportValidity();
+    return;
+  }
   $('#save').disabled = true;
   try {
-    const always = $('#always').getAttribute('aria-pressed') === 'true';
-    const rules = siteRules({ always, youtube: $('#youtube').value, instagram: $('#instagram').value,
-      tiktok: $('#tiktok').value });
+    const rules = draftRules();
     await profile('save', { limit_seconds: Number($('#minutes').value) * 60, rules });
     editing = false;
     $('#saved').classList.remove('error');
@@ -176,6 +238,23 @@ function duration(seconds) {
   return parts.join(' ');
 }
 
+function showTimers(state) {
+  let count = 0;
+  for (const site of Object.keys(sites)) {
+    const timer = state.app_timers?.[site];
+    const row = $('#' + site + 'Balance');
+    row.hidden = !timer || !timed(state.rules?.[site]) || !state.rules?.app_limits?.[site];
+    if (row.hidden) continue;
+    count++;
+    row.classList.toggle('expired', timer.blocked);
+    const label = clock(timer.remaining_seconds) + ' / ' + duration(timer.limit_seconds);
+    if (row.lastElementChild.textContent !== label) row.lastElementChild.textContent = label;
+  }
+  $('#daily').textContent = count ? text.sharedLimit : text.title;
+  $('#appTimers').hidden = count === 0;
+  $('#timer').style.setProperty('--extra', count ? 72 + count * 29 + 'px' : '0px');
+}
+
 async function refresh(minutes) {
   clearTimeout(timer);
   const epoch = ++version;
@@ -195,6 +274,7 @@ async function refresh(minutes) {
     const paused = state.paused_until > state.now;
     const always = state.rules?.always === true;
     const remaining = paused ? state.paused_until - state.now : state.remaining_seconds;
+    showTimers(state);
     $('#issue').hidden = true;
     $('#controls').hidden = false;
     $('#timer').hidden = false;
@@ -226,6 +306,7 @@ async function refresh(minutes) {
   } catch (error) {
     if (epoch !== version) return;
     $('#timer').hidden = true;
+    $('#appTimers').hidden = true;
     $('#issue').hidden = false;
     $('#issue').textContent = connection ? text[error.message] || text.network : text.localError;
     controls.forEach(button => button.disabled = true);
@@ -266,6 +347,7 @@ function render(config) {
   $('#open').href = config?.origin || DEFAULT_ORIGIN;
   $('#open').hidden = Boolean(config && !isDashboard(config.origin));
   $('#timer').hidden = true;
+  $('#appTimers').hidden = true;
   $('#controls').hidden = true;
   $('#issue').hidden = true;
   $('#limit').textContent = '';

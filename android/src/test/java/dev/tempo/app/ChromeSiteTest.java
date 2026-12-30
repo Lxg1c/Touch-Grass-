@@ -54,39 +54,39 @@ public class ChromeSiteTest {
         AppRules rules = new AppRules("shorts", "all", "all", Collections.emptyList());
         assertTrue(hasRules(rules));
         assertFalse(hasRules(AppRules.NONE));
-        assertFalse(charge(rules, CHROME, YOUTUBE));
-        assertEquals(OFF, action(rules, CHROME, YOUTUBE, true));
+        assertFalse(rules.usage(CHROME, ALL, YOUTUBE, false).active());
+        assertEquals(OFF, action(rules, CHROME, YOUTUBE, true, true));
         for (ChromeSite page : new ChromeSite[]{SHORTS, INSTAGRAM, REELS, TIKTOK}) {
-            assertTrue(charge(rules, CHROME, page));
-            assertEquals(OFF, action(rules, CHROME, page, false));
-            assertEquals(PAGE, action(rules, CHROME, page, true));
+            assertTrue(rules.usage(CHROME, ALL, page, false).active());
+            assertEquals(OFF, action(rules, CHROME, page, false, false));
+            assertEquals(PAGE, action(rules, CHROME, page, true, true));
         }
-        assertFalse(charge(rules, CHROME, null));
-        assertEquals(OFF, action(rules, CHROME, null, true));
-        assertEquals(OFF, action(rules, CHROME, OTHER, true));
+        assertFalse(rules.usage(CHROME, ALL, null, false).active());
+        assertEquals(OFF, action(rules, CHROME, null, true, true));
+        assertEquals(OFF, action(rules, CHROME, OTHER, true, true));
     }
 
     @Test public void permanentSectionsStayBlockedAndUnchargedDuringBreaks() {
         AppRules rules = new AppRules("all", "off", "always", Collections.emptyList(), false, true, true);
         for (ChromeSite page : new ChromeSite[]{SHORTS, REELS, TIKTOK}) {
             assertTrue(page.applies(rules));
-            assertFalse(charge(rules, CHROME, page));
-            assertEquals(PAGE, action(rules, CHROME, page, false));
-            assertEquals(PAGE, action(rules, CHROME, page, true));
+            assertFalse(rules.usage(CHROME, ALL, page, false).active());
+            assertEquals(PAGE, action(rules, CHROME, page, false, false));
+            assertEquals(PAGE, action(rules, CHROME, page, true, true));
         }
-        assertTrue(charge(rules, CHROME, YOUTUBE));
-        assertEquals(OFF, action(rules, CHROME, YOUTUBE, false));
-        assertEquals(OFF, action(rules, CHROME, INSTAGRAM, true));
+        assertTrue(rules.usage(CHROME, ALL, YOUTUBE, false).active());
+        assertEquals(OFF, action(rules, CHROME, YOUTUBE, false, false));
+        assertEquals(OFF, action(rules, CHROME, INSTAGRAM, true, true));
     }
 
     @Test public void explicitWholeChromeSelectionRemainsIndependentOfTheAddressBar() {
         AppRules rules = new AppRules("off", "always", "off", Collections.singleton(CHROME));
-        assertTrue(charge(rules, CHROME, null));
-        assertTrue(charge(rules, CHROME, OTHER));
-        assertEquals(ALL, action(rules, CHROME, null, true));
-        assertEquals(ALL, action(rules, CHROME, REELS, true));
-        assertEquals(PAGE, action(rules, CHROME, REELS, false));
-        assertEquals(OFF, action(rules, CHROME, null, false));
+        assertTrue(rules.usage(CHROME, ALL, null, false).active());
+        assertTrue(rules.usage(CHROME, ALL, OTHER, false).active());
+        assertEquals(ALL, action(rules, CHROME, null, true, true));
+        assertEquals(ALL, action(rules, CHROME, REELS, true, true));
+        assertEquals(PAGE, action(rules, CHROME, REELS, false, false));
+        assertEquals(OFF, action(rules, CHROME, null, false, false));
     }
 
     @Test public void missingBarCannotRearmBackOnTheSameBlockedPage() {

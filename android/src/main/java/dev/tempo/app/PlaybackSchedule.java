@@ -4,7 +4,7 @@ package dev.tempo.app;
 final class PlaybackSchedule {
     static final long IDLE = -1;
     static final long INTERVAL = 2000;
-    private Boolean lastActive;
+    private AppRules.Usage previous;
     private boolean pending;
     private long next;
 
@@ -13,15 +13,15 @@ final class PlaybackSchedule {
                 || "com.google.android.apps.youtube.music".equals(packageName);
     }
 
-    long delay(boolean active, long now) {
+    long delay(AppRules.Usage usage, long now) {
         if (pending) return IDLE;
-        if (lastActive == null || lastActive != active) return 0;
-        return active ? Math.max(0, next - now) : IDLE;
+        if (!usage.sameAs(previous)) return 0;
+        return usage.active() ? Math.max(0, next - now) : IDLE;
     }
 
-    void start(boolean active, long now) {
+    void start(AppRules.Usage usage, long now) {
         pending = true;
-        lastActive = active;
+        previous = usage;
         next = now + INTERVAL;
     }
 
@@ -30,7 +30,7 @@ final class PlaybackSchedule {
     }
 
     boolean wasPlaying() {
-        return Boolean.TRUE.equals(lastActive);
+        return previous != null && previous.active();
     }
 
     boolean pending() {

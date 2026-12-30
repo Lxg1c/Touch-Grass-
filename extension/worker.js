@@ -1,5 +1,5 @@
-import { browserInfo, isDashboard, parseOrigin, permission, request, webRules } from './connection.mjs';
-import { Tracker } from './tracker.mjs';
+import { activity, browserInfo, decision, forSite, isDashboard, parseOrigin, permission, request, webRules } from './connection.mjs';
+import { service, Tracker } from './tracker.mjs';
 import { ProfileBudget } from './budget.mjs';
 
 const api = globalThis.browser ?? chrome;
@@ -17,7 +17,7 @@ const ready = (async () => {
   // setAccessLevel is Chromium-specific. Only trusted extension pages ever
   // request the key. Content scripts receive a filtered rule snapshot.
   await local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' });
-  const saved = await local.get(['config', 'deviceId', 'rules', 'blocked', 'language', 'profileBudget']);
+  const saved = await local.get(['config', 'deviceId', 'rules', 'blocked', 'appBlocked', 'language', 'profileBudget']);
   saved.profile = new ProfileBudget(saved.profileBudget);
   saved.persisted = JSON.stringify(saved.profileBudget);
   if (!saved.deviceId) {
@@ -46,23 +46,29 @@ async function updateProfile(saved, command) {
   return state;
 }
 
-const tracker = new Tracker((active, previous) => ordered(async () => {
+const tracker = new Tracker((anyActive, previous, sites) => ordered(async () => {
   const saved = await ready;
   const { config, deviceId } = saved;
+  const signal = activity(sites, config ? saved.rules : saved.profile.data.rules);
   if (!config) {
-    const state = await updateProfile(saved, { action: 'pulse', active });
-    return { status: state.blocked ? 'limit' : 'ok', rules: state.rules, language: saved.language };
+    const state = await updateProfile(saved, { action: 'pulse', ...signal });
+    return { ...decision(state), language: saved.language };
   }
   // Idle and exempt pages need rule updates, but must not start a lease.
-  const body = active || previous ? { device_id: deviceId, name: label, active } : undefined;
+  const body = anyActive || previous ? { device_id: deviceId, name: label, ...signal } : undefined;
   try {
     const result = await request(config, body, browserId);
     const blocked = result.status === 'limit';
+    const appBlocked = result.appBlocked || null;
     if (saved.config === config &&
-        (saved.blocked !== blocked || JSON.stringify(saved.rules) !== JSON.stringify(result.rules))) {
+        (saved.blocked !== blocked || JSON.stringify(saved.rules) !== JSON.stringify(result.rules) ||
+        JSON.stringify(saved.appBlocked) !== JSON.stringify(appBlocked))) {
       saved.rules = result.rules;
       saved.blocked = blocked;
-      await local.set({ rules: result.rules, blocked });
+      saved.appBlocked = appBlocked;
+      await local.set({ rules: result.rules, blocked, appBlocked });
+      // Move a live site between budgets without waiting for the next poll.
+      if (JSON.stringify(signal) !== JSON.stringify(activity(sites, saved.rules))) tracker.check();
     }
     return { ...result, language: saved.language };
   } catch (error) {
@@ -82,10 +88,12 @@ api.runtime.onConnect.addListener(port => {
   ready.then(saved => {
     if (!saved.config || !saved.rules || tracker.decision) return;
     try {
-      port.postMessage({
-        status: saved.blocked ? 'limit' : 'checking',
+      const cached = forSite({
+        status: saved.blocked ? 'limit' : 'ok', appBlocked: saved.appBlocked,
         rules: saved.rules, language: saved.language,
-      });
+      }, service(port));
+      if (cached.status !== 'limit') cached.status = 'checking';
+      port.postMessage(cached);
     } catch { /* frame navigated */ }
   });
   port.onDisconnect.addListener(() => tracker.remove(port));
@@ -136,6 +144,7 @@ async function configure(input, sender) {
   let config = null;
   let rules = null;
   let blocked = false;
+  let appBlocked = null;
   if (input.type === 'link') {
     const origin = parseOrigin(input.origin);
     if (typeof input.token !== 'string' || !/^[!-~]{1,2048}$/.test(input.token))
@@ -145,6 +154,7 @@ async function configure(input, sender) {
     const decision = await request(config, undefined, browserId);
     rules = decision.rules;
     blocked = decision.status === 'limit';
+    appBlocked = decision.appBlocked || null;
   }
   // Keep the two budgets separate. An explicit disconnect restores the
   // browser's original balance for this day. Never upload local history.
@@ -153,12 +163,13 @@ async function configure(input, sender) {
     await request(old, { device_id: saved.deviceId, name: label, active: false })
       .catch(() => {}); // The host lease also expires if it is unreachable.
   }
-  const changes = { config, rules, blocked };
+  const changes = { config, rules, blocked, appBlocked };
   if (language) changes.language = language;
   await local.set(changes);
   saved.config = config;
   saved.rules = rules;
   saved.blocked = blocked;
+  saved.appBlocked = appBlocked;
   if (language) saved.language = language;
   tracker.check();
   if (old && !isDashboard(old.origin) &&

@@ -6,7 +6,7 @@ Touch Grass! limits YouTube, Instagram and TikTok on the web. By default, they s
 
 1. Extract `TouchGrass-Extension.zip` to a permanent folder. If using the source checkout, use the `extension` folder.
 2. Visit `chrome://extensions` in Chrome or `edge://extensions` in Edge. Enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
-3. Click the **Touch Grass!** toolbar icon. Under **Website limits**, choose your daily minutes or **∞ Always block**. Expand **Choose sites**, set a rule for each site and click **Save limits**.
+3. Click the **Touch Grass!** toolbar icon. Under **Website limits**, choose your shared daily minutes or **∞ Always block**. Expand **Choose sites** to set the site and short-video rules. For a separate budget, set **Time** to **Custom** and enter minutes. Click **Save limits**.
 4. Open a selected site. The timer counts eligible activity, even offline. Use the extension settings to pause for 5, 15 or 30 minutes or end a pause early.
 
 Time resets at local midnight. Settings, time spent and the pause deadline survive browser restarts. Changing a limit preserves today's usage. Removing the extension removes its local data. Private windows require separate permission in the browser's extension settings.
@@ -33,26 +33,36 @@ For an unpacked upgrade, replace the files in the same folder and click **Reload
 
 ## What counts
 
-Choose which sites share the budget in extension settings or the linked dashboard. Changes apply to open tabs. The global **∞ Always block** mode keeps selected sites and sections blocked across midnight. You can still take a 5, 15 or 30 minute break from this mode.
+Choose which sites share the budget in extension settings or the linked dashboard. Saved changes apply to open tabs. In standalone mode, **Choose sites** shows icons for sites with a timer or a block. Click the row or focus it and press Enter to edit all three sites, including those set to **No limit**.
 
-In standalone mode, **Choose sites** shows icons for sites with a timer or a block. Click the row or focus it and press Enter to edit all three sites, including those set to **No limit**. The note below each menu explains what happens during a break or when time is up. Select **Save limits** to apply your changes. Existing timer settings and separate short-video switches from earlier releases appear as a single equivalent choice.
+### Site rules
 
-| YouTube | Instagram | Effect |
+YouTube and Instagram have separate fields for **Whole site** and **Shorts** or **Reels**. TikTok has just **Whole site**. Existing rules carry over automatically.
+
+| Whole site | Shorts or Reels | Effect |
 | --- | --- | --- |
 | No limit | No limit | Everything stays available without using time. |
-| Block only Shorts | Block only Reels | Short videos stay blocked even during breaks. The rest of the site is unlimited. |
-| Time entire site | Time entire site | The whole site uses the shared timer. YouTube Music counts too. |
-| Timer without Shorts | Timer without Reels | Short videos stay blocked even during breaks. The rest of the site uses the timer. |
-| Time only Shorts | Time only Reels | Short videos use the timer. The rest of the site is unlimited. |
-| Always block site | Always block site | The whole site stays blocked, even during breaks. |
+| No limit | Daily timer | Only short videos use time. |
+| No limit | Block | Short videos stay blocked even during breaks. Everything else is unlimited. |
+| Daily timer | Daily timer | The timer covers the whole site, including short videos. YouTube Music counts too. |
+| Daily timer | Block | Short videos stay blocked even during breaks. The rest of the site uses the timer. |
+| Block | Block | The whole site stays blocked, even during breaks. |
 
-TikTok offers **No limit**, **Time entire site** and **Always block site**. Covered pages and blocked players alone never consume time. A mixed feed still counts as ordinary browsing when the site uses the timer.
+The whole-site rule also applies to short videos. Setting **Whole site** to **Daily timer** leaves **Daily timer** and **Block** available for the section. Selecting **Block** for the whole site locks both fields to the same effect. Change the site rule back before saving to recover the earlier section choice.
 
-Within the selected scope, a focused, visible page counts even when the player is paused. Switching tabs or windows stops that charge unless media keeps playing. Muted and background playback count. Several active tabs in one browser profile share one activity signal. An embedded player counts only during playback, including YouTube privacy-enhanced embeds.
+### Shared and custom timers
+
+When a rule uses a timer, choose **Shared** or **Custom** under **Time**. A custom timer replaces the shared budget for that site and its section. Set it to 1–1,440 minutes per day. For example, with 10 minutes for YouTube and one shared hour, 10 minutes on YouTube leave the entire hour available for other sites. **Site timers** shows each separate balance and its daily limit. Linked profiles display these balances too. Change their settings in the dashboard.
+
+**∞ Always block** affects shared time only. Custom timers keep running. A 5, 15 or 30 minute break pauses both shared and custom timers, including exhausted ones. Rules set to **Block** stay in force.
+
+Covered pages and blocked players alone never consume time. A mixed feed still counts as ordinary browsing when the site uses the timer.
+
+Within the selected scope, a focused, visible page counts even when the player is paused. Switching tabs or windows stops that charge unless media keeps playing. Muted and background playback count. Multiple active tabs in one profile count once per timer. Separate timers can run simultaneously. An embedded player counts only during playback, including YouTube privacy-enhanced embeds.
 
 ### YouTube Shorts
 
-To hide Shorts while keeping ordinary YouTube videos available, choose **Block only Shorts** and select **Save limits**. Choose **Timer without Shorts** if regular browsing and playback should use the daily timer.
+To hide Shorts while keeping ordinary YouTube videos available, set **Shorts** to **Block** and **Whole site** to **No limit**, then select **Save limits**. Choose **Daily timer** for **Whole site** if regular browsing and playback should use time.
 
 When Shorts are blocked, the extension collapses identifiable Shorts shelves, search results, recommendations, sidebar entries and channel tabs. It also checks items loaded while scrolling. Mixed shelves keep their regular videos, channels and playlists. Links inside descriptions and comments remain visible. Opening a direct `/shorts/…` link still stops playback and shows the block screen.
 
@@ -60,7 +70,7 @@ Turning off the block restores the hidden items in the current page. A break res
 
 ### Instagram Reels
 
-Choose **Block only Reels** for unlimited access to other posts or **Timer without Reels** to time the rest of Instagram. Reel rules apply on Reel pages, profile Reels tabs and identifiable clips in feeds. With a block in effect, the extension collapses identifiable Reel cards in feeds, recommendations and mixed profile grids, including still thumbnails and items loaded while scrolling. Ordinary photos, posts and text links remain available. A break from a timer or turning off the rule restores the cards.
+Set **Reels** to **Block** and **Whole site** to **No limit** for unlimited access to other posts. Choose **Daily timer** for **Whole site** to time the rest of Instagram. Reel rules apply on Reel pages, profile Reels tabs and identifiable clips in feeds. With a block in effect, the extension collapses identifiable Reel cards in feeds, recommendations and mixed profile grids, including still thumbnails and items loaded while scrolling. Ordinary photos, posts and text links remain available. A break from a timer or turning off the rule restores the cards.
 
 Detection uses a thumbnail or player's own Reel link, the post's timestamp link or explicit media metadata. If the player can be identified but the whole post is ambiguous or has recognizable comment controls, only the player gets a cover. Hidden players are paused, including in background tabs. Direct Reel links still show the full block screen. Detection skips direct messages and never reads caption or message text. Unmarked clips and unfamiliar layouts can escape detection.
 
@@ -74,7 +84,7 @@ The extension checks for changes roughly every two seconds while a page is focus
 
 ## Data and access
 
-- Standalone mode stores its timer in the browser profile and contacts no host. Linked mode sends a random profile ID, browser and OS name, and an activity flag. It sends no service names, titles, URLs, post content or browsing history.
+- Standalone mode stores its timers in the browser profile and contacts no host. Linked mode sends a random profile ID, browser and OS name, and a shared activity flag. When an active site has its own timer, the extension also sends its service identifier (`youtube`, `instagram` or `tiktok`) so the host can charge that timer. Titles, URLs, post content and browsing history stay private.
 - The connection key is saved in local extension storage. Never share it or include it in screenshots. Automatic linking accepts messages only from the top-level local dashboard on port 38765. Remote HTTPS access is requested for the chosen host during manual setup.
 - YouTube, Instagram and TikTok site access and scripting let the extension monitor existing tabs and new players. Upgrading from 0.1 may require accepting the additional site permissions. This is a voluntary limit. Other profiles and apps require their own setup.
 

@@ -15,7 +15,11 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -105,18 +109,24 @@ final class UsageMonitor {
                 && endpoint.sameAs(pairing.current());
     }
 
-    boolean blockedNow() {
-        return endpoint != null && (offline || decision.blocked(SystemClock.elapsedRealtime()));
+    boolean anyBlocked() {
+        return endpoint != null && (offline || decision.anyBlocked(SystemClock.elapsedRealtime()));
     }
 
-    private int blockedMessage() {
+    boolean blockedNow(String id) {
+        return endpoint != null && (offline
+                || decision.blocked(rules.customKey(id), SystemClock.elapsedRealtime()));
+    }
+
+    private int blockedMessage(String id) {
         if (offline) return R.string.offline;
-        return rules.always ? R.string.block_always : R.string.limit_reached;
+        return rules.always && rules.customKey(id) == null
+                ? R.string.block_always : R.string.limit_reached;
     }
 
     void foregroundChanged() {
-        checkOnEntry = guard != null && guard.active();
-        if (checkOnEntry && blockedNow()) enforce(blockedMessage());
+        checkOnEntry = guard != null && guard.usage(false).active();
+        if (checkOnEntry && anyBlocked()) enforce();
         // A remote break or rules edit can supersede an otherwise fresh decision.
         refresh();
     }
@@ -174,6 +184,31 @@ final class UsageMonitor {
         return ids;
     }
 
+    private static Map<String, Integer> appLimits(JSONObject limits) {
+        if (limits == null) return Collections.emptyMap();
+        Map<String, Integer> values = new HashMap<>();
+        for (Iterator<String> keys = limits.keys(); keys.hasNext();) {
+            String key = keys.next();
+            Object value = limits.opt(key);
+            if (value instanceof Number) {
+                Number seconds = (Number) value;
+                if (seconds.doubleValue() == seconds.intValue()) values.put(key, seconds.intValue());
+            }
+        }
+        return values;
+    }
+
+    private static Set<String> blockedApps(JSONObject timers) {
+        if (timers == null) return Collections.emptySet();
+        Set<String> blocked = new HashSet<>();
+        for (Iterator<String> keys = timers.keys(); keys.hasNext();) {
+            String key = keys.next();
+            JSONObject timer = timers.optJSONObject(key);
+            if (timer != null && Boolean.TRUE.equals(timer.opt("blocked"))) blocked.add(key);
+        }
+        return blocked;
+    }
+
     private void applyRules(String raw) {
         if (raw.equals(ruleJson)) return;
         try {
@@ -182,7 +217,8 @@ final class UsageMonitor {
             List<String> blockedApps = packages(json.optJSONArray("blocked_apps"));
             rules = new AppRules(json.getString("youtube"), json.getString("instagram"),
                     json.getString("tiktok"), apps, blockedApps, json.optBoolean("always", false),
-                    Boolean.TRUE.equals(json.opt("block_shorts")), Boolean.TRUE.equals(json.opt("block_reels")));
+                    Boolean.TRUE.equals(json.opt("block_shorts")), Boolean.TRUE.equals(json.opt("block_reels")),
+                    appLimits(json.optJSONObject("app_limits")));
             ruleJson = raw;
             if (guard != null) guard.configure(rules);
         } catch (JSONException ignored) {
@@ -198,7 +234,8 @@ final class UsageMonitor {
         boolean blocked = result.data.optBoolean("blocked");
         if (current) {
             offline = false;
-            decision.update(blocked, SystemClock.elapsedRealtime());
+            decision.update(blocked, blockedApps(result.data.optJSONObject("app_timers")),
+                    SystemClock.elapsedRealtime());
         }
         JSONObject incoming = result.data.optJSONObject("rules");
         if (incoming != null) {
@@ -208,7 +245,7 @@ final class UsageMonitor {
                 pairing.prefs.edit().putString(Pairing.RULES, raw).apply();
             }
         }
-        if (current && blocked) enforce(blockedMessage());
+        if (current && anyBlocked()) enforce();
         else if (current && guard != null) guard.enforce();
     }
 
@@ -217,7 +254,9 @@ final class UsageMonitor {
         if (endpoint == null) return;
         if (rules.alwaysBlockMedia() && media.pausePlaying()) notifyUser(R.string.app_blocked);
         boolean playing = !rules.alwaysBlockMedia() && media.playing();
-        boolean active = rules.active(guard != null && guard.active(), playing);
+        AppRules.Usage usage = guard != null ? guard.usage(playing)
+                : rules.usage(null, AppRules.Mode.OFF, null, playing);
+        boolean active = usage.active();
         if (!active) clearTimeout();
         if (active && !timeoutArmed) {
             timeoutArmed = true;
@@ -225,7 +264,7 @@ final class UsageMonitor {
         }
         long now = SystemClock.elapsedRealtime();
         if (schedule.pending()) return;
-        long delay = checkOnEntry && active ? 0 : schedule.delay(active, now);
+        long delay = checkOnEntry && active ? 0 : schedule.delay(usage, now);
         if (delay == PlaybackSchedule.IDLE) {
             // Remote edits can enable an app that is currently excluded. No idle network
             // traffic when only a dormant media listener is enabled or the screen is locked.
@@ -242,29 +281,33 @@ final class UsageMonitor {
         }
         Endpoint host = endpoint;
         checkOnEntry = false;
-        schedule.start(active, now);
+        schedule.start(usage, now);
         nextIdle = now + RULE_REFRESH_MS;
         long started = SystemClock.elapsedRealtimeNanos();
         network.execute(() -> {
-            Api.Result result = Api.pulse(host, pairing.deviceId, active);
+            if (!host.sameAs(pairing.current())) return;
+            Api.Result result = Api.pulse(host, pairing.deviceId, usage);
             main.post(() -> {
                 if (host != endpoint) return;
                 schedule.finished();
                 if (active) clearTimeout();
                 if (active && started >= lastState
                         && (result.status != 200 || !(result.data.opt("blocked") instanceof Boolean))) {
-                    enforce(R.string.offline);
+                    offline = true;
+                    enforce();
                 } else {
                     receive(host, result, started);
                 }
-                if (blockedNow()) nextIdle = Math.min(nextIdle, now + BlockCache.RECHECK_MS);
+                if (anyBlocked()) nextIdle = Math.min(nextIdle, now + BlockCache.RECHECK_MS);
                 refresh();
             });
         });
     }
 
     void pauseYouTube() {
-        if (rules.alwaysBlockMedia() || (rules.tracksMedia() && blockedNow())) media.pausePlaying();
+        if (rules.alwaysBlockMedia() || (rules.tracksMedia() && blockedNow(AppRules.YOUTUBE))) {
+            media.pausePlaying();
+        }
     }
 
     boolean youtubePlaying() {
@@ -276,15 +319,16 @@ final class UsageMonitor {
             case ALL: notifyUser(R.string.app_blocked); break;
             case SHORTS: notifyUser(R.string.shorts_blocked); break;
             case REELS: notifyUser(R.string.reels_blocked); break;
-            default: notifyUser(blockedMessage());
+            default: notifyUser(blockedMessage(id));
         }
     }
 
-    private void enforce(int message) {
-        if (message == R.string.offline) offline = true;
+    private void enforce() {
         // A viewer exit can resume an ordinary video. Only a whole YouTube
         // restriction authorizes pausing its background sessions.
-        if (rules.tracksMedia() && media.pausePlaying()) notifyUser(message);
+        if (rules.tracksMedia() && blockedNow(AppRules.YOUTUBE) && media.pausePlaying()) {
+            notifyUser(blockedMessage(AppRules.YOUTUBE));
+        }
         if (guard != null) guard.enforce();
     }
 
@@ -297,7 +341,8 @@ final class UsageMonitor {
     }
 
     private void connectionTimedOut() {
-        enforce(R.string.offline);
+        offline = true;
+        enforce();
         main.postDelayed(timeout, 2000);
     }
 
@@ -316,10 +361,10 @@ final class UsageMonitor {
         clearTimeout();
         if (schedule.wasPlaying()) {
             Endpoint previous = endpoint;
-            network.execute(() -> Api.pulse(previous, pairing.deviceId, false));
+            network.execute(() -> Api.pulse(previous, pairing.deviceId, AppRules.Usage.IDLE));
         }
         endpoint = null;
-        decision.update(false, 0);
+        decision.update(false, Collections.emptySet(), 0);
         offline = false;
         checkOnEntry = false;
         schedule = new PlaybackSchedule();

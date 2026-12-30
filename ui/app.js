@@ -29,13 +29,20 @@ const labels = {
   sharedAlways:["Shared timer set to always block","Вместо таймера включена постоянная блокировка","Bloqueo permanente en lugar del temporizador","Gemeinsame Dauersperre aktiv"],
   sharedPause:["Shared timer paused","Общий таймер на паузе","Temporizador compartido en pausa","Gemeinsamer Timer pausiert"],
   timedApp:["Daily timer","По таймеру","Por tiempo","Tageslimit"],
-  shortsTimer:["Time Shorts only","Таймер только для Shorts","Temporizar solo Shorts","Timer nur für Shorts"],
-  reelsTimer:["Time Reels only","Таймер только для Reels","Temporizar solo Reels","Timer nur für Reels"],
-  denyApp:["Always block","Блокировать целиком","Bloquear siempre","Immer sperren"],
-  denyShorts:["Block Shorts only","Блокировать только Shorts","Bloquear solo Shorts","Nur Shorts sperren"],
-  denyReels:["Block Reels only","Блокировать только Reels","Bloquear solo Reels","Nur Reels sperren"],
-  withoutShorts:["Timer without Shorts","По таймеру без Shorts","Temporizador sin Shorts","Timer ohne Shorts"],
-  withoutReels:["Timer without Reels","По таймеру без Reels","Temporizador sin Reels","Timer ohne Reels"],
+  wholeApp:["App","Приложение","Aplicación","App"],
+  blockMode:["Block","Блокировать","Bloquear","Sperren"],
+  timeSource:["Timer","Таймер","Tiempo","Timer"],
+  sharedTime:["Shared","Общий","Común","Gemeinsam"],
+  ownTime:["Custom","Свой","Propio","Eigener"],
+  ownTimers:["Separate timers","Отдельные таймеры","Temporizadores propios","Eigene Timer"],
+  sharedDone:["Shared time up","Общий исчерпан","Sin tiempo común","Zeit aufgebraucht"],
+  invalidMinutes:["Enter 1 to 1,440 whole minutes.","Укажите от 1 до 1440 целых минут.","Introduce de 1 a 1440 minutos enteros.","Gib 1 bis 1440 ganze Minuten ein."],
+  appOpen:["No app-wide limit. {section} has its own rule.","Для приложения лимита нет. У {section} своё правило.","Sin límite general. {section} tiene su propia regla.","Kein App-Limit. Für {section} gilt eine eigene Regel."],
+  videoTime:["Videos and YouTube Music use the same timer.","Видео и YouTube Music расходуют один таймер.","Los vídeos y YouTube Music comparten el tiempo.","Videos und YouTube Music teilen sich den Timer."],
+  sectionOff:["{section} stays available all day.","{section} доступны весь день.","{section} está disponible todo el día.","{section} ist den ganzen Tag verfügbar."],
+  sectionTime:["{section} closes when the timer runs out.","Когда таймер закончится, {section} закроются.","{section} se cierra al acabarse el tiempo.","{section} wird bei null gesperrt."],
+  sectionShared:["Included in the app’s timer.","Расходуют тот же таймер, что и приложение.","Usa el mismo tiempo que la app.","Nutzt den Timer der App."],
+  sectionBlock:["{section} stays blocked during breaks.","{section} закрыты даже на паузе.","{section} sigue bloqueado en las pausas.","{section} bleibt auch in Pausen gesperrt."],
   noLimitHint:["Everything is available, even at zero.","Всё доступно, даже если время закончилось.","Todo disponible, incluso sin tiempo.","Alles bleibt auch bei null verfügbar."],
   sectionHint:["{section} always blocked. Everything else is unlimited.","{section} всегда закрыты. Остальное без лимита.","{section} siempre bloqueados. El resto sin límite.","{section} immer gesperrt. Alles andere ohne Limit."],
   alwaysHint:["The whole service stays blocked, even during breaks.","Всё приложение закрыто даже во время паузы.","Todo sigue bloqueado, incluso en las pausas.","Alles bleibt auch in Pausen gesperrt."],
@@ -57,7 +64,7 @@ const labels = {
   reels:["Reels only","Только Reels","Solo Reels","Nur Reels"],
   localApps:["Apps on this computer","Программы на компьютере","Apps de este equipo","Apps auf diesem Computer"],
   more:["Other Android apps","Другие приложения Android","Otras apps de Android","Weitere Android-Apps"],
-  phoneModes:["Check an app to use the shared timer. Choose Always block to keep it blocked during breaks.","Отметьте приложение, чтобы включить общий таймер. Выберите «Блокировать всегда», чтобы запрет действовал и во время паузы.","Marca una app para usar el temporizador compartido. Elige «Bloquear siempre» para mantener el bloqueo durante las pausas.","Wähle eine App für den gemeinsamen Timer aus. Mit „Immer sperren“ bleibt sie auch in Pausen gesperrt."],
+  phoneModes:["Choose a shared timer, a custom timer or a permanent block.","Выберите общий таймер, свой лимит или постоянную блокировку.","Elige el tiempo común, uno propio o un bloqueo permanente.","Wähle den gemeinsamen Timer, ein eigenes Limit oder eine Sperre."],
   phoneMode:["App rule","Правило для приложения","Regla de la app","App-Regel"],
   find:["Find an app","Найти приложение","Buscar una app","App suchen"],
   add:["Add an app","Добавить программу","Añadir una app","App hinzufügen"],
@@ -428,10 +435,11 @@ function render(s) {
   const pause=Math.max(0,(s.paused_until||0)-s.now);
   const always=!!s.rules?.always;
   const mode=pause?'paused':s.blocked?'blocked':'online';
-  status(mode, t(mode==='online'?'synced':always && !pause?'alwaysState':mode));
+  const separate=Object.keys(s.app_timers||{}).length || Object.keys(desktopConfig?.app_limits||{}).length;
+  status(mode, t(mode==='online'?'synced':always && !pause?'alwaysState':s.blocked && separate && !pause?'sharedDone':mode));
   $('date').textContent = new Date(s.day+'T12:00:00').toLocaleDateString(language,{weekday:'short',month:'short',day:'numeric'});
   $('home').className=mode;
-  $('remainingLabel').textContent=t(pause?'pauseLeft':always?'always':s.blocked?'timeShared':'remaining');
+  $('remainingLabel').textContent=t(pause?'pauseLeft':always?'always':s.blocked || separate?'timeShared':'remaining');
   $('remaining').textContent=always && !pause?'∞':formatClock(pause||s.remaining_seconds);
   $('remaining').classList.toggle('infinite',always && !pause);
   $('remaining').classList.toggle('long', $('remaining').textContent.length>5);
@@ -452,6 +460,7 @@ function render(s) {
   displayBrowser();
   $('manage').disabled=!s.rules;
   if(s.rules) renderSummary(s.rules);
+  renderTimers(s);
   if(page==='rules') renderRuleHints();
   $('edit').disabled=false;
   renderDevices(s,info);
@@ -505,7 +514,15 @@ async function refresh(path='state',body) {
 }
 async function poll() {
   clearTimeout(lastFetch);
-  if(!document.hidden) await refresh();
+  if(!document.hidden) {
+    await refresh();
+    if(!android && !page && Object.keys(desktopConfig?.app_limits||{}).length){
+      try{
+        const fresh=await request('desktop');
+        if(!page && state){desktopConfig=fresh;renderTimers(state);}
+      }catch{/* The next host poll will retry. */}
+    }
+  }
   clearTimeout(lastFetch);
   lastFetch=setTimeout(poll,document.hidden?6000:state && (state.paused_until || state.devices.some(d=>d.active))?1000:2400);
 }
@@ -535,23 +552,49 @@ $('manage').disabled=true;
 const services={youtube:'YouTube',instagram:'Instagram',tiktok:'TikTok'};
 let desktopConfig, selectedPc = new Set(), selectedBlockedPc = new Set(), selectedPhone = new Map(), phoneList=[];
 let lastSummary;
+const localLabels=new Map();
+function timerName(id){
+  if(services[id])return services[id];
+  const local=phoneList.find(app=>app.id===id)?.name;
+  if(local)localLabels.set(id,local);
+  if(android?.selectedAppLabel && !localLabels.has(id))localLabels.set(id,android.selectedAppLabel(id));
+  return localLabels.get(id)||id;
+}
+function renderTimers(s){
+  const host=$('separateList');
+  const timers=[...Object.entries(s.app_timers||{}),...Object.entries(desktopConfig?.app_timers||{})];
+  $('separateTimers').hidden=!timers.length;
+  const rows=timers.map(([id,timer])=>{
+    const row=document.createElement('div'), label=document.createElement('span');
+    const left=document.createElement('b'), max=document.createElement('small');
+    row.className='timerReading';
+    label.textContent=timerName(id);
+    left.textContent=formatClock(timer.remaining_seconds);
+    left.classList.toggle('empty',timer.blocked);
+    max.textContent='/ '+duration(timer.limit_seconds);
+    row.append(label,left,max);
+    return row;
+  });
+  host.replaceChildren(...rows);
+}
 function renderSummary(rules) {
   const mobile=[...rules.apps,...(rules.blocked_apps||[])];
   const extra=mobile.length+(desktopConfig?.apps.length||0)+(desktopConfig?.blocked_apps?.length||0);
-  const signature=JSON.stringify([language,rules,extra,!!state?.blocked]);
+  const signature=JSON.stringify([language,rules,extra,!!state?.blocked,state.app_timers?.youtube?.blocked,state.app_timers?.instagram?.blocked]);
   if(lastSummary===signature)return;
   lastSummary=signature;
   const circles=[], descriptions=[], exceptions=[];
   for(const [id,symbol] of Object.entries({youtube:'yt',instagram:'ig',tiktok:'tt'})){
-    const choice=readChoice(id,rules);
-    if(choice==='off')continue;
+    const {app,section}=readModes(id,rules);
+    if(app==='off' && section==='off')continue;
     const circle=document.createElement('span');
     circle.className='appAvatar';
     circle.innerHTML='<svg class="'+symbol+'"><use href="#'+symbol+'"/></svg>';
-    circle.title=services[id]+' · '+$(id).querySelector('option[value="'+choice+'"]').textContent;
+    circle.title=services[id]+' · '+t(modeLabels[app]);
+    if(section!=='off' && app!=='always')circle.title+=' · '+sections[id]+' '+t(modeLabels[section]);
     descriptions.push(circle.title);
     circles.push(circle);
-    if(choice.startsWith('block_') || (state?.blocked && choice===sections[id]?.toLowerCase())){
+    if(app==='off' && (section==='always' || (section==='all' && (state?.app_timers?.[id]?.blocked??state?.blocked)))){
       exceptions.push(t('availableWithout').replace('{app}',services[id]).replace('{section}',sections[id]));
     }
   }
@@ -581,17 +624,14 @@ function renderSummary(rules) {
 function renderLocalApps() {
   $('pcList').replaceChildren(...Array.from(selectedPc,name=>{
     const item=document.createElement('div'), label=document.createElement('span');
-    const remove=document.createElement('button'), policy=document.createElement('select');
+    const remove=document.createElement('button');
     item.className='row';
     label.textContent=name;
-    policy.setAttribute('aria-label',name);
-    policy.add(new Option(t('timedApp'),'all'));
-    policy.add(new Option(t('always'),'always'));
-    policy.value=selectedBlockedPc.has(name)?'always':'all';
-    policy.onchange=()=>{
-      if(policy.value==='always')selectedBlockedPc.add(name);
+    const policy=timerControl(name,name,pcDraft,true,value=>{
+      if(value==='always')selectedBlockedPc.add(name);
       else selectedBlockedPc.delete(name);
-    };
+    });
+    policy.resetMode(selectedBlockedPc.has(name));
     remove.type='button';
     remove.textContent='×';
     remove.ariaLabel=t('remove')+' '+name;
@@ -621,12 +661,11 @@ function renderPhoneChoices(){
     label.append(box,document.createTextNode(app.name));
     row.append(label);
     function showMode(){
-      const mode=document.createElement('select');
-      mode.setAttribute('aria-label',t('phoneMode')+' · '+app.name);
-      mode.append(new Option(t('timedApp'),'all'),new Option(t('always'),'always'));
-      mode.value=selectedPhone.get(app.id);
-      mode.onchange=()=>selectedPhone.set(app.id,mode.value);
-      row.append(mode);
+      const type=timerControl(app.id,app.name,limitDraft,true,value=>{
+        selectedPhone.set(app.id,value==='always'?'always':'all');
+      });
+      type.resetMode(selectedPhone.get(app.id)==='always');
+      row.append(type);
     }
     if(box.checked)showMode();
     box.onchange=()=>{
@@ -635,7 +674,7 @@ function renderPhoneChoices(){
         showMode();
       } else {
         selectedPhone.delete(app.id);
-        row.querySelector('select')?.remove();
+        row.querySelector('.extraMode')?.remove();
       }
     };
     return row;
@@ -654,28 +693,63 @@ window.tempoApps=(requestId,apps)=>{
   motion.appear($('appList'),6,180);
 };
 const sections={youtube:'Shorts',instagram:'Reels'};
-// Keep the wire format used by existing phones, hosts and browser extensions.
-function readChoice(id,rules){
-  const section=sections[id]?.toLowerCase();
-  const mode=rules[id];
-  if(!section || mode==='always' || !rules['block_'+section])return mode;
-  return mode==='all'?'all_no_'+section:'block_'+section;
+const modeLabels={off:'off',all:'timedApp',always:'blockMode'};
+const sectionDraft=new Map(), limitDraft=new Map(), pcDraft=new Map();
+const timerFields=new Map();
+
+// Keep the host format compatible with older clients. Remember the section's
+// own choice while a stricter app setting temporarily takes precedence.
+function readModes(id,rules){
+  const key=sections[id]?.toLowerCase();
+  const app=key && rules[id]===key?'off':rules[id];
+  const section=key && rules['block_'+key]?'always':key && rules[id]===key?'all':'off';
+  return {app,section};
 }
 function writeChoice(id,rules){
-  const choice=$(id).value, section=sections[id]?.toLowerCase();
-  rules[id]=choice;
-  if(!section)return;
-  const flag='block_'+section;
-  rules[flag]=choice===flag || choice==='all_no_'+section;
-  if(rules[flag])rules[id]=choice===flag?'off':'all';
+  const key=sections[id]?.toLowerCase(), app=$(id).value;
+  rules[id]=app;
+  if(!key)return;
+  const section=sectionDraft.get(id);
+  rules['block_'+key]=section==='always';
+  if(app==='off' && section==='all')rules[id]=key;
 }
-function ruleHint(choice,blocked,always){
-  if(choice==='always')return 'alwaysHint';
-  if(choice==='off')return 'noLimitHint';
-  if(choice.startsWith('block_'))return 'sectionHint';
-  if(choice==='all')return blocked?'wholeClosed':always?'pauseOnly':'timedHint';
-  if(choice.startsWith('all_no_'))return blocked?'closedMixed':always?'pauseExcept':'mixedHint';
-  return blocked?'sectionClosed':always?'pauseSection':'sectionTimedHint';
+function setModeValue(field,mode,disabled,animate){
+  const select=$(field), button=$(field+'Picker'), value=$(field+'Value');
+  if(select.value!==mode)select.value=mode;
+  select.disabled=disabled;
+  if(!button)return;
+  button.disabled=disabled;
+  if(value.dataset.mode!==mode || value.textContent!==t(modeLabels[mode])){
+    value.dataset.mode=mode;
+    value.textContent=t(modeLabels[mode]);
+    if(animate)motion.appear(value,4,150);
+  }
+}
+function updateService(id,animate=false){
+  const app=$(id).value, key=sections[id]?.toLowerCase();
+  setModeValue(id,app,false,animate);
+  if(key){
+    const preferred=sectionDraft.get(id);
+    const mode=app==='always' || preferred==='always'?'always':app==='all'?'all':preferred;
+    const free=$(key).options[0];
+    free.hidden=free.disabled=app!=='off';
+    setModeValue(key,mode,app==='always',animate);
+  }
+  const timed=app==='all'||(key && $(key).value==='all');
+  const field=timerFields.get(id);
+  field.hidden=!timed;
+  field.querySelector('input').disabled=!timed || !limitDraft.has(id);
+}
+function serviceHint(id,blocked,always){
+  const app=$(id).value, key=sections[id]?.toLowerCase(), mode=key && $(key).value;
+  if(app==='always')return 'alwaysHint';
+  if(app==='all'){
+    if(mode==='always')return blocked?'closedMixed':always?'pauseExcept':'mixedHint';
+    return blocked?'wholeClosed':always?'pauseOnly':'timedHint';
+  }
+  if(mode==='always')return 'sectionHint';
+  if(mode==='all')return blocked?'sectionClosed':always?'pauseSection':'sectionTimedHint';
+  return 'noLimitHint';
 }
 function renderRuleHints(){
   const paused=state.paused_until>state.now, blocked=state.blocked, always=state.rules.always;
@@ -684,37 +758,40 @@ function renderRuleHints(){
   if($('ruleBudget').textContent!==budget)$('ruleBudget').textContent=budget;
   $('ruleBudget').classList.toggle('closed',blocked);
   for(const id of Object.keys(services)){
-    const select=$(id), hint=$(id+'Hint'), value=$(id+'Value');
-    const key=ruleHint(select.value,blocked,always);
-    if(value && value.textContent!==select.selectedOptions[0].textContent)
-      value.textContent=select.selectedOptions[0].textContent;
+    const hint=$(id+'Hint'), custom=limitDraft.has(id) && !timerFields.get(id).hidden;
+    const spent=state.app_timers?.[id]?.used_seconds||0;
+    const limit=limitDraft.get(id)*60;
+    const empty=custom?!paused && spent>=limit:blocked;
+    const key=serviceHint(id,empty,!custom && always);
     const message=t(key).replace('{section}',sections[id]);
     if(hint.textContent!==message)hint.textContent=message;
-    hint.classList.toggle('closed',key==='alwaysHint'||key==='wholeClosed'||key==='closedMixed');
-    hint.classList.toggle('unlimited',key==='sectionHint');
+    // Keep straightforward choices self-explanatory, and explain exceptions.
+    hint.hidden=['noLimitHint','timedHint','mixedHint','sectionHint','sectionTimedHint'].includes(key);
+    hint.classList.toggle('closed',['alwaysHint','wholeClosed','closedMixed','sectionClosed'].includes(key));
   }
 }
 const rulePicker=$('rulePicker');
-function pickRule(id){
-  const select=$(id), choices=$('ruleChoices');
-  $('rulePickerTitle').replaceChildren($(id+'Picker').firstElementChild.cloneNode(true),services[id]);
-  choices.replaceChildren(...Array.from(select.options,option=>{
+function pickRule(id,field){
+  const select=$(field), choices=$('ruleChoices'), isSection=id!==field;
+  const title=services[id]+' · '+(isSection?sections[id]:t('wholeApp'));
+  $('rulePickerTitle').replaceChildren($(id+'Title').firstElementChild.cloneNode(true),title);
+  const hints=isSection?{
+    off:'sectionOff',all:$(id).value==='all'?'sectionShared':'sectionTime',always:'sectionBlock'
+  }:{off:sections[id]?'appOpen':'noLimitHint',all:id==='youtube'?'videoTime':'timedHint',always:'alwaysHint'};
+  choices.replaceChildren(...Array.from(select.options).filter(option=>!option.disabled).map(option=>{
     const button=$('ruleChoice').content.firstElementChild.cloneNode(true);
     button.dataset.choice=option.value;
     button.setAttribute('aria-pressed',String(option.selected));
     button.querySelector('b').textContent=option.textContent;
-    const hint=ruleHint(option.value,false,state.rules.always);
-    button.querySelector('small').textContent=t(hint).replace('{section}',sections[id]);
+    button.querySelector('small').textContent=t(hints[option.value]).replace('{section}',sections[id]);
     button.onclick=()=>{
-      const changed=select.value!==option.value;
       select.value=option.value;
       select.dispatchEvent(new Event('change',{bubbles:true}));
       rulePicker.close();
-      if(changed)motion.appear($(id+'Value'),4);
     };
     return button;
   }));
-  const current=choices.children[select.selectedIndex];
+  const current=choices.querySelector('[aria-pressed=true]');
   current.autofocus=true;
   rulePicker.showModal();
   current.focus();
@@ -727,32 +804,103 @@ $('ruleChoices').onkeydown=e=>{
     Home:0,End:choices.length-1}[e.key];
   if(Number.isInteger(index)){ e.preventDefault(); choices[index].focus(); }
 };
+// The timer selector never changes the app's access mode. Its draft survives
+// Android filtering and is submitted only for rules that can spend time.
+function timerControl(id,name,draft,policy=false,change=()=>{}){
+  const line=document.createElement('div'), mode=document.createElement('select');
+  const minutes=document.createElement('input'), unit=document.createElement('span');
+  line.className=policy?'extraMode':'timeMode';
+  mode.setAttribute('aria-label',name+' · '+t(policy?'phoneMode':'timeSource'));
+  if(!policy){
+    const text=document.createElement('span');
+    text.dataset.t='timeSource';
+    text.textContent=t('timeSource');
+    text.className='grow';
+    mode.id=id+'Timer';
+    minutes.id=id+'Minutes';
+    line.append(text);
+  }
+  for(const [value,key] of [['all','sharedTime'],['custom','ownTime'],['always','blockMode']]){
+    if(value==='always' && !policy)continue;
+    const option=new Option(t(key),value);
+    option.dataset.t=key;
+    mode.add(option);
+  }
+  minutes.type='number';
+  minutes.inputMode='numeric';
+  minutes.min=1; minutes.max=1440; minutes.required=true;
+  minutes.setAttribute('aria-label',name+' · '+t('minutes'));
+  unit.dataset.t='min';
+  unit.textContent=t('min');
+  const entry=document.createElement('span');
+  entry.className='timerInput';
+  entry.append(minutes,unit);
+  line.append(mode,entry);
+  line.resetMode=blocked=>{
+    mode.setAttribute('aria-label',name+' · '+t(policy?'phoneMode':'timeSource'));
+    minutes.setAttribute('aria-label',name+' · '+t('minutes'));
+    mode.value=blocked?'always':draft.has(id)?'custom':'all';
+    minutes.value=draft.get(id)??Math.max(1,Math.ceil(state.limit_seconds/60));
+    entry.hidden=minutes.disabled=mode.value!=='custom';
+  };
+  mode.onchange=()=>{
+    const custom=mode.value==='custom';
+    if(custom)draft.set(id,Number(minutes.value));
+    else draft.delete(id);
+    entry.hidden=minutes.disabled=!custom;
+    change(mode.value);
+    if(custom)motion.appear(entry,4);
+  };
+  minutes.oninput=()=>{draft.set(id,Number(minutes.value));if(!policy)renderRuleHints();};
+  return line;
+}
 for(const [id,name] of Object.entries(services)){
-  const select=$(id);
-  select.onchange=renderRuleHints;
-  // Keep the native control as the source of truth and the fallback on older WebViews.
-  if(typeof HTMLDialogElement==='undefined' || typeof rulePicker.showModal!=='function')continue;
-  const row=select.parentElement, logo=row.querySelector('svg');
-  const trigger=$('ruleTrigger').content.firstElementChild.cloneNode(true);
-  trigger.id=id+'Picker';
-  trigger.querySelector('b').textContent=name;
-  trigger.querySelector('.ruleText').id=id+'Title';
-  trigger.querySelector('.ruleValue').id=id+'Value';
-  trigger.setAttribute('aria-labelledby',id+'Title');
-  trigger.setAttribute('aria-describedby',id+'Hint');
-  trigger.onclick=()=>pickRule(id);
-  logo.setAttribute('aria-hidden','true');
-  trigger.prepend(logo);
-  trigger.append($(id+'Hint'));
-  select.hidden=row.querySelector('label').hidden=true;
-  row.classList.add('withPicker');
-  row.append(trigger);
+  const timer=timerControl(id,name,limitDraft,false,renderRuleHints);
+  timerFields.set(id,timer);
+  $(id+'Hint').before(timer);
+  for(const field of [id,sections[id]?.toLowerCase()].filter(Boolean)){
+    const select=$(field), row=select.parentElement, label=row.querySelector('label');
+    for(const [value,key] of Object.entries(modeLabels)){
+      const option=new Option(t(key),value);
+      option.dataset.t=key;
+      select.add(option);
+    }
+    label.id=field+'Label';
+    select.setAttribute('aria-labelledby',id+'Title '+label.id);
+    select.setAttribute('aria-describedby',id+'Hint');
+    select.onchange=()=>{
+      if(field!==id)sectionDraft.set(id,select.value);
+      updateService(id,true);
+      renderRuleHints();
+    };
+    if(typeof rulePicker.showModal!=='function')continue;
+    const trigger=$('ruleTrigger').content.firstElementChild.cloneNode(true);
+    trigger.id=field+'Picker';
+    const title=trigger.querySelector('.ruleText');
+    title.id=field+'Caption';
+    title.textContent=label.textContent;
+    if(field===id)title.dataset.t='wholeApp';
+    trigger.querySelector('.ruleValue').id=field+'Value';
+    trigger.setAttribute('aria-labelledby',id+'Title '+title.id+' '+field+'Value');
+    trigger.setAttribute('aria-describedby',id+'Hint');
+    trigger.onclick=()=>pickRule(id,field);
+    select.hidden=label.hidden=true;
+    row.append(trigger);
+  }
 }
 async function openRules(){
   if(!state?.rules) return;
   const requestId=++rulesRequest;
   const rules=state.rules;
-  for(const id of Object.keys(services))$(id).value=readChoice(id,rules);
+  limitDraft.clear();
+  for(const [key,seconds] of Object.entries(rules.app_limits||{}))limitDraft.set(key,seconds/60);
+  for(const id of Object.keys(services)){
+    const {app,section}=readModes(id,rules);
+    $(id).value=app;
+    sectionDraft.set(id,section);
+    timerFields.get(id).resetMode(false);
+    updateService(id);
+  }
   renderRuleHints();
   $('pcRules').hidden=true;
   $('phoneRules').hidden=true;
@@ -776,6 +924,8 @@ async function openRules(){
       desktopConfig=config;
     }
     catch {toast(t('error'));return;}
+    pcDraft.clear();
+    for(const [key,seconds] of Object.entries(desktopConfig.app_limits||{}))pcDraft.set(key,seconds/60);
     selectedBlockedPc=new Set(desktopConfig.blocked_apps||[]);
     selectedPc=new Set([...desktopConfig.apps,...selectedBlockedPc]);
     const win=desktopConfig.os==='windows';
@@ -839,16 +989,30 @@ $('rules').onsubmit=async e=>{
   }
   // Old hosts reject unknown keys. Send an explicit empty list when clearing saved blocks.
   if(blocked?.length || state.rules.blocked_apps)rules.blocked_apps=blocked;
-  for(const id of Object.keys(services)) writeChoice(id,rules);
-  if(rules.apps.length+(blocked?.length||0)>64 || new TextEncoder().encode(JSON.stringify(rules)).length>16384 || selectedPc.size>64) return toast(t('maxApps'));
+  const limits={};
+  for(const id of Object.keys(services)){
+    writeChoice(id,rules);
+    if(!timerFields.get(id).hidden && limitDraft.has(id))limits[id]=limitDraft.get(id)*60;
+  }
+  for(const id of rules.apps)if(limitDraft.has(id))limits[id]=limitDraft.get(id)*60;
+  if(Object.keys(limits).length || state.rules.app_limits)rules.app_limits=limits;
+  const valid=seconds=>Number.isInteger(seconds/60) && seconds>=60 && seconds<=86400;
+  if(!Object.values(limits).every(valid))return toast(t('invalidMinutes'));
+  if(rules.apps.length+(blocked?.length||0)>64 || new TextEncoder().encode(JSON.stringify(rules)).length>32768 || selectedPc.size>64) return toast(t('maxApps'));
   if(!android && desktopConfig) {
     if($('executable').value.trim()) {addProgram();if($('executable').value.trim())return;}
     const apps=[...selectedPc].filter(name=>!selectedBlockedPc.has(name)).sort();
     const blocked_apps=[...selectedBlockedPc].sort();
     if(selectedPc.size>64)return toast(t('maxApps'));
+    const app_limits=Object.fromEntries(apps.filter(id=>pcDraft.has(id)).map(id=>[id,pcDraft.get(id)*60]));
+    if(!Object.values(app_limits).every(valid))return toast(t('invalidMinutes'));
     if(JSON.stringify(apps)!==JSON.stringify(desktopConfig.apps) ||
-       JSON.stringify(blocked_apps)!==JSON.stringify(desktopConfig.blocked_apps||[])){
-      try {await request('desktop',{apps,blocked_apps});Object.assign(desktopConfig,{apps,blocked_apps});}
+       JSON.stringify(blocked_apps)!==JSON.stringify(desktopConfig.blocked_apps||[]) ||
+       JSON.stringify(app_limits)!==JSON.stringify(desktopConfig.app_limits||{})){
+      try {
+        await request('desktop',{apps,blocked_apps,app_limits});
+        desktopConfig=await request('desktop');
+      }
       catch {toast(t('badApp'));return;}
     }
   }
@@ -920,5 +1084,5 @@ window.addEventListener('focus',poll);
 document.addEventListener('visibilitychange',poll);
 show();
 if(!android)pingBrowser();
-if(!android)request('desktop').then(config=>{desktopConfig=config;displayBrowser();if(state?.rules)renderSummary(state.rules);}).catch(()=>{});
+if(!android)request('desktop').then(config=>{desktopConfig=config;displayBrowser();if(state?.rules){renderSummary(state.rules);renderTimers(state);}}).catch(()=>{});
 poll();

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate as flush } from 'node:timers/promises';
 import { Tracker } from '../tracker.mjs';
-import { DEFAULT_ORIGIN, dashboard, isDashboard, parseOrigin, permission, request, webRules } from '../connection.mjs';
+import { DEFAULT_ORIGIN, activity, dashboard, decision, forSite, isDashboard, parseOrigin, permission, request, webRules } from '../connection.mjs';
 import '../labels.js';
 import '../policy.js';
 import '../shorts.js';
@@ -134,6 +134,44 @@ test('only web rules leave the worker, with backward compatibility for old hosts
   const off = { youtube: 'off', instagram: 'off', tiktok: 'off', always: false, ...defaults };
   assert.deepEqual(webRules(off), off);
   assert.equal(webRules({ always: 'false' }).always, false);
+});
+
+test('custom activity and enforcement never leak unknown app names, counters or unrelated timer states', () => {
+  const rules = { always: true, app_limits: { youtube: 600, tiktok: 20, instagram: -50, 'phone.app': 900 } };
+  const result = decision({ blocked: true, rules,
+    app_timers: { youtube: { used_seconds: 300, blocked: false }, 'phone.app': { blocked: true } } });
+  assert.deepEqual(result.rules.app_limits, { youtube: 600, tiktok: 20 });
+  assert.deepEqual(result.appBlocked, { youtube: false });
+  assert.equal(forSite(result, 'youtube').status, 'ok');
+  assert.equal(forSite(result, 'youtube').rules.always, false);
+  assert.equal(forSite(result, 'tiktok').status, 'network');
+  assert.equal(forSite(result, 'instagram').status, 'limit');
+  assert.equal(forSite(result, 'instagram').rules.always, true);
+  assert.deepEqual(activity(['youtube', 'tiktok'], result.rules),
+    { active: false, active_apps: ['youtube', 'tiktok'] });
+  assert.deepEqual(activity(['youtube', 'instagram'], result.rules), { active: true, active_apps: ['youtube'] });
+  assert.deepEqual(activity(['instagram'], result.rules), { active: true });
+  assert.deepEqual(activity([], result.rules), { active: false });
+});
+
+test('one activity per site, including privacy-enhanced embeds and simultaneous site changes', async t => {
+  const sent = [];
+  const tracker = new Tracker(async (_, __, sites) => { sent.push(sites); return 'ok'; });
+  t.after(() => clearTimeout(tracker.timer));
+  const first = { ...frame(), sender: { url: 'https://www.youtube-nocookie.com/embed/fixture' } };
+  const second = { ...frame(), sender: { url: 'https://music.youtube.com/watch?v=fixture' } };
+  const third = { ...frame(), sender: { url: 'https://www.instagram.com/' } };
+  tracker.set(first, true);
+  await flush();
+  tracker.set(second, true);
+  tracker.set(third, true);
+  await flush();
+  tracker.remove(first);
+  tracker.remove(second);
+  await flush();
+  tracker.remove(third);
+  await flush();
+  assert.deepEqual(sent, [['youtube'], ['instagram', 'youtube'], ['instagram'], []]);
 });
 
 test('permanent sections are independent from each site timer and normalized for legacy combinations', () => {

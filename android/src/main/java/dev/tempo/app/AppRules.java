@@ -4,9 +4,10 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
-/** Package policies are evaluated locally. No foreground package is sent in a pulse. */
+/** Only explicit custom timer keys can be included in a pulse. */
 final class AppRules {
     enum Mode { OFF, ALL, SHORTS, REELS, ALWAYS, PAGE }
 
@@ -26,6 +27,7 @@ final class AppRules {
     final boolean always;
     private final Set<String> extras = new HashSet<>();
     private final Set<String> blockedExtras = new HashSet<>();
+    private final Set<String> customTimers = new HashSet<>();
 
     AppRules(String youtube, String instagram, String tiktok, Collection<String> apps) {
         this(youtube, instagram, tiktok, apps, false);
@@ -42,6 +44,13 @@ final class AppRules {
 
     AppRules(String youtube, String instagram, String tiktok, Collection<String> apps,
              Collection<String> blockedApps, boolean always, boolean blockShorts, boolean blockReels) {
+        this(youtube, instagram, tiktok, apps, blockedApps, always, blockShorts, blockReels,
+                Collections.emptyMap());
+    }
+
+    AppRules(String youtube, String instagram, String tiktok, Collection<String> apps,
+             Collection<String> blockedApps, boolean always, boolean blockShorts, boolean blockReels,
+             Map<String, Integer> limits) {
         this.youtube = youtube;
         this.instagram = instagram;
         this.tiktok = tiktok;
@@ -51,6 +60,13 @@ final class AppRules {
         if (apps.size() + blockedApps.size() <= MAX_EXTRA_APPS) {
             for (String id : blockedApps) if (selectable(id)) blockedExtras.add(id);
             for (String id : apps) if (selectable(id) && !blockedExtras.contains(id)) extras.add(id);
+        }
+        for (Map.Entry<String, Integer> entry : limits.entrySet()) {
+            String key = entry.getKey();
+            Integer seconds = entry.getValue();
+            if (seconds == null || seconds < 60 || seconds > 86_400) continue;
+            if (extras.contains(key) || "youtube".equals(key) || "instagram".equals(key)
+                    || "tiktok".equals(key)) customTimers.add(key);
         }
     }
 
@@ -107,8 +123,47 @@ final class AppRules {
         return ids;
     }
 
-    boolean active(boolean foreground, boolean media) {
-        return foreground || (media && tracksMedia());
+    // Null means the shared timer. A browser page passes its service's package
+    // here, independently of any explicit rule on the browser itself.
+    String customKey(String id) {
+        if (customTimers.isEmpty() || id == null) return null;
+        String key;
+        if (YOUTUBE.equals(id) || MUSIC.equals(id)) key = "youtube";
+        else if (INSTAGRAM.equals(id)) key = "instagram";
+        else if (TIKTOK.contains(id)) key = "tiktok";
+        else if (extras.contains(id)) key = id;
+        else return null;
+        return customTimers.contains(key) ? key : null;
+    }
+
+    static final class Usage {
+        static final Usage IDLE = new Usage();
+        private boolean shared;
+        private final Set<String> apps = new HashSet<>();
+
+        private void include(String key) {
+            if (key == null) shared = true;
+            else apps.add(key);
+        }
+
+        boolean shared() { return shared; }
+        Set<String> apps() { return Collections.unmodifiableSet(apps); }
+        boolean active() { return shared || !apps.isEmpty(); }
+
+        boolean sameAs(Usage other) {
+            return other != null && shared == other.shared && apps.equals(other.apps);
+        }
+    }
+
+    Usage usage(String id, Mode screen, ChromeSite page, boolean media) {
+        if (id == null && !media) return Usage.IDLE;
+        Usage usage = new Usage();
+        if (id != null && charge(id, screen)) usage.include(customKey(id));
+        if (page != null && ChromeSite.chargePage(this, id, page)) {
+            usage.include(customKey(page.service));
+        }
+        if (media && tracksMedia()) usage.include(customKey(YOUTUBE));
+        return usage;
     }
 
     boolean tracksMedia() {

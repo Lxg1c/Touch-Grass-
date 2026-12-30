@@ -63,6 +63,21 @@ final class AppPicker {
         return false;
     }
 
+    // Resolve only apps already selected for an individual timer on this phone.
+    @SuppressWarnings("deprecation")
+    static String selectedLabel(Context context, Pairing pairing, String id) {
+        if (!AppRules.selectable(id) || pairing.current() == null) return "";
+        try {
+            JSONObject rules = new JSONObject(pairing.prefs.getString(Pairing.RULES, ""));
+            if (!contains(rules.optJSONArray("apps"), id)
+                    || !rules.getJSONObject("app_limits").has(id)) return "";
+            PackageManager manager = context.getPackageManager();
+            return manager.getApplicationInfo(id, 0).loadLabel(manager).toString().trim();
+        } catch (PackageManager.NameNotFoundException | JSONException | RuntimeException unavailable) {
+            return "";
+        }
+    }
+
     // The collapsed list needs only one named package per request. Avoid
     // constructing the picker or enumerating any other installed apps.
     @SuppressWarnings("deprecation") // The int flags overload also supports API 26.

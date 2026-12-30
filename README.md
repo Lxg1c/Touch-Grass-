@@ -1,9 +1,9 @@
 <p align="center"><img src="extension/icon-128.png" width="72" alt=""></p>
 <h1 align="center">Touch Grass!</h1>
-<p align="center">One daily time limit across your computers and Android phone</p>
+<p align="center">Shared and per-app daily limits across your computers and Android phone</p>
 <p align="center"><a href="https://github.com/Lxg1c/Tempo/releases">Download test builds</a> · <a href="#quick-start">Quick start</a> · <a href="#connect-without-a-cable">Wireless setup</a> · <a href="#build-from-source">Build from source</a></p>
 
-**Choose how to use Touch Grass! 0.6.7.** The desktop app can limit websites and installed programs on its own. The extension has an offline timer for one browser profile. Pair Android or link an extension to the desktop app to share a budget.
+**Choose how to use Touch Grass! 0.6.8.** The desktop app can limit websites and installed programs on its own. The extension has an offline timer for one browser profile. Pair Android or link an extension to the desktop app to share your limits.
 
 | What you want | What to use |
 |---|---|
@@ -25,28 +25,25 @@ The screenshots show the running dashboard with sample usage data. Choose Englis
 
 ## Choose what counts
 
-**Daily limit** sets the shared policy. Choose **Daily timer** for 1–1,440 minutes per day or **∞ Always block** to block everything assigned to the timer immediately, including after midnight. Select **Save limit**. Changing settings keeps today's usage. The counter resets at midnight in the host's local time zone.
+**Daily limit** sets the shared policy. Choose **Daily timer** for 1–1,440 minutes per day or **∞ Always block** to block everything assigned to the shared timer immediately, including after midnight. Select **Save limit**. Changing settings keeps today's usage. The counters reset at midnight in the host's local time zone.
 
-**Pause** is the green row above **Daily limit**. Tap **5 min**, **15 min** or **30 min** to pause the shared policy across linked devices. The row turns amber and the timer shows how much break time remains. Tap **Resume limit** in the same row to end the break early. Permanent blocks for individual apps, Shorts and Reels stay in effect.
+**Pause** is the green row above **Daily limit**. Tap **5 min**, **15 min** or **30 min** to pause both shared and custom timers across linked devices. The row turns amber and the timer shows how much break time remains. Tap **Resume limit** in the same row to end the break early. Permanent blocks for individual apps, Shorts and Reels stay in effect.
 
-**Apps & sites** shows a row of circular icons for active rules. Expand the row on the phone or desktop, tap a service, pick a mode and select **Save rules**. The note below each service explains what the choice allows at the current timer value. Existing selections are converted automatically.
+Expand **Apps & sites** on your phone or computer. The circular icons show active rules. YouTube has separate **App** and **Shorts** controls. **App** covers regular videos, YouTube Music and supported background playback. Instagram has **App** and **Reels**. TikTok has just **App**. Existing rules keep their effect when you upgrade.
 
-**To keep YouTube open even at zero**, choose **Block Shorts only**. To give regular videos one hour per day and block Shorts at all times, set **Daily limit** to 60 minutes and select **Timer without Shorts**. Instagram has the same choices for Reels.
-
-| Service setting | What uses the shared timer | What stays blocked during a break |
+| App | Available choices for Shorts or Reels | Effect |
 | --- | --- | --- |
-| **No limit** | Nothing | Nothing |
-| **Block Shorts only** or **Block Reels only** | Nothing | Shorts or Reels |
-| **Daily timer** | Whole service, including short videos | Nothing |
-| **Timer without Shorts** or **Timer without Reels** | Rest of the service | Shorts or Reels |
-| **Time Shorts only** or **Time Reels only** | Just the selected section | Nothing |
-| **Always block** | Nothing | Whole service |
+| **No limit** | **No limit**, **Daily timer** or **Block** | The rest of the app stays available even at zero. |
+| **Daily timer** | **Daily timer** or **Block** | The whole app uses the timer. You can keep short videos blocked even during breaks. |
+| **Block** | Disabled | The whole app stays blocked until you change the rule, including during breaks. |
 
-Whole-service YouTube includes YouTube Music and supported background playback. TikTok and other apps have whole-app controls. Each additional app can use **Daily timer** or **Always block** independently. Remove the app from the list to lift its restriction. Update the desktop host and Android app together for per-app permanent blocks.
+When either field uses **Daily timer**, choose a timer below it. **Shared** draws from the common daily budget. **Custom** gives this service its own 1–1,440 minutes a day across linked devices. It leaves the shared balance unchanged and works independently of **∞ Always block**. Select **Save rules**.
+
+**To block only Shorts**, set YouTube's **App** to **No limit** and **Shorts** to **Block**. To give regular videos and music an hour of their own, keep **Shorts** on **Block**, set **App** to **Daily timer** and choose **Custom** with 60 minutes. Select **Save rules** after each change.
 
 <p align="center">
   <img src="docs/rules.png" width="68%" alt="Expanded app controls for YouTube, Instagram and TikTok">
-  <img src="docs/choose-rule.png" width="26%" alt="The YouTube menu with Block Shorts only selected on a phone-sized screen">
+  <img src="docs/choose-rule.png" width="26%" alt="YouTube settings on a phone with Shorts set to Block">
 </p>
 
 ### About the 30 days figure
@@ -57,7 +54,9 @@ Tap the calendar above the timer for the calculation and source. In the [July 20
 
 ### Additional apps
 
-- **Android** — Select extra apps under **Other Android apps**. Enable **Touch Grass! · App limits** in Accessibility settings to count foreground use. A whole-app block can return you Home. [Website checks](android/README.md#browser-rules-on-this-phone) use one local switch per phone.
+Choose **Shared**, **Custom** with a number of minutes, or **Block** for each additional app. Remove an app from the list to lift its restriction. Select **Save rules**.
+
+- **Android** — Check apps under **Other Android apps**. Enable **Touch Grass! · App limits** in Accessibility settings to count foreground use. A whole-app block can return you Home. [Website checks](android/README.md#browser-rules-on-this-phone) use one local switch per phone.
 - **Windows** — Choose an EXE or enter its exact process name, such as `Discord.exe`. The app uses the filename only. No binary is uploaded. At the limit, Touch Grass! minimizes the selected foreground window.
 - **macOS** — Enter a bundle identifier, for example `com.hnc.Discord`. Find one with `mdls -name kMDItemCFBundleIdentifier -raw /Applications/Discord.app`. Touch Grass! hides the selected foreground application at the limit.
 
@@ -124,13 +123,13 @@ The dashboard opens in the default browser. Reopen it at [127.0.0.1:38765](http:
 
 1. Extract `TouchGrass-Extension.zip` into a permanent folder.
 2. Open `chrome://extensions` or `edge://extensions`. Enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
-3. For standalone use, click the toolbar icon and set **Website limits**. The browser keeps its own time and works with the desktop app closed.
+3. For standalone use, click the toolbar icon and expand **Website limits → Choose sites**. The extension calls the main setting **Whole site**. The **Shorts**, **Reels** and timer choices work the same way as in the app. Select **Save limits**. The browser keeps its own time and works with the desktop app closed.
 4. For a shared timer, open or refresh the Touch Grass! dashboard in that browser. Select **+ → Link this browser**. Start a video and confirm the browser appears under **Devices**. The local timer stays saved separately and returns on disconnect. Time spent in the two modes is never merged.
 5. For another computer, use the HTTPS instructions below. Repeat for each profile you want to limit.
 
-Use one timer in each browser. If you also run the app with native website checks enabled, explicitly link the extension to it. While a linked local extension reports activity, the host defers to it for that browser to avoid charging twice. This handoff is per browser family on Windows and covers all browsers on macOS. Separate, unlinked timers act independently.
+If you also run the app with native website checks enabled, explicitly link the extension to it. While a linked local extension reports activity, the host defers to it for that browser to avoid charging twice. This handoff is per browser family on Windows and covers all browsers on macOS. Separate, unlinked timers act independently.
 
-The extension counts focused browsing within selected sites and sections and detects background playback. Multiple tabs in one profile count once. At the limit a full-page notice covers restricted pages. Embedded players pause while the surrounding site stays usable. See the [extension guide](extension/README.md) for permissions and troubleshooting.
+The extension counts focused browsing within selected sites and sections and detects background playback. Multiple tabs using the same timer in one profile count once. At the limit a full-page notice covers restricted pages. Embedded players pause while the surrounding site stays usable. See the [extension guide](extension/README.md) for permissions and troubleshooting.
 
 ### 3. Add Android by USB
 
@@ -147,7 +146,7 @@ adb reverse tcp:38765 tcp:38767
 3. In the phone dashboard, open **Settings → Phone protection**. Each service shows **Running**, **Off** or **Stopped**. Follow the instructions shown for the features you need. You can enable either service independently.
 4. For app and short-video rules, enable **Touch Grass! · App limits** in Android Accessibility settings. This permission lets the service inspect windows, display overlays and navigate. It checks app and view identifiers, screen bounds and, for the Shorts button, accessibility labels in YouTube's navigation bar. These checks run locally. [Read about privacy and detection limits](android/README.md#privacy-and-limitations).
 5. For background YouTube playback, grant **Notification access** to **Touch Grass!**. Android requires it to observe and pause other apps' [media sessions](https://developer.android.com/reference/android/media/session/MediaSessionManager). The app ignores notification contents. See [permission troubleshooting](android/README.md#permission-troubleshooting) if a switch is unavailable.
-6. Set YouTube to **Daily timer**, play a regular video with time remaining and check **Devices** on the host. With both services enabled, the phone still counts as a single device.
+6. Under YouTube, set **App** to **Daily timer**, choose **Shared** and tap **Save rules**. Play a regular video with time remaining and check **Devices** on the host. With both services enabled, the phone still counts as a single device.
 
 Leave the cable connected for USB sync. Repeat the reverse command after reconnecting. To remove the forwarding rule run `adb reverse --remove tcp:38765`. Disconnect in the app before unplugging if you want to stop enforcing the limit. See [Android setup](android/README.md).
 
@@ -155,7 +154,7 @@ Leave the cable connected for USB sync. Repeat the reverse command after reconne
 
 ### Update or remove Touch Grass!
 
-- **Upgrade to 0.6.7** — Stop the old host and run the new Windows installer or replace the portable host. Update the extension files in place, reload the extension in each browser profile and refresh open tabs. [Upgrade Android](android/README.md#upgrade-from-050) and check **Settings → Phone protection**.
+- **Upgrade to 0.6.8** — Stop the old host and run the new Windows installer or replace the portable host. Update the extension files in place, reload the extension in each browser profile and refresh open tabs. [Upgrade Android](android/README.md#upgrade-from-050) and check **Settings → Phone protection**.
 - **Uninstall on Windows** — Remove the extension in each browser and choose **Exit** in the tray. Open **Windows Settings → Apps → Installed apps → Touch Grass! → Uninstall**. Setup preserves your data in `%LOCALAPPDATA%\Tempo`. For the portable version, delete the EXE after exiting.
 
 ## Connect without a cable
@@ -175,7 +174,7 @@ Use the resulting HTTPS origin with no path. Restrict access to your own devices
 
 ## Check the shared limit
 
-1. Choose a one-minute **Daily timer** on a fresh budget. Set YouTube to **Timer without Shorts** and save. Play a regular video on Android. The desktop timer should drop even when the desktop browser is idle.
+1. Choose a one-minute **Daily timer** on a fresh budget and select **Save limit**. Under YouTube, set **App** to **Daily timer** and **Shorts** to **Block**. Choose **Shared** and select **Save rules**. Play a regular video on Android. The desktop timer should drop even when the desktop browser is idle.
 2. Once time runs out, open a regular video in a protected desktop browser. It should be blocked. Click **5 min**, **15 min** or **30 min** on the dashboard and press play again. Regular videos should be available without spending the budget. A dedicated Shorts page should still be blocked.
 3. Click **Resume limit** to end the break early. An exhausted budget should block regular videos again. Restore your preferred limit and rules.
 
@@ -183,7 +182,7 @@ Use the resulting HTTPS origin with no path. Restrict access to your own devices
 
 - The Rust process owns the clock, serializes updates and saves the day, usage and pause deadline atomically. Two devices playing for a minute consume two minutes. Each client renews its playing status roughly every two seconds.
 - A disconnected client stops consuming time after at most five seconds. Linked clients pause supported players if the server is unreachable. A brief start is possible before the next check. Players never resume automatically.
-- The host saves device IDs, labels, last contact, today's totals and selected app identifiers. Paired clients can retrieve the selected Android package IDs. The full installed-app list stays on the phone. Inactive device entries expire after 30 days.
+- The host saves device IDs, labels, last contact, today's totals and selected app identifiers. Android and linked extensions report shared activity as a yes/no flag and identify active custom timers by service or selected Android package ID. Paired clients can retrieve selected Android package IDs and the remaining time on those timers. Desktop program names and their timers stay on the computer. The full installed-app list stays on the phone. Inactive device entries expire after 30 days.
 - Website checks run locally. Windows can inspect the active document URL, visible feed links and media titles. It keeps temporary title fingerprints in memory for matching. Android browser checks use the displayed address. The extension checks page elements and players in its own profile. Addresses and titles stay out of saved usage data and sync requests.
 - Windows stores data in `%LOCALAPPDATA%\Tempo`, macOS in `~/Library/Application Support/Tempo`. Set `TEMPO_HOME` to choose another folder. Treat this folder as private.
 - Protection is voluntary. Each extension installation covers its own profile. On Android a browser that shows only the domain may support a site timer without identifying individual Shorts or Reels. Background YouTube needs a controllable media session. Battery restrictions can prevent detection. No iOS client is included.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ProfileBudget, siteChoice, siteRules } from '../budget.mjs';
+import { ProfileBudget, editorChoices, sectionChoice, siteChoice, siteRules } from '../budget.mjs';
 import { dashboard, request } from '../connection.mjs';
 
 const start = new Date(2026, 2, 1, 15, 0).getTime();
@@ -11,16 +11,17 @@ const save = (limit_seconds, always = false) => ({
   action: 'save', limit_seconds, rules: { youtube: 'shorts', instagram: 'reels', tiktok: 'off', always },
 });
 
-test('one choice per site round-trips every timer and permanent block in the existing protocol', () => {
+test('separate editors round-trip every timer and permanent block in the existing protocol', () => {
   const choices = section => [
     ['off', 'off', false], ['block_' + section, 'off', true], ['all', 'all', false],
     ['all_no_' + section, 'all', true], [section, section, false], ['always', 'always', false],
+    ['always', 'always', true],
   ];
   for (const [yt, youtube, block_shorts] of choices('shorts')) {
     for (const [ig, instagram, block_reels] of choices('reels')) {
       for (const tiktok of ['off', 'always', 'all']) {
         for (const always of [false, true]) {
-          const rules = siteRules({ youtube: yt, instagram: ig, tiktok, always });
+          const rules = siteRules(editorChoices({ youtube, instagram, tiktok, always, block_shorts, block_reels }));
           assert.deepEqual(rules, { youtube, instagram, tiktok, always, block_shorts, block_reels });
           const state = new ProfileBudget(null, start).apply({ ...save(120), rules }, start);
           assert.equal(siteChoice('youtube', state.rules), yt);
@@ -31,6 +32,47 @@ test('one choice per site round-trips every timer and permanent block in the exi
       }
     }
   }
+});
+
+test('a whole-site rule sets the minimum section restriction', () => {
+  for (const section of ['off', 'all', 'always']) {
+    assert.equal(sectionChoice('always', section), 'always');
+    assert.equal(sectionChoice('off', section), section);
+    assert.equal(sectionChoice('all', section), section === 'always' ? 'always' : 'all');
+  }
+});
+
+test('custom timers run concurrently, respect pauses, persist and reset at midnight', () => {
+  const b = new ProfileBudget(null, start);
+  const rules = { ...save().rules, app_limits: { youtube: 2, instagram: 6 } };
+  const pulse = { action: 'pulse', active: true, active_apps: ['youtube', 'instagram', 'youtube'] };
+  b.apply({ ...save(10), rules }, start);
+  b.apply(pulse, start);
+  let state = b.apply(read, start + 2100);
+  assert.equal(state.used_seconds, 2);
+  assert.deepEqual(state.app_timers.youtube,
+    { limit_seconds: 2, used_seconds: 2, remaining_seconds: 0, blocked: true });
+  assert.equal(state.app_timers.instagram.remaining_seconds, 4);
+  state = b.apply(pause(5), start + 2100);
+  assert.equal(state.app_timers.youtube.blocked, false);
+  b.apply(pulse, start + 3000);
+  b.apply(pause(0), start + 4900);
+  b.apply({ ...save(10), rules: { ...rules, always: true } }, start + 4900);
+  state = b.apply(read, start + 5900);
+  assert(state.blocked && state.app_timers.youtube.blocked);
+  assert(!state.app_timers.instagram.blocked);
+  assert.equal(state.used_seconds, 2);
+  assert.equal(state.app_timers.instagram.used_seconds, 3);
+  const restored = new ProfileBudget(b.data, start + 30_000);
+  const active = { ...pulse, active: false, active_apps: ['instagram'] };
+  restored.apply(active, start + 30_000);
+  assert(restored.apply(read, start + 35_000).app_timers.instagram.blocked);
+  const midnight = new Date(2026, 2, 2).getTime();
+  restored.apply(active, midnight - 500);
+  const tomorrow = restored.apply(read, midnight + 1000);
+  assert.equal(tomorrow.app_timers.youtube.used_seconds, 0);
+  assert.equal(tomorrow.app_timers.instagram.used_seconds, 1);
+  assert.equal(tomorrow.used_seconds, 0);
 });
 
 test('existing settings with optional or redundant section flags map to the effective rule', () => {
@@ -116,6 +158,9 @@ test('invalid inputs do not change profile settings', () => {
     { ...save(120), rules: { youtube: 'all' } },
     { ...save(120), rules: { ...save().rules, block_shorts: 'false' } },
     { ...save(120), rules: { ...save().rules, block_reels: 1 } },
+    { ...save(120), rules: { ...save().rules, app_limits: { youtube: 0 } } },
+    { ...save(120), rules: { ...save().rules, app_limits: { instagram: 86401 } } },
+    { ...save(120), rules: { ...save().rules, app_limits: { unknown: 10 } } },
     { ...save(120), rules: { ...save().rules, tiktok: 'shorts' } }]) {
     assert.throws(() => b.apply(command, start), /invalid/);
   }

@@ -14,13 +14,13 @@ public class BrowserAddressTest {
         AppRules rules = new AppRules("all", "off", "off", Collections.emptyList(),
                 Collections.singleton(firefox), false, true, false);
         for (boolean blocked : new boolean[]{true, false}) {
-            assertEquals(ALL, ChromeSite.action(rules, firefox, null, blocked));
-            assertEquals(ALL, ChromeSite.action(rules, firefox, ChromeSite.YOUTUBE, blocked));
-            assertEquals(ALL, ChromeSite.action(rules, firefox, ChromeSite.SHORTS, blocked));
-            assertFalse(ChromeSite.charge(rules, firefox, ChromeSite.YOUTUBE));
-            assertEquals(OFF, ChromeSite.action(rules, CHROME, null, blocked));
+            assertEquals(ALL, ChromeSite.action(rules, firefox, null, blocked, blocked));
+            assertEquals(ALL, ChromeSite.action(rules, firefox, ChromeSite.YOUTUBE, blocked, blocked));
+            assertEquals(ALL, ChromeSite.action(rules, firefox, ChromeSite.SHORTS, blocked, blocked));
+            assertFalse(rules.usage(firefox, ALL, ChromeSite.YOUTUBE, false).active());
+            assertEquals(OFF, ChromeSite.action(rules, CHROME, null, blocked, blocked));
         }
-        assertTrue(ChromeSite.charge(rules, CHROME, ChromeSite.YOUTUBE));
+        assertTrue(rules.usage(CHROME, ALL, ChromeSite.YOUTUBE, false).active());
     }
 
     @Test public void expiredTimerLeavesOrdinaryPagesAloneWithOnlyViewerBlocks() {
@@ -32,13 +32,13 @@ public class BrowserAddressTest {
                 ChromeSite site = ChromeSite.classify(address);
                 assertNotNull(site);
                 assertFalse(site.applies(rules));
-                assertFalse(ChromeSite.charge(rules, browser, site));
-                assertEquals(OFF, ChromeSite.action(rules, browser, site, true));
+                assertFalse(rules.usage(browser, ALL, site, false).active());
+                assertEquals(OFF, ChromeSite.action(rules, browser, site, true, true));
             }
             for (String address : new String[]{"m.youtube.com/shorts/watch", "instagram.com/reel/example/"}) {
                 ChromeSite site = ChromeSite.classify(address);
-                assertFalse(ChromeSite.charge(rules, browser, site));
-                assertEquals(PAGE, ChromeSite.action(rules, browser, site, true));
+                assertFalse(rules.usage(browser, ALL, site, false).active());
+                assertEquals(PAGE, ChromeSite.action(rules, browser, site, true, true));
             }
         }
     }
@@ -95,22 +95,22 @@ public class BrowserAddressTest {
         AppRules timed = new AppRules("all", "all", "off", Collections.emptyList());
         for (String domain : new String[]{"youtube.com", "m.youtube.com", "instagram.com"}) {
             ChromeSite site = ChromeSite.classify(domain);
-            assertFalse(ChromeSite.charge(sections, yandex, site));
-            assertEquals(OFF, ChromeSite.action(sections, yandex, site, true));
-            assertTrue(ChromeSite.charge(timed, yandex, site));
-            assertEquals(PAGE, ChromeSite.action(timed, yandex, site, true));
-            assertEquals(OFF, ChromeSite.action(timed, yandex, site, false));
+            assertFalse(sections.usage(yandex, ALL, site, false).active());
+            assertEquals(OFF, ChromeSite.action(sections, yandex, site, true, true));
+            assertTrue(timed.usage(yandex, ALL, site, false).active());
+            assertEquals(PAGE, ChromeSite.action(timed, yandex, site, true, true));
+            assertEquals(OFF, ChromeSite.action(timed, yandex, site, false, false));
         }
     }
 
     @Test public void explicitWholeBrowserRuleDoesNotAffectOtherBrowsers() {
         String firefox = "org.mozilla.firefox";
         AppRules rules = new AppRules("always", "off", "off", Collections.singleton(firefox));
-        assertEquals(ALL, ChromeSite.action(rules, firefox, null, true));
-        assertEquals(OFF, ChromeSite.action(rules, CHROME, null, true));
-        assertTrue(ChromeSite.charge(rules, firefox, ChromeSite.OTHER));
-        assertFalse(ChromeSite.charge(rules, CHROME, ChromeSite.OTHER));
-        assertEquals(PAGE, ChromeSite.action(rules, firefox, ChromeSite.YOUTUBE, false));
-        assertEquals(OFF, ChromeSite.action(rules, "com.example.browser", ChromeSite.YOUTUBE, true));
+        assertEquals(ALL, ChromeSite.action(rules, firefox, null, true, true));
+        assertEquals(OFF, ChromeSite.action(rules, CHROME, null, true, true));
+        assertTrue(rules.usage(firefox, ALL, ChromeSite.OTHER, false).active());
+        assertFalse(rules.usage(CHROME, ALL, ChromeSite.OTHER, false).active());
+        assertEquals(PAGE, ChromeSite.action(rules, firefox, ChromeSite.YOUTUBE, false, false));
+        assertEquals(OFF, ChromeSite.action(rules, "com.example.browser", ChromeSite.YOUTUBE, true, true));
     }
 }

@@ -125,7 +125,11 @@ async function exercise(browser,phone,reducedMotion,nativeReduction=false){
     await visible('#rules');
     await measure('picker',()=>press('#youtubePicker'));
     await visible('#rulePicker');
-    await measure('select',()=>press('#ruleChoices [data-choice=block_shorts]'));
+    await measure('select',()=>press('#ruleChoices [data-choice=off]'));
+    await hidden('#rulePicker');
+    await measure('shortsPicker',()=>press('#shortsPicker'));
+    await visible('#rulePicker');
+    await measure('blockShorts',()=>press('#ruleChoices [data-choice=always]'));
     await hidden('#rulePicker');
     await measure('rapidPicker',async()=>{
       await burst('#instagramPicker');
@@ -133,7 +137,8 @@ async function exercise(browser,phone,reducedMotion,nativeReduction=false){
     });
     await hidden('#rulePicker');
     await visible('#rules');
-    assert.equal(await page.inputValue('#youtube'),'block_shorts');
+    assert.equal(await page.inputValue('#youtube'),'off');
+    assert.equal(await page.inputValue('#shorts'),'always');
     await measure('fold',back);
     await hidden('#rules');
     await measure('rapidRules',()=>burst('#manage','#manage','#manage'));
@@ -161,7 +166,7 @@ async function exercise(browser,phone,reducedMotion,nativeReduction=false){
     });
     console.log(profile,measured.join(', '));
     if(nativeReduction || reducedMotion==='reduce')assert.deepEqual(Object.values(trace).flat(),[]);
-    else for(const phase of ['insight','collapse','dismiss','settings','home','expand','picker','fold','break','resume']){
+    else for(const phase of ['insight','collapse','dismiss','settings','home','expand','picker','shortsPicker','fold','break','resume']){
       assert.ok(trace[phase].some(a=>a.frames>0),phase+' did not animate');
     }
   }catch(error){

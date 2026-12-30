@@ -80,6 +80,26 @@ async function run() {
     await play();
     await assertBlocked();
     console.log('PASS simulated phone usage blocked the next desktop play attempt');
+
+    const original = (await state()).rules;
+    try {
+      await api('rules', { ...original, app_limits: { youtube: 600, instagram: 300 } });
+      await clear();
+      await play();
+      await until(async () => (await state()).app_timers.youtube.used_seconds >= 1,
+        'YouTube did not start its own timer at shared zero');
+      const observed = await state();
+      assert(observed.blocked && !observed.app_timers.youtube.blocked);
+      assert.equal(observed.used_seconds, goal + 2);
+      assert.equal(observed.app_timers.instagram.used_seconds, 0);
+      await pause(5);
+      const frozen = (await state()).app_timers.youtube.remaining_seconds;
+      await new Promise(resolve => setTimeout(resolve, 1300));
+      assert.equal((await state()).app_timers.youtube.remaining_seconds, frozen);
+      console.log('PASS linked custom timer continues at shared zero and freezes during a break');
+    } finally {
+      await api('rules', { ...original, app_limits: original.app_limits || {} });
+    }
   } finally {
     await context.close();
     if (modified) {
