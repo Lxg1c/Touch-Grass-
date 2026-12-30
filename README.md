@@ -3,23 +3,25 @@
 <p align="center">One daily time limit across your computers and Android phone</p>
 <p align="center"><a href="https://github.com/Lxg1c/Tempo/releases">Download test builds</a> · <a href="#quick-start">Quick start</a> · <a href="#connect-without-a-cable">Wireless setup</a> · <a href="#build-from-source">Build from source</a></p>
 
-Choose whole apps or just Shorts and Reels. With the default one-hour limit, spending 20 minutes on your phone leaves 40 minutes to share across all linked devices. When time runs out, Touch Grass! blocks the selected screens. Take a break for 5, 15 or 30 minutes to restore access everywhere.
+Choose whole apps or just Shorts and Reels. With the default one-hour limit, spending 20 minutes on your phone leaves 40 minutes to share across all linked devices. When time runs out, Touch Grass! blocks the selected screens. You can also block them all day and take a shared break for 5, 15 or 30 minutes when you need access.
 
 <p align="center">
   <img src="docs/dashboard.png" width="68%" alt="Touch Grass! desktop dashboard with a daily countdown and device usage">
   <img src="docs/break.png" width="26%" alt="The same dashboard at phone width during a 15-minute break">
 </p>
 
-The screenshots show the running dashboard with sample usage data. The interface supports English and Russian. The timer and quick controls take inspiration from [Smooth](https://github.com/fursonek/smooth).
+The screenshots show the running dashboard with sample usage data. Choose English, Russian, Spanish or German under **Settings → Language**. The timer and quick controls take inspiration from [Smooth](https://github.com/fursonek/smooth).
 
 ## Choose what counts
 
-Open **Apps & sites** on the host or phone. The three services default to **Entire app**. Choose **No limit** to exclude a service. Rules share one timer and changes keep today's usage.
+Open **Apps & sites** on the host or phone. The three services default to **Entire app**. Choose **No limit** to exclude a service.
+
+Under **Daily limit**, choose **Daily timer** for a budget of 1–1,440 minutes or **∞ Always block**, then select **Save limit**. **Always block** applies immediately to all selected services, sections and apps. It stays on across midnight until you switch back to **Daily timer**. Both modes allow shared breaks. Changing the mode, duration or selection preserves today's usage. The usage counter resets at midnight in the host's local time zone.
 
 | Service | Entire app | Short videos only |
 | --- | --- | --- |
 | YouTube | Site, Android app and YouTube Music, including supported background playback | Shorts only. Regular videos remain available. |
-| Instagram | Site and Android app | Reels only. Regular pages remain available. |
+| Instagram | Site and Android app | Reels pages and full-screen viewers. Android can also cover videos in the home feed. |
 | TikTok | Site and Android app | Use the whole service or turn its limit off. |
 
 <p align="center"><img src="docs/rules.png" width="650" alt="Apps and sites set to Shorts only, Reels only and all of TikTok"></p>
@@ -30,30 +32,41 @@ Open **Apps & sites** on the host or phone. The three services default to **Enti
 
 Desktop application choices apply only on the machine running the Rust host. Minimizing or hiding a window preserves unsaved work and may leave background audio running. Many system tools, browsers and terminals are excluded to keep the controls accessible. Use the extension for browser sites on every machine.
 
+**Instagram on Android** — Under **Reels only**, detected active video posts in the home feed also count. When blocked, a visual cover hides the video while you can still scroll. It does **not** mute or stop the player. Detection varies by device and Instagram version. An ordinary video post may also be covered.
+
+**Instagram in the browser** — The extension identifies Reels by post links and player metadata. It pauses and covers each detected player while leaving comments and other posts available. Unmarked clips can go undetected.
+
 ## What to install
 
 | Where | Download from [Releases](https://github.com/Lxg1c/Tempo/releases) | Purpose |
 | --- | --- | --- |
-| One Windows PC | `TouchGrass-Windows-x64.exe` | Runs the Rust host and opens its dashboard |
+| One Windows PC | `TouchGrass-Windows-Setup.zip` | Installs the host, Start menu shortcut and unpacked extension files for your Windows account |
+| Portable Windows option | `TouchGrass-Windows-x64.exe` | Runs the host directly. Download the extension separately. |
 | Or one Mac | `TouchGrass-macOS-arm64.zip` for Apple Silicon or `TouchGrass-macOS-x64.zip` for Intel | Runs the same host on macOS |
-| Every desktop browser | `TouchGrass-Extension.zip` | Checks playback in Chrome or Edge 120+ |
+| Every desktop browser | `TouchGrass-Extension.zip` or the installed extension folder | Controls selected sites in Chrome or Edge 120+. Load and link it in every profile you use. |
 | Android 8 or newer | `TouchGrass-Android-debug.apk` | Foreground app limits and YouTube media controls |
 
 **Use one host per shared budget.** Keep it awake and online. Running a separate host on each computer creates independent budgets. You manage the host yourself and need no account. It listens only on loopback. Use a USB cable for a quick test or a private HTTPS connection for everyday use.
 
-**Preview 0.3.0.** The desktop builds lack publisher signatures and the Mac archives are not notarized. The Android APK uses a temporary debug certificate. A different build may require uninstalling the previous APK first, which removes its saved connection. Verify downloads against `SHA256SUMS.txt` from the same release.
+**Preview 0.4.0.** The desktop builds lack publisher signatures and the Mac archives are not notarized. The Android APK uses a temporary debug certificate. A different build may require uninstalling the previous APK first, which removes its saved connection. Verify downloads against `SHA256SUMS.txt` from the same release.
 
 ## Quick start
 
 ### 1. Start the host
 
-On Windows, run the EXE. On macOS, extract the archive and run `TouchGrass.command` in the same folder as `tempo`. Leave the terminal running. Close it or press Ctrl+C to stop the host. The dashboard opens in the default browser. Reopen it at [127.0.0.1:38765](http://127.0.0.1:38765/).
+**Windows** — Extract the entire `TouchGrass-Windows-Setup.zip` archive. Keep the two scripts, launcher, EXE and extension ZIP together. Double-click `Install.cmd`. Setup installs to `%LOCALAPPDATA%\Programs\TouchGrass`, adds **Touch Grass!** to the Start menu and opens the dashboard. It does not configure your browser. **Complete step 2 to limit browser use.**
 
-Click **Daily limit** to choose 1–1,440 minutes. Changing the limit keeps today's usage. The budget resets at midnight in the host's local time zone.
+The host runs in the Windows notification area. Check the hidden icons menu if needed. Click the grass icon or launch the app again to open the dashboard. Right-click for **Open dashboard** or **Exit**. Closing the browser tab leaves the host running. The portable EXE has the same tray controls.
+
+Starting at sign-in is optional and off by default. For automatic startup without opening the dashboard, run `.\Install.cmd -StartAtLogin` from the extracted folder instead of double-clicking. To install without launching now, add `-NoLaunch`. If Windows policy disallows scripts, you can run the portable EXE and use the extension ZIP separately.
+
+**macOS** — Extract the archive and run `TouchGrass.command` in the same folder as `tempo`. Leave the terminal running. Close it or press Ctrl+C to stop the host.
+
+The dashboard opens in the default browser. Reopen it at [127.0.0.1:38765](http://127.0.0.1:38765/). Choose your **Daily limit** and **Apps & sites**.
 
 ### 2. Add the desktop browser
 
-1. Extract the extension ZIP into a permanent folder.
+1. If you ran Windows setup, use `%LOCALAPPDATA%\Programs\TouchGrass\Extension`. For portable Windows, macOS or another computer, extract `TouchGrass-Extension.zip` into a permanent folder.
 2. Open `chrome://extensions` or `edge://extensions`. Enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
 3. Open or refresh the Touch Grass! dashboard in that browser. Select **+ → Link this browser**. Start a video and confirm the browser appears under **Devices**.
 4. For another computer, use the HTTPS instructions below. Repeat for each profile you want to limit.
@@ -72,16 +85,19 @@ adb reverse tcp:38765 tcp:38767
 
 1. On the computer, select **+ → Start USB pairing**.
 2. Within 90 seconds, open Touch Grass! on the phone and tap **Pair via USB**. The first successful claim closes pairing.
-3. In the phone dashboard, open **Settings → Permissions & background activity**. The **Android setup** page shows which permissions are enabled. You can use either feature independently.
-4. For app and short-video rules, tap **Accessibility settings** and select **Touch Grass! · App limits**. This powerful permission lets an accessibility service inspect the active window and perform navigation. Touch Grass! matches packages and viewer identifiers locally.
-5. For background YouTube playback, tap **Notification access**. If a list opens, select **Touch Grass!**. Android requires this permission to observe and pause other apps' [media sessions](https://developer.android.com/reference/android/media/session/MediaSessionManager). The app ignores notification contents. See [permission troubleshooting](android/README.md#permission-troubleshooting) if a switch is unavailable.
-6. Tap **Back to dashboard**, start a YouTube video in **Entire app** mode and check **Devices** on the host. With both services enabled, the phone still counts as a single device.
+3. In the phone dashboard, open **Settings → Phone protection**. Each service shows **Running**, **Off** or **Stopped**. Follow the instructions shown for the features you need. You can enable either service independently.
+4. For app and short-video rules, enable **Touch Grass! · App limits** in Android Accessibility settings. This powerful permission lets an accessibility service inspect the active window and perform navigation. Touch Grass! matches packages and viewer identifiers locally.
+5. For background YouTube playback, grant **Notification access** to **Touch Grass!**. Android requires it to observe and pause other apps' [media sessions](https://developer.android.com/reference/android/media/session/MediaSessionManager). The app ignores notification contents. See [permission troubleshooting](android/README.md#permission-troubleshooting) if a switch is unavailable.
+6. Return to the dashboard, start a YouTube video in **Entire app** mode and check **Devices** on the host. With both services enabled, the phone still counts as a single device.
 
 Leave the cable connected for USB sync. Repeat the reverse command after reconnecting. To remove the forwarding rule run `adb reverse --remove tcp:38765`. Disconnect in the app before unplugging if you want to stop enforcing the limit. See [Android setup](android/README.md).
 
-**Upgrading to 0.3.0** — Touch Grass! is the new name for Tempo. Stop the old host and start the new one. The data folder, Android package ID and pairing protocol are unchanged. Replace the unpacked extension files in the same folder and click **Reload** in your browser's extensions page. Install the new APK over the old one if the signing key matches, then check **Settings → Permissions & background activity**.
+**On Xiaomi / HyperOS** — Clearing Recents can stop app limits while Accessibility still looks enabled. Lock Touch Grass! in Recents using the padlock and review the [HyperOS instructions](android/README.md#xiaomi-and-hyperos) if checks stop.
 
-**On Xiaomi / HyperOS** — If the timer stops soon after you leave the dashboard, open **Settings → Permissions & background activity → App info → Power** and check the [per-app battery setting](android/README.md#xiaomi-and-hyperos). HyperOS can suspend checks even while Android shows both permissions as enabled.
+### Update or remove Touch Grass!
+
+- **Upgrade** — Stop the old host and run the new Windows installer or replace the portable host. Reload the extension in each browser profile. If you used a separate extension folder, update its files first. Install the new Android APK over the old one if the signing key matches, then check **Settings → Phone protection**. Upgrade all components before using **Always block**.
+- **Uninstall on Windows** — Remove the extension in each browser and choose **Exit** in the tray. Open **Windows Settings → Apps → Installed apps → Touch Grass! → Uninstall**. Setup preserves your data in `%LOCALAPPDATA%\Tempo`. For the portable version, delete the EXE after exiting.
 
 ## Connect without a cable
 
@@ -124,7 +140,7 @@ cargo build --release --locked
 cargo run --locked
 ```
 
-The host embeds `ui/` at compile time. Run `cargo run -- --headless` to skip opening a browser. Load `extension/` directly for development. The Android project bundles the same UI and uses a Java bridge for native media control. With JDK 17, Gradle 8.9, Android SDK 35 and Build Tools 35.0.0 installed and `ANDROID_HOME` set, run
+The host embeds `ui/` at compile time. Run `cargo run -- --headless` to skip the browser and Windows tray, or `cargo run -- --background` on Windows for the tray alone. Load `extension/` directly for development. The Android project bundles the same UI and uses a Java bridge for native media control. With JDK 17, Gradle 8.9, Android SDK 35 and Build Tools 35.0.0 installed and `ANDROID_HOME` set, run
 
 ```sh
 gradle -p android testDebugUnitTest lintDebug assembleDebug

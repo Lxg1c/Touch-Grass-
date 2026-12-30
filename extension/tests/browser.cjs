@@ -11,6 +11,7 @@ let offline = false;
 let pausedUntil = null;
 let rules;
 let reads = 0;
+let delayReads = false;
 const server = createServer(async (req, res) => {
   if (!req.url.startsWith('/api/')) {
     res.writeHead(200, { 'Content-Type': 'text/html' });
@@ -27,11 +28,15 @@ const server = createServer(async (req, res) => {
     for await (const chunk of req) data += chunk;
     const { minutes } = JSON.parse(data);
     pausedUntil = minutes ? 100 + 60 * minutes : null;
-  } else reads++;
+  } else {
+    reads++;
+    if (delayReads) await new Promise(resolve => setTimeout(resolve, 1900));
+  }
+  const locked = Boolean((blocked || rules?.always) && !pausedUntil);
   res.writeHead(200, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify({
-    blocked, rules, now: 100, paused_until: pausedUntil,
-    remaining_seconds: blocked ? 0 : 2520, used_seconds: blocked ? 3600 : 1080, limit_seconds: 3600,
+    blocked: locked, rules, now: 100, paused_until: pausedUntil,
+    remaining_seconds: locked ? 0 : 2520, used_seconds: locked ? 3600 : 1080, limit_seconds: 3600,
   }));
 });
 
@@ -146,6 +151,117 @@ async function testRules(context, dashboard, origin) {
   assert(events.every(e => Object.keys(e).sort().join() === 'active,device_id,name' &&
     e.name === events[0].name && e.device_id === events[0].device_id));
   console.log('PASS TikTok all/off and no service details in activity signals');
+  await page.close();
+}
+
+function bridge(dashboard, type, data = {}) {
+  return dashboard.evaluate(({ type, data }) => new Promise(resolve => {
+    const expected = type === 'tempo:ping' ? 'tempo:status' : 'tempo:linked';
+    const listener = e => {
+      if (e.data?.type !== expected) return;
+      window.removeEventListener('message', listener);
+      resolve(e.data);
+    };
+    window.addEventListener('message', listener);
+    window.postMessage({ type, origin: location.origin, ...data }, location.origin);
+    setTimeout(() => resolve('Timed out'), 4000);
+  }), { type, data });
+}
+
+async function testFeed(context, dashboard, worker) {
+  blocked = false;
+  rules = { youtube: 'all', instagram: 'reels', tiktok: 'off', always: true };
+  assert.deepEqual(await bridge(dashboard, 'tempo:link', { token: 'test-key', language: 'de' }),
+    { type: 'tempo:linked', ok: true });
+  delayReads = true;
+  const page = await servicePage(context, 'https://www.youtube.com/');
+  await page.waitForSelector('dialog:modal[aria-label="∞ · Immer gesperrt"]', { timeout: 950 });
+  delayReads = false;
+  console.log('PASS cached permanent block appears before the delayed budget response');
+  const options = await context.newPage();
+  await options.goto(new URL('/options.html', worker.url()).href);
+  await options.locator('#budget').filter({ hasText: '∞' }).waitFor();
+  for (const [language, heading] of [
+    ['de', 'Immer gesperrt'], ['es', 'Bloqueo permanente'],
+    ['ru', 'Постоянная блокировка'], ['en', 'Always blocked'],
+  ]) {
+    await dashboard.evaluate(lang => { document.documentElement.lang = lang; }, language);
+    await options.locator('#metric').filter({ hasText: heading }).waitFor();
+    await page.waitForSelector('dialog:modal[lang="' + language + '"]');
+    assert.equal(await page.locator('dialog').getAttribute('aria-label'), '∞ · ' + heading);
+  }
+  console.log('PASS dashboard language changes, permanent ∞ and localized block screens');
+  await page.bringToFront();
+  await page.goto('https://www.instagram.com/');
+  await page.evaluate(() => {
+    const feed = document.createElement('main');
+    feed.innerHTML = `
+      <style>
+        main{width:360px; margin:auto}
+        article,[role=article]{display:block;padding:8px; background:#333; margin-bottom:16px}
+        .media {position:relative;overflow:hidden} .media video {display:block;width:100%;height:192px}
+        a {color:white} footer {height:1400px}
+      </style>
+      <nav><a href="/reels/">Reels</a></nav>
+      <article id="ordinary">
+        <header><a href="/profile/">Profile</a></header>
+        <div class="media"><video muted playsinline></video></div>
+        <a href="/p/Normal123/"><time datetime="2026-01-01">Today</time></a>
+        <a href="/reel/NotThePost/">Caption link</a>
+      </article>
+      <article id="reel">
+        <header><a href="/another/">Profile</a></header>
+        <div class="media"><video muted playsinline></video></div>
+        <a class="permalink" href="/reel/Real_456/"><time datetime="2026-01-01">Today</time></a>
+        <button id="comments">Comments</button>
+      </article>
+      <div role="article" id="ambiguous">
+        <div class="media"><video muted playsinline></video></div>
+        <a href="/reel/JustALink/">Caption link</a>
+      </div>
+      <footer></footer>`;
+    document.body.replaceChildren(feed);
+    for (const video of feed.querySelectorAll('video')) video.srcObject = v.srcObject;
+    document.querySelector('#comments').onclick = () => document.title = 'Comments opened';
+  });
+  const cover = page.locator('#reel [data-grass-reel]');
+  const active = value => until(() => events.at(-1)?.active === value, 'Expected feed activity ' + value);
+  await cover.waitFor();
+  assert.equal(await page.locator('[data-grass-reel]').count(), 1);
+  assert.deepEqual(await cover.boundingBox(), await page.locator('#reel video').boundingBox());
+  await page.evaluate(() => Promise.all([...document.querySelectorAll('video')].map(v => v.play().catch(() => {}))));
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('video')].map(v => v.paused)),
+    [false, true, false]);
+  await page.click('#comments');
+  assert.equal(await page.title(), 'Comments opened');
+  await page.evaluate(() => document.querySelector('.permalink').setAttribute('href', '/p/Regular456/'));
+  await cover.waitFor({ state: 'detached' });
+  await page.evaluate(() => document.querySelector('.permalink').setAttribute('href', '/reel/Recycled789/'));
+  await cover.waitFor();
+  await page.evaluate(() => history.pushState({}, '', '/direct/inbox/'));
+  await cover.waitFor({ state: 'detached' });
+  await page.evaluate(() => history.replaceState({}, '', '/'));
+  await cover.waitFor();
+  console.log('PASS mixed feed, caption link, canonical Reel, autoplay, SPA recycling, comments and message exclusion');
+
+  await options.bringToFront();
+  await options.click('#presets button[value="5"]');
+  await options.getByText('05:00', { exact: true }).waitFor();
+  await cover.waitFor({ state: 'detached' });
+  await options.click('#resume');
+  await cover.waitFor();
+  await options.close();
+  await page.bringToFront();
+  rules.always = false;
+  await cover.waitFor({ state: 'detached' });
+  await active(true);
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await active(false);
+  await page.evaluate(() => scrollTo(0, 0));
+  await active(true);
+  await page.evaluate(() => document.querySelector('#reel').remove());
+  await active(false);
+  console.log('PASS pausing permanent mode and counting only the visible Reel in the feed');
 }
 
 async function run() {
@@ -168,14 +284,10 @@ async function run() {
     await options.locator('output').filter({ hasText: 'Check the connection key' }).waitFor();
     const dashboard = await context.newPage();
     await dashboard.goto(origin);
-    const result = await dashboard.evaluate(() => new Promise(resolve => {
-      window.addEventListener('message', e => {
-        if (e.data?.type === 'tempo:linked') resolve(e.data);
-      });
-      window.postMessage({ type: 'tempo:link', origin: location.origin, token: 'test-key' }, location.origin);
-      setTimeout(() => resolve('Timed out'), 4000);
-    }));
+    assert.deepEqual(await bridge(dashboard, 'tempo:ping'), { type: 'tempo:status', linked: false });
+    const result = await bridge(dashboard, 'tempo:link', { token: 'test-key', language: 'en' });
     assert.deepEqual(result, { ok: true, type: 'tempo:linked' });
+    assert.deepEqual(await bridge(dashboard, 'tempo:ping'), { type: 'tempo:status', linked: true });
     await options.getByText('Linked', { exact: true }).waitFor();
     await options.bringToFront();
     await options.getByText('42:00', { exact: true }).waitFor();
@@ -248,6 +360,7 @@ async function run() {
     await player.close();
     await options.close();
     await testRules(context, dashboard, origin);
+    await testFeed(context, dashboard, worker);
   } finally {
     await context.close();
     await bundle.dispose();

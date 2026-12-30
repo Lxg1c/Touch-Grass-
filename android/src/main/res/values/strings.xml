@@ -6,21 +6,5 @@
     <string name="guard_label">Touch Grass! · App limits</string>
     <string name="guard_description">Touch Grass! checks the active app and recognizes Shorts and Reels by view ID. It sends a usage timer to your host and exits restricted screens at the limit or if the host becomes unreachable. It does not read messages or typed text. You can turn it off here at any time.</string>
     <string name="open_accessibility">Open Accessibility in Settings and select Touch Grass!</string>
-    <string name="setup_title">Android setup</string>
-    <string name="setup_back">Back to dashboard</string>
-    <string name="setup_intro">Choose which features to enable. You can change these permissions at any time.</string>
-    <string name="setup_enabled">On</string>
-    <string name="setup_disabled">Off</string>
-    <string name="setup_limits">App limits</string>
-    <string name="setup_limits_help">Accessibility lets Touch Grass! exit selected apps, Shorts and Reels when time runs out. Messages and typing stay private.</string>
-    <string name="setup_limits_action">Accessibility settings</string>
-    <string name="setup_media">Background YouTube</string>
-    <string name="setup_media_help">Notification access lets Touch Grass! time and pause YouTube playback with the screen off. Notification text stays private.</string>
-    <string name="setup_media_action">Notification access</string>
-    <string name="setup_battery">Battery</string>
     <string name="setup_battery_help">If the timer stops in the background, check the battery setting. On HyperOS, open App info → Power → No restrictions. Android cannot report this separate setting.</string>
-    <string name="setup_battery_action">App info</string>
-    <string name="setup_battery_standard">Android · Standard</string>
-    <string name="setup_battery_exempt">Android · Unrestricted</string>
-    <string name="setup_battery_restricted">Android · Restricted</string>
 </resources>

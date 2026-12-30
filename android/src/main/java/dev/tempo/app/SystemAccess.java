@@ -34,6 +34,19 @@ final class SystemAccess {
     static boolean hasGuardAccess(Context context) {
         AccessibilityManager manager = context.getSystemService(AccessibilityManager.class);
         ComponentName service = new ComponentName(context, AppGuard.class);
+        // On some devices a stopped service disappears from AccessibilityManager
+        // even though its switch is still on. Distinguish this case in the UI.
+        try {
+            String enabled = Settings.Secure.getString(context.getContentResolver(),
+                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            if (enabled != null) {
+                for (String id : enabled.split(":")) {
+                    if (service.equals(ComponentName.unflattenFromString(id))) return true;
+                }
+            }
+        } catch (SecurityException ignored) {
+            // Fall back to the public manager.
+        }
         for (AccessibilityServiceInfo info :
                 manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
             if (service.equals(ComponentName.unflattenFromString(info.getId()))) return true;
@@ -43,7 +56,7 @@ final class SystemAccess {
 
     static void accessibility(Activity activity) {
         if (!open(activity, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))) {
-            Toast.makeText(activity, R.string.open_accessibility, Toast.LENGTH_LONG).show();
+            Toast.makeText(AppLanguage.wrap(activity), R.string.open_accessibility, Toast.LENGTH_LONG).show();
         }
     }
 
@@ -55,14 +68,14 @@ final class SystemAccess {
             if (open(activity, detail)) return;
         }
         if (!open(activity, new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))) {
-            Toast.makeText(activity, R.string.open_settings, Toast.LENGTH_LONG).show();
+            Toast.makeText(AppLanguage.wrap(activity), R.string.open_settings, Toast.LENGTH_LONG).show();
         }
     }
 
     static void battery(Activity activity) {
         Uri app = Uri.fromParts("package", activity.getPackageName(), null);
         if (!open(activity, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))) {
-            Toast.makeText(activity, R.string.setup_battery_help, Toast.LENGTH_LONG).show();
+            Toast.makeText(AppLanguage.wrap(activity), R.string.setup_battery_help, Toast.LENGTH_LONG).show();
         }
     }
 

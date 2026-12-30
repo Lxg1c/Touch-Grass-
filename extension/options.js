@@ -1,63 +1,23 @@
 import { DEFAULT_ORIGIN, dashboard, isDashboard, parseOrigin, permission } from './connection.mjs';
 
-const ru = navigator.language.startsWith('ru');
-const text = ru ? {
-  title: 'Лимит на день',
-  intro: 'Один таймер для всех устройств',
-  info: 'Подключите браузер в приложении на компьютере или укажите здесь адрес сервера и ключ подключения.',
-  open: 'Открыть панель управления',
-  manual: 'Подключить вручную',
-  connection: 'Подключение браузера',
-  origin: 'Адрес сервера',
-  key: 'Ключ подключения',
-  note: 'Вводите ключ только для доверенного сервера. Для удалённого сервера нужен HTTPS.',
-  connect: 'Подключить',
-  update: 'Обновить подключение',
-  enter: 'Вставьте ключ',
-  replace: 'Введите новый ключ для замены',
-  unlink: 'Отключить этот браузер',
-  linked: 'Подключено',
-  unlinked: 'Не подключено',
-  left: 'Осталось сегодня',
-  paused: 'До конца паузы',
-  used: 'потрачено',
-  resume: 'Возобновить лимит',
-  pause: 'Пауза на',
-  address: 'Укажите адрес сервера без пути и параметров. Для удалённого сервера нужен HTTPS.',
-  permission: 'Браузер не разрешил доступ к серверу.',
-  token: 'Проверьте ключ подключения.',
-  network: 'Не удалось подключиться. Проверьте адрес сервера и убедитесь, что он запущен.',
-} : {
-  manual: 'Connect manually',
-  connection: 'Browser connection',
-  connect: 'Connect',
-  update: 'Update connection',
-  enter: 'Paste the key',
-  replace: 'Enter a new key to reconnect',
-  linked: 'Linked',
-  unlinked: 'Not linked',
-  left: 'Remaining today',
-  paused: 'Break remaining',
-  used: 'used',
-  pause: 'Pause for',
-  address: 'Enter the server address without a path. Remote servers require HTTPS.',
-  permission: 'The browser denied access to this server.',
-  token: 'Check the connection key and try again.',
-  network: 'Unable to connect. Check the address and make sure the server is running.',
-};
-document.documentElement.lang = ru ? 'ru' : 'en';
-if (ru) for (const element of document.querySelectorAll('[data-text]')) {
-  element.textContent = text[element.dataset.text];
-}
+import './labels.js';
+
 const $ = selector => document.querySelector(selector);
 let connection, timer, version = 0;
 const controls = document.querySelectorAll('#controls button');
-for (const button of controls) {
-  if (button.value !== '0') {
-    button.textContent = button.value + (ru ? ' мин' : ' min');
+for (const button of controls) button.onclick = () => refresh(Number(button.value));
+let text;
+function translate(language) {
+  text = globalThis.grassLabels(language);
+  document.documentElement.lang = text.language;
+  for (const element of document.querySelectorAll('[data-text]')) {
+    element.textContent = text[element.dataset.text];
+  }
+  for (const button of controls) {
+    if (button.value === '0') continue;
+    button.textContent = button.value + ' ' + text.min;
     button.ariaLabel = text.pause + ' ' + button.textContent;
   }
-  button.onclick = () => refresh(Number(button.value));
 }
 
 function clock(seconds) {
@@ -70,8 +30,8 @@ function duration(seconds) {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor(seconds / 60) % 60;
   const parts = [];
-  if (h) parts.push(h + (ru ? ' ч' : ' h'));
-  if (m || !h) parts.push(m + (ru ? ' мин' : ' min'));
+  if (h) parts.push(h + ' ' + text.hour);
+  if (m || !h) parts.push(m + ' ' + text.min);
   return parts.join(' ');
 }
 
@@ -86,16 +46,18 @@ async function refresh(minutes) {
     if (![state.limit_seconds, state.remaining_seconds, state.used_seconds].every(Number.isFinite))
       throw new Error('network');
     const paused = state.paused_until > state.now;
+    const always = state.rules?.always === true;
     const remaining = paused ? state.paused_until - state.now : state.remaining_seconds;
     $('#issue').hidden = true;
     $('#controls').hidden = false;
     $('#timer').hidden = false;
-    $('#limit').textContent = duration(state.limit_seconds);
-    $('#metric').textContent = paused ? text.paused : text.left;
-    $('#budget').textContent = clock(remaining);
-    $('#budget').classList.toggle('long', remaining >= 3600);
-    $('#used').textContent = duration(state.used_seconds) + ' ' + text.used;
-    const fraction = Math.min(1, state.remaining_seconds / Math.max(1, state.limit_seconds));
+    $('#limit').textContent = always ? (paused ? '∞' : '') : duration(state.limit_seconds);
+    $('#metric').textContent = paused ? text.paused : always ? text.permanent : text.left;
+    $('#budget').textContent = always && !paused ? '∞' : clock(remaining);
+    $('#budget').classList.toggle('long', !always && remaining >= 3600);
+    $('#budget').classList.toggle('infinite', always && !paused);
+    $('#used').textContent = always ? '' : duration(state.used_seconds) + ' ' + text.used;
+    const fraction = always ? 1 : Math.min(1, state.remaining_seconds / Math.max(1, state.limit_seconds));
     $('#arc').style.strokeDasharray = fraction * 1000 + ' 1000';
     $('#arc').style.opacity = fraction ? 1 : 0;
     $('#presets').hidden = paused;
@@ -159,6 +121,11 @@ async function submit(link) {
 $('form').addEventListener('submit', event => { event.preventDefault(); submit(true); });
 $('#unlink').onclick = () => submit(false);
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.config) render(changes.config.newValue);
+  if (area !== 'local') return;
+  if (changes.language) translate(changes.language.newValue);
+  if (changes.config) render(changes.config.newValue);
+  else if (changes.language) render(connection);
 });
-render((await chrome.storage.local.get('config')).config);
+const saved = await chrome.storage.local.get(['config', 'language']);
+translate(saved.language);
+render(saved.config);

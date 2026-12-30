@@ -52,6 +52,7 @@ export function webRules(rules) {
     youtube: ['shorts', 'off'].includes(rules.youtube) ? rules.youtube : 'all',
     instagram: ['reels', 'off'].includes(rules.instagram) ? rules.instagram : 'all',
     tiktok: rules.tiktok === 'off' ? 'off' : 'all',
+    always: rules.always === true,
   };
 }
 

@@ -22,13 +22,18 @@ export class Tracker {
     const fresh = !this.clients.has(client);
     const before = this.active;
     this.clients.set(client, active);
-    if (this.decision && fresh) client.postMessage(this.decision);
-    if (first || before !== this.active) this.check();
+    // Another device can use the last second while an existing tab is open.
+    // A previous denial is safe to show immediately. Recheck a prior approval.
+    const recheck = fresh && this.decision?.status === 'ok';
+    if (this.decision && fresh) client.postMessage(recheck ?
+      { ...this.decision, status: 'checking' } : this.decision);
+    if (first || before !== this.active || recheck) this.check();
   }
 
   remove(client) {
     const before = this.active;
     this.clients.delete(client);
+    if (!this.clients.size) this.decision = null;
     if (!this.clients.size || before !== this.active) this.check();
   }
 

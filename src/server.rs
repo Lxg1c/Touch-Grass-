@@ -176,6 +176,7 @@ async fn pause(State(s): State<Shared>, Json(p): Json<Minutes>) -> Result<Json<S
 #[derive(Deserialize)]
 struct Limit {
     limit_seconds: i64,
+    always: Option<bool>,
 }
 async fn limit(State(s): State<Shared>, Json(p): Json<Limit>) -> Result<Json<Snapshot>, Code> {
     if !(1..=86400).contains(&p.limit_seconds) {
@@ -183,6 +184,9 @@ async fn limit(State(s): State<Shared>, Json(p): Json<Limit>) -> Result<Json<Sna
     }
     s.apply(|b| {
         b.limit_seconds = p.limit_seconds;
+        if let Some(always) = p.always {
+            b.rules.always = always;
+        }
         Ok(())
     })
     .await
@@ -222,6 +226,9 @@ async fn rules(
     input.apps.sort();
     input.apps.dedup();
     s.apply(|b| {
+        // Only /limit changes the policy. Saving app selection from an older
+        // phone or a stale dashboard must not disable a permanent block.
+        input.always = b.rules.always;
         b.rules = input;
         Ok(())
     })

@@ -1,0 +1,9 @@
+<resources>
+    <string name="open_settings">Activa el acceso a las notificaciones de Touch Grass! en Ajustes.</string>
+    <string name="limit_reached">Alcanzaste el límite diario. Abre Touch Grass! para hacer una pausa.</string>
+    <string name="offline">Touch Grass! · No se pudo conectar al ordenador.</string>
+    <string name="guard_label">Touch Grass! · Límites de apps</string>
+    <string name="guard_description">Touch Grass! reconoce apps y vídeos por los identificadores de la interfaz. Cierra las apps bloqueadas o cubre los vídeos. No lee mensajes ni texto escrito.</string>
+    <string name="open_accessibility">Elige Touch Grass! en Accesibilidad.</string>
+    <string name="setup_battery_help">Abre Información de la aplicación y revisa los ajustes de batería.</string>
+</resources>

@@ -1,0 +1,9 @@
+<resources>
+    <string name="open_settings">Erlaube Touch Grass! den Benachrichtigungszugriff in den Einstellungen.</string>
+    <string name="limit_reached">Tageslimit erreicht. Öffne Touch Grass! für eine Pause.</string>
+    <string name="offline">Touch Grass! · Keine Verbindung zum Computer.</string>
+    <string name="guard_label">Touch Grass! · App-Limits</string>
+    <string name="guard_description">Touch Grass! erkennt Apps und Videos über lokale Ansichts-IDs und verlässt gesperrte Apps oder verdeckt Videos. Nachrichten und Eingaben bleiben privat.</string>
+    <string name="open_accessibility">Wähle Touch Grass! unter Bedienungshilfen aus.</string>
+    <string name="setup_battery_help">Öffne App-Info und prüfe die Akkueinstellungen.</string>
+</resources>

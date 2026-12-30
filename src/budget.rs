@@ -9,6 +9,8 @@ pub const MAX_DEVICES: usize = 64;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rules {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub always: bool,
     pub youtube: String,
     pub instagram: String,
     pub tiktok: String,
@@ -18,6 +20,7 @@ pub struct Rules {
 impl Default for Rules {
     fn default() -> Self {
         Self {
+            always: false,
             youtube: "all".into(),
             instagram: "all".into(),
             tiktok: "all".into(),
@@ -135,7 +138,11 @@ impl Budget {
             });
         }
         let start = self.tick_ms.max(self.paused_to_ms);
-        let mut available = (self.limit_seconds * 1000 - self.used_ms()).max(0);
+        let mut available = if self.rules.always {
+            0
+        } else {
+            (self.limit_seconds * 1000 - self.used_ms()).max(0)
+        };
         // Allocate the final milliseconds fairly when multiple devices play.
         let mut charges: Vec<_> = self
             .devices
@@ -184,7 +191,7 @@ impl Budget {
     pub fn snapshot(&self) -> Snapshot {
         let used = self.used_ms() / 1000;
         let remaining = (self.limit_seconds - used).max(0);
-        let blocked = self.paused_to_ms == 0 && remaining == 0;
+        let blocked = self.paused_to_ms == 0 && (self.rules.always || remaining == 0);
         Snapshot {
             rules: self.rules.clone(),
             limit_seconds: self.limit_seconds,
@@ -212,6 +219,33 @@ impl Budget {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn permanent_block_survives_midnight_and_allows_breaks_without_spending() {
+        let mut b = Budget::default();
+        b.advance_to(1000, "day1", 0);
+        b.pulse(Pulse {
+            device_id: "a".into(),
+            name: "Android".into(),
+            active: true,
+        });
+        b.advance_to(2000, "day1", 0);
+        b.rules.always = true;
+        b.advance_to(4000, "day1", 0);
+        assert!(b.snapshot().blocked);
+        assert_eq!(b.snapshot().used_seconds, 1);
+        b.pause(5);
+        assert!(!b.snapshot().blocked);
+        b.advance_to(304001, "day1", 0);
+        assert!(b.snapshot().blocked);
+        assert_eq!(b.snapshot().used_seconds, 1);
+        let mut b: Budget = serde_json::from_slice(&serde_json::to_vec(&b).unwrap()).unwrap();
+        b.advance_to(305000, "day2", 305000);
+        assert!(b.snapshot().blocked);
+        b.rules.always = false;
+        assert!(!b.snapshot().blocked);
+        assert_eq!(b.snapshot().remaining_seconds, 3600);
+    }
+
     #[test]
     fn old_budget_migrates_and_rules_survive_restart() {
         let mut b: Budget = serde_json::from_str(

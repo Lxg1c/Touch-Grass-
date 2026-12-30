@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { setImmediate as flush } from 'node:timers/promises';
 import { Tracker } from '../tracker.mjs';
 import { DEFAULT_ORIGIN, dashboard, isDashboard, parseOrigin, permission, request, webRules } from '../connection.mjs';
+import '../labels.js';
+import '../reels.js';
 
 function frame() {
   const messages = [];
@@ -48,6 +50,22 @@ test('a late active response cannot arrive after the stop pulse', async t => {
   await flush();
   assert.deepEqual(sent, [true, false]);
   assert.deepEqual(first.messages, []);
+});
+
+test('opening a second page rechecks permission before it starts a session', async t => {
+  let blocked = false;
+  const tracker = new Tracker(async () => ({ status: blocked ? 'limit' : 'ok' }));
+  t.after(() => clearTimeout(tracker.timer));
+  const first = frame();
+  tracker.set(first, false);
+  await flush();
+  blocked = true;
+  const second = frame();
+  tracker.set(second, false);
+  assert.deepEqual(second.messages, [{ status: 'checking' }]);
+  await flush();
+  assert.deepEqual(second.messages.at(-1), { status: 'limit' });
+  assert.deepEqual(first.messages.at(-1), { status: 'limit' });
 });
 
 test('poll while blocked without charging, stop on dismiss and recover after an outage', async t => {
@@ -107,11 +125,35 @@ test('authenticated pulse, no redirects and no cookies', async t => {
 
 test('only web rules leave the worker, with backward compatibility for old hosts', () => {
   assert.deepEqual(webRules(), { youtube: 'media', instagram: 'off', tiktok: 'off' });
-  assert.deepEqual(webRules({}), { youtube: 'all', instagram: 'all', tiktok: 'all' });
-  const controls = { youtube: 'shorts', instagram: 'reels', tiktok: 'off' };
+  assert.deepEqual(webRules({}), { youtube: 'all', instagram: 'all', tiktok: 'all', always: false });
+  const controls = { youtube: 'shorts', instagram: 'reels', tiktok: 'off', always: true };
   assert.deepEqual(webRules({ ...controls, apps: ['local.app'] }), controls);
-  const off = { youtube: 'off', instagram: 'off', tiktok: 'off' };
+  const off = { youtube: 'off', instagram: 'off', tiktok: 'off', always: false };
   assert.deepEqual(webRules(off), off);
+  assert.equal(webRules({ always: 'false' }).always, false);
+});
+
+test('all four extension translations cover the same labels', () => {
+  const labels = globalThis.grassLabels;
+  for (const language of ['en', 'ru', 'de', 'es']) {
+    const translation = labels(language);
+    assert.equal(translation.language, language);
+    for (const [key, value] of Object.entries(translation))
+      assert.equal(typeof value, 'string', language + '.' + key);
+    assert(translation.openApp.includes('Touch Grass!'));
+  }
+  assert.equal(labels('de-DE').language, 'de');
+  assert.equal(labels('fr').language, 'en');
+});
+
+test('recognize Reel permalinks without counting profile tabs, captions or other sites', () => {
+  const { permalink } = globalThis.grassReels;
+  for (const link of ['/reel/Abc_123-/', '/user/reel/abc/?igsh=1', 'https://instagram.com/reels/ABC123/'])
+    assert.equal(permalink(link), 'reel');
+  assert.equal(permalink('/p/ordinary/'), 'post');
+  for (const link of ['/reels/', '/profile/reels/', '/reels/audio/', '/reel/id/c/123/',
+    'https://notinstagram.com/reel/123/', 'https://instagram.com.example/reel/abc/', '/p/ordinary/?url=/reel/abc'])
+    assert.notEqual(permalink(link), 'reel');
 });
 
 test('remote controls use the shared pause and resume API', async t => {

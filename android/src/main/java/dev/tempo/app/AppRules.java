@@ -20,12 +20,18 @@ final class AppRules {
     private final String youtube;
     private final String instagram;
     private final String tiktok;
+    final boolean always;
     private final Set<String> extras = new HashSet<>();
 
     AppRules(String youtube, String instagram, String tiktok, Collection<String> apps) {
+        this(youtube, instagram, tiktok, apps, false);
+    }
+
+    AppRules(String youtube, String instagram, String tiktok, Collection<String> apps, boolean always) {
         this.youtube = youtube;
         this.instagram = instagram;
         this.tiktok = tiktok;
+        this.always = always;
         for (String id : apps) if (selectable(id)) extras.add(id);
     }
 

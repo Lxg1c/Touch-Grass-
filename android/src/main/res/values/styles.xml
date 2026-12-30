@@ -8,6 +8,4 @@
     <color name="grass">#ADF58D</color>
     <color name="launcher_background">@color/grass</color>
     <color name="app_background">#101210</color>
-    <color name="setup_primary">#F1F4EF</color>
-    <color name="setup_secondary">#BBC2B8</color>
 </resources>

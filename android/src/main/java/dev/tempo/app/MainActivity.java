@@ -2,11 +2,12 @@ package dev.tempo.app;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.content.Intent;
+import android.content.ComponentName;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.service.notification.NotificationListenerService;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
@@ -69,7 +70,25 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         view.onResume();
+        // A system cleaner can stop a listener while leaving its grant intact.
+        // Android may reconnect only the already authorized media listener.
+        if (pairing.current() != null && !UsageMonitor.get(this).mediaConnected()
+                && SystemAccess.hasListenerAccess(this)) {
+            try {
+                NotificationListenerService.requestRebind(new ComponentName(this, PlaybackListener.class));
+            } catch (SecurityException ignored) {
+                // Revocation or OEM policy. Report live state in the dashboard.
+            }
+        }
         view.evaluateJavascript("window.dispatchEvent(new Event('focus'))", null);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        view.evaluateJavascript("window.tempoBack ? window.tempoBack() : false", result -> {
+            if (!"true".equals(result) && !isFinishing()) moveTaskToBack(true);
+        });
     }
 
     @Override
@@ -109,6 +128,11 @@ public final class MainActivity extends Activity {
             status.put("deviceId", pairing.deviceId);
             status.put("permission", SystemAccess.hasListenerAccess(MainActivity.this));
             status.put("accessibility", SystemAccess.hasGuardAccess(MainActivity.this));
+            UsageMonitor monitor = UsageMonitor.get(MainActivity.this);
+            status.put("guardRunning", monitor.guardConnected());
+            status.put("mediaRunning", monitor.mediaConnected());
+            status.put("xiaomi", Build.MANUFACTURER.equalsIgnoreCase("Xiaomi")
+                    || Build.BRAND.equalsIgnoreCase("POCO") || Build.BRAND.equalsIgnoreCase("Redmi"));
             return new JSONObject(status).toString();
         }
 
@@ -133,8 +157,18 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void openSetup() {
-            runOnUiThread(() -> startActivity(new Intent(MainActivity.this, SetupActivity.class)));
+        public String language() {
+            return AppLanguage.get(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setLanguage(String language) {
+            AppLanguage.set(MainActivity.this, language);
+        }
+
+        @JavascriptInterface
+        public void openBattery() {
+            runOnUiThread(() -> SystemAccess.battery(MainActivity.this));
         }
 
         @JavascriptInterface

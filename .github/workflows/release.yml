@@ -38,6 +38,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path dist
           Copy-Item target/${{ matrix.target }}/release/tempo.exe dist/TouchGrass-${{ matrix.name }}.exe
+          Copy-Item -LiteralPath windows/Install.cmd, windows/Install.ps1, windows/Uninstall.ps1 -Destination dist
       - name: Package macOS with a Finder launcher
         if: runner.os == 'macOS'
         run: |
@@ -123,15 +124,22 @@ jobs:
           pattern: tempo-*
           merge-multiple: true
           path: dist
+      - name: Bundle the per-user Windows installer
+        working-directory: dist
+        run: |
+          zip -q -MM TouchGrass-Windows-Setup.zip Install.cmd Install.ps1 Uninstall.ps1 \
+            TouchGrass-Windows-x64.exe TouchGrass-Extension.zip
+          unzip -tq TouchGrass-Windows-Setup.zip
       - name: Create checksums and publish a prerelease
         working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum TouchGrass-Windows-x64.exe TouchGrass-macOS-arm64.zip TouchGrass-macOS-x64.zip \
+          sha256sum TouchGrass-Windows-Setup.zip TouchGrass-Windows-x64.exe \
+            TouchGrass-macOS-arm64.zip TouchGrass-macOS-x64.zip \
             TouchGrass-Android-debug.apk TouchGrass-Extension.zip > SHA256SUMS.txt
           gh release create "build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Touch Grass! 0.3.0 · Build $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
-            --notes "Test build from $GITHUB_SHA. See the [installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md). Desktop binaries are unsigned. The APK uses a temporary debug signing key. An older APK may need to be uninstalled before installation." \
+            --title "Touch Grass! 0.4.0 · Build $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
+            --notes "Test build from $GITHUB_SHA. See the [installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md). On Windows, extract TouchGrass-Windows-Setup.zip, run Install.cmd and link the unpacked extension in each browser profile. Desktop binaries lack publisher signatures. The APK uses a temporary debug signing key. An older APK may need to be uninstalled before installation." \
             TouchGrass-* SHA256SUMS.txt

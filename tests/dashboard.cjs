@@ -83,8 +83,37 @@ const usb='http://127.0.0.1:38767';
     await page.locator('#toast').waitFor({state:'hidden'});
     await page.screenshot({path:'docs/break.png',animations:'disabled'});
     await page.click('#resume');
+    await page.click('#edit');
+    await page.click('#always');
+    assert.equal(await page.locator('#minutes').isDisabled(),true);
+    await page.click('#limits button[type=submit]');
+    await page.getByText('∞',{exact:true}).first().waitFor();
+    const snapshot=async()=> (await send(host+'/api/state',null,auth)).json();
+    const always=await snapshot();
+    assert.equal(always.rules.always,true);
+    assert.equal(always.blocked,true);
+    assert.equal(always.limit_seconds,2700);
+    await send(usb+'/api/rules',defaults,auth);
+    assert.equal((await snapshot()).rules.always,true);
+    await page.click('[data-pause="5"]');
+    await page.locator('#stateLabel').filter({hasText:'On a break'}).waitFor();
+    assert.equal((await snapshot()).blocked,false);
+    await page.click('#resume');
+    await page.locator('#stateLabel').filter({hasText:'Always blocked'}).waitFor();
+    assert.equal((await snapshot()).blocked,true);
+    await page.click('#edit');
+    await page.click('#timed');
+    await page.click('#limits button[type=submit]');
+    await page.getByText('Synced',{exact:true}).waitFor();
+    assert.equal((await snapshot()).used_seconds,always.used_seconds);
+    assert.equal((await snapshot()).blocked,false);
+    console.log('PASS permanent block, propagation, temporary override and return to daily timer');
     await page.click('#settings');
-    await page.selectOption('#language','ru');
+    for (const [locale, title] of [['es','Ajustes'],['de','Einstellungen'],['ru','Настройки']]) {
+      await page.selectOption('#language',locale);
+      assert.equal(await page.locator('#panelTitle').innerText(),title);
+    }
+    await page.reload();
     await page.getByText('На связи',{exact:true}).waitFor();
     for(const width of [320,360,400,768,1280]){
       await page.setViewportSize({width,height:760});
@@ -93,6 +122,34 @@ const usb='http://127.0.0.1:38767';
       assert.ok(await page.evaluate(()=>document.body.scrollWidth <= window.innerWidth));
       await page.click('#close');
     }
-    console.log('PASS limit editing, 5/15/30 breaks, RU/EN and five viewport sizes');
+    console.log('PASS limit editing, 5/15/30 breaks, four languages and five viewport sizes');
+    const phone=await browser.newPage({locale:'en-US',viewport:{width:360,height:800}});
+    phone.setDefaultTimeout(4000);
+    await phone.addInitScript(()=>{
+      localStorage.clear();
+      window.TempoAndroid={
+        status:()=>JSON.stringify({connected:true,deviceId:'android',permission:true,accessibility:true,
+          guardRunning:!!window.guard,mediaRunning:true,xiaomi:true}),
+        language:()=>window.lang||'ru',setLanguage:lang=>{window.lang=lang;},
+        request:(id)=>queueMicrotask(()=>window.tempoReply(id,200,{
+          limit_seconds:60, used_seconds:60, remaining_seconds:0, blocked:true,
+          day:'2026-12-30', now:0, devices:[],rules:{youtube:'all',instagram:'reels',tiktok:'all',apps:[]}
+        }))
+      };
+    });
+    await phone.goto(host);
+    await phone.getByText('Блокировка не работает',{exact:true}).waitFor();
+    await phone.click('#health');
+    assert.equal(await phone.locator('#appState').innerText(),'Остановлено');
+    await phone.click('#settings');
+    await phone.selectOption('#language','de');
+    await phone.click('#setupAndroid');
+    assert.equal(await phone.locator('#appState').innerText(),'Gestoppt');
+    await phone.evaluate(()=>{window.guard=true;window.dispatchEvent(new Event('focus'));});
+    await phone.locator('#appState').filter({hasText:'Aktiv'}).waitFor();
+    assert.equal(await phone.locator('#guardAction').isVisible(),false);
+    await phone.click('#close');
+    assert.equal(await phone.locator('#health').isVisible(),false);
+    console.log('PASS stopped Android service detected despite active permission, recovery and translation');
   } finally {await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

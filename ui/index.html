@@ -48,6 +48,11 @@
         </div>
       </div>
       <div class="controls">
+        <button id="health" class="row full" hidden>
+          <span class="square"><svg><use href="#phone"/></svg></span>
+          <span class="grow"><b id="healthTitle"></b><small id="healthInfo"></small></span>
+          <svg class="muted"><use href="#next"/></svg>
+        </button>
         <div class="limits-group">
           <button id="edit" class="row full">
             <span class="square mint"><svg><use href="#clock"/></svg></span>
@@ -70,8 +75,11 @@
             <h2 class="grow" data-t="devices"></h2>
             <button id="connect" class="icon" data-label="connect"><svg><use href="#add"/></svg></button>
           </div>
-          <button id="permission" class="full accent" data-t="grant" hidden></button>
-          <button id="accessibility" class="full" data-t="accessibility" hidden></button>
+          <button id="browserStatus" class="row full" hidden>
+            <span class="square"><svg><use href="#computer"/></svg></span>
+            <span class="grow"><b data-t="browser"></b><small id="browserDetail"></small></span>
+            <svg class="muted"><use href="#next"/></svg>
+          </button>
           <div id="devices"></div>
           <button id="empty" class="row full" hidden>
             <svg><use href="#computer"/></svg><span class="grow" data-t="first"></span>
@@ -86,10 +94,17 @@
         <h2 id="panelTitle"></h2>
       </div>
       <form id="limits" hidden>
+        <div class="modes">
+          <button type="button" id="timed" aria-pressed="true" data-t="timed"></button>
+          <button type="button" id="always" aria-pressed="false"><span>∞</span> <b data-t="always"></b></button>
+        </div>
+        <div id="timedFields">
         <label for="minutes" data-t="minutes"></label>
         <input id="minutes" inputmode="numeric" type="number" min="1" max="1440" required>
         <div id="choices"><button type="button">15</button><button type="button">30</button><button type="button">60</button><button type="button">90</button></div>
         <p data-t="basis"></p>
+        </div>
+        <p data-t="alwaysHelp" id="alwaysHelp" hidden></p>
         <button type="submit" class="accent full" data-t="save"></button>
       </form>
       <form id="rules" hidden>
@@ -121,8 +136,6 @@
         </div>
         <div id="phoneRules" hidden>
           <h3 data-t="more"></h3>
-          <p data-t="permissionInfo"></p>
-          <button type="button" id="enableApp" class="full" data-t="accessibility"></button>
           <input type="search" id="filter" data-label="find">
           <div id="appList"></div>
         </div>
@@ -130,17 +143,32 @@
       </form>
       <div id="prefs" hidden>
         <label for="language" data-t="language"></label>
-        <select id="language"><option value="ru">Русский</option><option value="en">English</option></select>
+        <select id="language"><option value="ru">Русский</option><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option></select>
+        <button type="button" class="row full" id="setupAndroid" hidden><span class="grow"><b data-t="setupAndroid"></b><small id="guardInfo"></small></span><svg><use href="#next"/></svg></button>
         <button class="row full" id="goDevices"><span class="grow" data-t="connect"></span><svg><use href="#next"/></svg></button>
-        <button class="row full" id="goLimits"><span class="grow" data-t="daily"></span><svg><use href="#next"/></svg></button>
-        <button class="row full" id="goRules"><span class="grow" data-t="manage"></span><svg><use href="#next"/></svg></button>
-        <button type="button" class="full" id="setupAndroid" data-t="setupAndroid" hidden></button>
-        <p data-t="basis"></p>
         <p data-t="privacy"></p>
+      </div>
+      <div id="protection" hidden>
+        <section>
+          <div class="row"><h3 class="grow" data-t="appLock"></h3><b id="appState"></b></div>
+          <p id="appExplain"></p>
+          <button id="guardAction" class="full accent"></button>
+        </section>
+        <section>
+          <div class="row"><h3 class="grow" data-t="background"></h3><b id="mediaState"></b></div>
+          <p id="mediaExplain"></p>
+          <button id="mediaAction" class="full"></button>
+        </section>
+        <section id="battery">
+          <h3 data-t="keepRunning"></h3>
+          <p id="powerHelp"></p>
+          <button class="full" id="powerAction" data-t="powerAction"></button>
+        </section>
       </div>
       <div id="pairing" hidden>
         <div id="desktop">
-          <h3 data-t="browser"></h3><p data-t="install"></p>
+          <h3 data-t="browser"></h3><p id="linkInfo" data-t="install"></p>
+          <p id="windowsPath" hidden><code>%LOCALAPPDATA%\Programs\TouchGrass\Extension</code></p>
           <button class="accent full" id="link" data-t="link"></button>
           <h3>Android · USB</h3><p data-t="adb"></p>
           <button id="arm" class="full" data-t="arm"></button>
@@ -150,7 +178,6 @@
         <div id="mobile" hidden>
           <div id="linked" hidden>
             <p id="endpoint"></p>
-            <button class="full" id="access" data-t="access"></button>
             <button class="full danger" id="disconnect" data-t="disconnect"></button>
           </div>
           <div id="unlinked">
@@ -163,7 +190,6 @@
               <button type="submit" class="full" data-t="connect"></button>
             </form>
           </div>
-          <p data-t="listener"></p>
         </div>
       </div>
     </section>

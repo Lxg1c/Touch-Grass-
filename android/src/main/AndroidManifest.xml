@@ -36,11 +36,6 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".SetupActivity"
-            android:exported="false"
-            android:label="@string/setup_title" />
-
         <service
             android:name=".AppGuard"
             android:label="@string/guard_label"

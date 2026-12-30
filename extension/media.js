@@ -5,30 +5,12 @@
   if (globalThis.tempoPlayer) return;
   globalThis.tempoPlayer = true;
 
-  const text = navigator.language.startsWith('ru') ? {
-    limit: 'Лимит на сегодня исчерпан',
-    network: 'Нет связи с сервером',
-    token: 'Подключите браузер заново',
-    help: 'Чтобы продолжить, приостановите лимит на 5, 15 или 30 минут.',
-    offline: 'Дождитесь восстановления связи с сервером.',
-    reconnect: 'Проверьте адрес сервера и ключ подключения.',
-    feed: 'На главную',
-    open: 'Открыть Touch Grass!',
-    dismiss: 'Закрыть',
-  } : {
-    limit: 'Daily limit reached',
-    network: 'Server offline',
-    token: 'Reconnect this browser',
-    help: 'Pause the limit for 5, 15 or 30 minutes to continue.',
-    offline: 'Waiting for the server to reconnect.',
-    reconnect: 'Check the server address and connection key.',
-    feed: 'Go to home feed',
-    open: 'Open Touch Grass!',
-    dismiss: 'Dismiss',
-  };
-  let port, lastActive, notice;
-  let decision;
+  let text = globalThis.grassLabels();
+  let port, lastActive, notice, shield, decision;
   let suspended = false;
+  let initial = window === window.top;
+  const openApp = () => port?.postMessage('dashboard');
+  const feed = service === 'instagram' ? globalThis.grassReels.monitor(sync, openApp) : null;
 
   // Classify routes locally. Never send a URL, media ID or service name.
   function scope() {
@@ -36,7 +18,11 @@
     if (!mode || mode === 'off') return null;
     const path = location.pathname;
     if (mode === 'shorts' && !/^\/shorts(?:\/|$)/i.test(path)) return null;
-    if (mode === 'reels' && !/^\/(?:[\w.]+\/)?reels?(?:\/|$)/i.test(path)) return null;
+    if (mode === 'reels') {
+      if (/^\/(?:direct|messages|stories|accounts|notifications|p)(?:\/|$)/i.test(path)) return null;
+      if (!/^\/(?:[\w.]+\/)?reels?(?:\/|$)/i.test(path))
+        return window === window.top ? 'feed' : null;
+    }
     if (mode === 'media' || window !== window.top || /^\/embed(?:\/|$)/i.test(path))
       return 'media';
     return mode;
@@ -47,20 +33,37 @@
     notice = null;
   }
 
+  function hold(value) {
+    if (!value) {
+      shield?.remove();
+      shield = null;
+    } else if (document.documentElement && !shield?.isConnected) {
+      shield = document.createElement('div');
+      shield.dataset.grassChecking = '';
+      shield.setAttribute('aria-hidden', 'true');
+      shield.style.cssText = 'position:fixed!important;inset:0!important;z-index:2147483647!important;background:#101111!important';
+      document.documentElement.append(shield);
+    }
+  }
+
   // A modal dialog makes the page inert, including keyboard navigation. Embedded
   // players use a small notice so unrelated pages remain usable.
   function show(reason, mode) {
     if (!document.documentElement) return;
     const full = mode !== 'media';
-    if (notice?.isConnected && notice.dataset.reason === reason && notice.dataset.scope === mode &&
+    const title = reason === 'network' ? text.offlineTitle : reason === 'token' ? text.keyTitle :
+      decision.rules.always ? '∞ · ' + text.permanent : text.limit;
+    if (notice?.isConnected && notice.lang === text.language && notice.ariaLabel === title &&
+        notice.dataset.reason === reason && notice.dataset.scope === mode &&
         (full ? notice.open : notice.matches(':popover-open'))) return;
     hide();
     const host = document.createElement('div');
     notice = full ? document.createElement('dialog') : host;
+    notice.lang = text.language;
+    notice.ariaLabel = title;
     notice.dataset.reason = reason;
     notice.dataset.scope = mode;
     if (full) {
-      notice.setAttribute('aria-label', text[reason]);
       notice.addEventListener('cancel', event => event.preventDefault());
       notice.style.cssText = [
         'position:fixed', 'inset:0', 'margin:0', 'padding:0', 'border:0', 'width:100%',
@@ -120,12 +123,12 @@
     const panel = document.createElement('section');
     panel.setAttribute('role', 'status');
     const label = document.createElement('b');
-    label.textContent = text[reason];
+    label.textContent = title;
     const detail = document.createElement('span');
     detail.textContent = reason === 'limit' ? text.help : reason === 'token' ? text.reconnect : text.offline;
     const open = document.createElement('button');
-    open.textContent = text.open;
-    open.onclick = () => port?.postMessage('dashboard');
+    open.textContent = text.openApp;
+    open.onclick = openApp;
     const icon = document.createElement('img');
     icon.src = chrome.runtime.getURL('icon.svg');
     icon.alt = '';
@@ -169,23 +172,41 @@
       if (client !== port) return;
       port = null;
       lastActive = undefined;
+      hold(false);
       setTimeout(sync, 500);
     });
     client.onMessage.addListener(result => {
       if (client !== port) return;
       decision = result;
+      text = globalThis.grassLabels(result.language);
+      if (result.status !== 'checking') initial = false;
       sync();
     });
   }
 
   function sync() {
-    if (suspended || !chrome.runtime?.id) return;
+    if (suspended || !chrome.runtime?.id) {
+      hold(false);
+      hide();
+      feed?.stop();
+      return;
+    }
     const mode = scope();
     const focus = window === window.top && !document.hidden && document.hasFocus();
     const playing = [...document.querySelectorAll('video,audio')].filter(media =>
       !media.paused && !media.ended);
     const blocked = mode && ['limit', 'network', 'token'].includes(decision?.status);
-    if (blocked && (playing.length || notice || (mode !== 'media' && focus))) {
+    const checking = decision?.status === 'checking';
+    const wholePage = mode && mode !== 'media' && mode !== 'feed';
+    hold(checking && wholePage);
+    let feedActive = false;
+    if (mode === 'feed') {
+      hide();
+      const reason = blocked && decision.status === 'limit' && decision.rules.always ?
+        'always' : blocked && decision.status;
+      feedActive = feed.update(reason, text, focus);
+    } else feed?.stop();
+    if (blocked && mode !== 'feed' && (playing.length || notice || wholePage)) {
       for (const media of playing) media.pause();
       show(decision.status, mode);
     } else hide();
@@ -193,8 +214,9 @@
       !media.closest('ytd-moving-thumbnail-renderer, ytd-video-preview, #video-preview, #inline-preview-player'));
     // Unknown, off and exempt routes poll the rules without charging. This also
     // lets the dashboard change a rule while a page is already open.
-    if (!focus && !mediaActive && !notice) return release();
-    const active = Boolean(mode && !blocked && (mediaActive || (mode !== 'media' && focus)));
+    if (!initial && !focus && !mediaActive && !notice && !feed?.covered && !shield) return release();
+    const active = Boolean(!checking && !blocked && mode &&
+      (mode === 'feed' ? feedActive : mediaActive || (wholePage && focus)));
     if (!port) connect();
     if (lastActive !== active) {
       lastActive = active;
@@ -205,13 +227,13 @@
   // Capture events from players added after navigation, including Shorts and
   // embeds. Worker replies also trigger a scan, even with throttled page timers.
   for (const event of ['play', 'playing', 'pause', 'waiting', 'ended', 'emptied',
-    'seeking', 'seeked', 'canplay', 'visibilitychange', 'yt-navigate-finish']) {
+    'seeking', 'seeked', 'canplay', 'visibilitychange', 'readystatechange', 'yt-navigate-finish']) {
     document.addEventListener(event, sync, true);
   }
   for (const event of ['focus', 'blur', 'popstate', 'hashchange'])
     window.addEventListener(event, sync);
   window.navigation?.addEventListener('currententrychange', sync);
-  window.addEventListener('pagehide', () => { suspended = true; hide(); release(); });
-  window.addEventListener('pageshow', () => { suspended = false; sync(); });
+  window.addEventListener('pagehide', () => { suspended = true; sync(); release(); });
+  window.addEventListener('pageshow', () => { if (suspended) initial = true; suspended = false; sync(); });
   sync();
 })();

@@ -27,8 +27,11 @@ final class UsageMonitor {
             (prefs, key) -> refreshPairing();
     private final Runnable tick = this::refresh;
     private final Runnable timeout = this::connectionTimedOut;
-    private PlaybackListener media;
-    private AppGuard guard;
+    private volatile PlaybackListener media;
+    private volatile AppGuard guard;
+    private final BlockCache decision = new BlockCache();
+    private boolean checkOnEntry;
+    private boolean offline;
     private Endpoint endpoint;
     private AppRules rules = AppRules.NONE;
     private String ruleJson = "";
@@ -46,6 +49,30 @@ final class UsageMonitor {
         app = context;
         pairing = new Pairing(app);
         pairing.prefs.registerOnSharedPreferenceChangeListener(preferences);
+    }
+
+    boolean guardConnected() {
+        return guard != null;
+    }
+
+    boolean mediaConnected() {
+        return media != null;
+    }
+
+    boolean blockedNow() {
+        return endpoint != null && (offline || decision.blocked(SystemClock.elapsedRealtime()));
+    }
+
+    private int blockedMessage() {
+        if (offline) return R.string.offline;
+        return rules.always ? R.string.block_always : R.string.limit_reached;
+    }
+
+    void foregroundChanged() {
+        checkOnEntry = guard != null && guard.active();
+        if (checkOnEntry && blockedNow()) enforce(blockedMessage());
+        // A remote break or rules edit can supersede an otherwise fresh decision.
+        refresh();
     }
 
     void attachMedia(PlaybackListener listener) {
@@ -87,7 +114,7 @@ final class UsageMonitor {
             List<String> apps = new ArrayList<>();
             for (int i = 0; i < extras.length(); i++) apps.add(extras.getString(i));
             rules = new AppRules(json.getString("youtube"), json.getString("instagram"),
-                    json.getString("tiktok"), apps);
+                    json.getString("tiktok"), apps, json.optBoolean("always", false));
             ruleJson = raw;
             if (guard != null) guard.configure(rules);
         } catch (JSONException ignored) {
@@ -99,6 +126,13 @@ final class UsageMonitor {
         if (host == null || !host.sameAs(pairing.current()) || result.status != 200
                 || started < lastState || !(result.data.opt("blocked") instanceof Boolean)) return;
         lastState = started;
+        boolean current = endpoint != null && endpoint.sameAs(host);
+        boolean blocked = result.data.optBoolean("blocked");
+        if (current) {
+            offline = false;
+            decision.update(blocked, SystemClock.elapsedRealtime());
+            if (!blocked && guard != null) guard.clearCover();
+        }
         JSONObject incoming = result.data.optJSONObject("rules");
         if (incoming != null) {
             String raw = incoming.toString();
@@ -107,9 +141,7 @@ final class UsageMonitor {
                 pairing.prefs.edit().putString(Pairing.RULES, raw).apply();
             }
         }
-        if (endpoint != null && endpoint.sameAs(host) && result.data.optBoolean("blocked")) {
-            enforce(R.string.limit_reached);
-        }
+        if (current && blocked) enforce(blockedMessage());
     }
 
     void refresh() {
@@ -124,7 +156,7 @@ final class UsageMonitor {
         }
         long now = SystemClock.elapsedRealtime();
         if (schedule.pending()) return;
-        long delay = schedule.delay(active, now);
+        long delay = checkOnEntry && active ? 0 : schedule.delay(active, now);
         if (delay == PlaybackSchedule.IDLE) {
             // Remote edits can enable an app that is currently excluded. No idle network
             // traffic when only a dormant media listener is enabled or the screen is locked.
@@ -140,6 +172,7 @@ final class UsageMonitor {
             return;
         }
         Endpoint host = endpoint;
+        checkOnEntry = false;
         schedule.start(active, now);
         nextIdle = now + RULE_REFRESH_MS;
         long started = SystemClock.elapsedRealtimeNanos();
@@ -155,12 +188,14 @@ final class UsageMonitor {
                 } else {
                     receive(host, result, started);
                 }
+                if (blockedNow()) nextIdle = Math.min(nextIdle, now + BlockCache.RECHECK_MS);
                 refresh();
             });
         });
     }
 
     private void enforce(int message) {
+        if (message == R.string.offline) offline = true;
         AppRules.Mode left = guard == null ? AppRules.Mode.OFF : guard.leaveIfStillMatching();
         boolean acted = left != AppRules.Mode.OFF;
         if (media != null && (rules.tracksMedia() || left == AppRules.Mode.SHORTS)) {
@@ -168,7 +203,7 @@ final class UsageMonitor {
         }
         long now = SystemClock.elapsedRealtime();
         if (acted && now >= nextToast) {
-            Toast.makeText(app, message, Toast.LENGTH_LONG).show();
+            Toast.makeText(AppLanguage.wrap(app), message, Toast.LENGTH_LONG).show();
             nextToast = now + 5000;
         }
     }
@@ -191,6 +226,9 @@ final class UsageMonitor {
             network.execute(() -> Api.pulse(previous, pairing.deviceId, false));
         }
         endpoint = null;
+        decision.update(false, 0);
+        offline = false;
+        checkOnEntry = false;
         schedule = new PlaybackSchedule();
         rules = AppRules.NONE;
         ruleJson = "";

@@ -61,6 +61,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 #arc { stroke: var(--accent); stroke-dasharray: 0 1000; }
 #budget { font-weight: 600; font-variant-numeric: tabular-nums; font-size: 21cqi; letter-spacing: -.055em; }
 #budget.long { font-size: 16cqi; }
+#budget.infinite { font: 500 36cqi/1.05 system-ui, sans-serif; letter-spacing: 0; color: var(--accent); }
 #metric, #used { font-size: clamp(12px, 5cqi, 18px); color: var(--muted); }
 #metric { align-self: end; }
 #used { align-self: start; }

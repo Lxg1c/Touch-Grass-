@@ -9,7 +9,7 @@ const system = /Mac/.test(navigator.platform) ? 'macOS' :
 
 const ready = (async () => {
   await local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
-  const saved = await local.get(['config', 'deviceId', 'rules']);
+  const saved = await local.get(['config', 'deviceId', 'rules', 'blocked', 'language']);
   if (!saved.deviceId) {
     saved.deviceId = crypto.randomUUID();
     await local.set({ deviceId: saved.deviceId });
@@ -25,15 +25,19 @@ const tracker = new Tracker(async (active, previous) => {
   const body = active || previous ? { device_id: deviceId, name: browser + ' · ' + system, active } : undefined;
   try {
     const result = await request(config, body);
-    if (saved.config === config && JSON.stringify(saved.rules) !== JSON.stringify(result.rules)) {
+    const blocked = result.status === 'limit';
+    if (saved.config === config &&
+        (saved.blocked !== blocked || JSON.stringify(saved.rules) !== JSON.stringify(result.rules))) {
       saved.rules = result.rules;
-      await local.set({ rules: result.rules });
+      saved.blocked = blocked;
+      await local.set({ rules: result.rules, blocked });
     }
-    return result;
+    return { ...result, language: saved.language };
   } catch (error) {
     return {
       status: error.message === 'token' ? 'token' : 'network',
       rules: saved.rules || webRules(),
+      language: saved.language,
     };
   }
 });
@@ -41,6 +45,17 @@ const tracker = new Tracker(async (active, previous) => {
 chrome.runtime.onConnect.addListener(port => {
   if (port.name !== 'tempo:player' || !port.sender?.tab ||
       !/^https:\/\/([\w-]+\.)*(youtube(-nocookie)?|instagram|tiktok)\.com\//i.test(port.sender.url)) return;
+  // Hold a protected page while the host checks its current budget. A cached
+  // block applies immediately, even after the worker slept between visits.
+  ready.then(saved => {
+    if (!saved.config || !saved.rules || tracker.decision) return;
+    try {
+      port.postMessage({
+        status: saved.blocked ? 'limit' : 'checking',
+        rules: saved.rules, language: saved.language,
+      });
+    } catch { /* frame navigated */ }
+  });
   port.onDisconnect.addListener(() => tracker.remove(port));
   port.onMessage.addListener(async message => {
     if (typeof message === 'boolean') tracker.set(port, message);
@@ -55,23 +70,48 @@ chrome.runtime.onConnect.addListener(port => {
 
 async function configure(input, sender) {
   const fromSettings = sender.url === settings;
+  const language = ['en', 'ru', 'de', 'es'].includes(input.language) ? input.language : null;
+  if (input.type === 'status') {
+    if (sender.frameId !== 0 || !isDashboard(sender.origin)) throw new Error('address');
+    const { config } = await ready;
+    return { linked: Boolean(config?.token && config.origin === sender.origin &&
+      tracker.decision?.status !== 'token') };
+  }
+  if (input.type === 'language') {
+    const saved = await ready;
+    if (sender.frameId !== 0 || !isDashboard(sender.origin) ||
+        saved.config?.origin !== sender.origin || !language) throw new Error('address');
+    if (language !== saved.language) {
+      saved.language = language;
+      await local.set({ language });
+      tracker.check();
+    }
+    return { ok: true };
+  }
   if (!fromSettings && (!isDashboard(sender.origin) || sender.frameId !== 0 ||
       input.origin !== sender.origin || input.type !== 'link')) throw new Error('address');
   const saved = await ready;
   const old = saved.config;
   let config = null;
   let rules = null;
+  let blocked = false;
   if (input.type === 'link') {
     const origin = parseOrigin(input.origin);
     if (typeof input.token !== 'string' || !/^[!-~]{1,2048}$/.test(input.token))
       throw new Error('token');
     if (!await chrome.permissions.contains(permission(origin))) throw new Error('permission');
     config = { origin, token: input.token };
-    rules = (await request(config)).rules; // Keep working credentials if this fails.
+    const decision = await request(config); // Keep working credentials if this fails.
+    rules = decision.rules;
+    blocked = decision.status === 'limit';
   }
-  await local.set({ config, rules });
+  const changes = { config, rules, blocked };
+  if (language) changes.language = language;
+  await local.set(changes);
   saved.config = config;
   saved.rules = rules;
+  saved.blocked = blocked;
+  if (language) saved.language = language;
   tracker.check();
   if (old && !isDashboard(old.origin) &&
       (!config || new URL(old.origin).hostname !== new URL(config.origin).hostname)) {
@@ -81,7 +121,7 @@ async function configure(input, sender) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (!['link', 'unlink'].includes(message?.type)) return;
+  if (!['link', 'unlink', 'language', 'status'].includes(message?.type)) return;
   configure(message, sender).then(respond, error => {
     const errorCode = ['token', 'address', 'permission'].includes(error.message) ?
       error.message : 'network';
