@@ -43,27 +43,43 @@ final class TabLock {
                     if (target != null) found = target;
                     continue;
                 }
-                // YouTube gives this button no resource ID. Only inspect the
-                // standard button labels inside its own navigation bar.
-                int count = node.getChildCount();
-                if (count < 2 || count > 8) continue;
-                for (int i = 0; i < count; i++) {
-                    AccessibilityNodeInfo child = Build.VERSION.SDK_INT >= 33 ? node.getChild(i, 0) : node.getChild(i);
-                    if (child == null) continue;
-                    try {
-                        if (!TabBounds.shortsButton(child.getClassName(), child.getContentDescription())) continue;
-                        Rect target = target(root, child);
-                        if (target != null && found != null) return null;
-                        if (target != null) found = target;
-                    } finally {
-                        child.recycle();
+                // Some YouTube builds place the buttons in a single row
+                // inside the scrollable pivot_bar. Never search the page.
+                AccessibilityNodeInfo row = node.getChildCount() == 1 ? childAt(node, 0) : node;
+                if (row == null) continue;
+                try {
+                    int count = row.getChildCount();
+                    if (!TabBounds.tabRow(count)) continue;
+                    if (row != node && (!row.isVisibleToUser() || row.getWindowId() != root.getWindowId()
+                            || !id.contentEquals(row.getPackageName() == null ? "" : row.getPackageName())
+                            || !TabBounds.wrappedRow(row.getClassName(), row.isClickable(), count))) continue;
+                    Rect bar = new Rect();
+                    node.getBoundsInScreen(bar);
+                    for (int i = 0; i < count; i++) {
+                        AccessibilityNodeInfo child = childAt(row, i);
+                        if (child == null) continue;
+                        try {
+                            if (!TabBounds.shortsButton(child.getClassName(), child.getContentDescription())) continue;
+                            Rect target = target(root, child);
+                            if (target == null || !bar.contains(target)) continue;
+                            if (found != null) return null;
+                            found = target;
+                        } finally {
+                            child.recycle();
+                        }
                     }
+                } finally {
+                    if (row != node) row.recycle();
                 }
             }
             return found;
         } finally {
             for (AccessibilityNodeInfo node : nodes) node.recycle();
         }
+    }
+
+    private static AccessibilityNodeInfo childAt(AccessibilityNodeInfo node, int index) {
+        return Build.VERSION.SDK_INT >= 33 ? node.getChild(index, 0) : node.getChild(index);
     }
 
     private static Rect target(AccessibilityNodeInfo root, AccessibilityNodeInfo node) {

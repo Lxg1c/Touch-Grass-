@@ -10,6 +10,15 @@ final class TabBounds {
                 && h >= width * 0.055 && h <= width * 0.17;
     }
 
+    static boolean tabRow(int count) {
+        return count >= 2 && count <= 8;
+    }
+
+    static boolean wrappedRow(CharSequence role, boolean clickable, int count) {
+        return !clickable && role != null && "android.widget.LinearLayout".contentEquals(role)
+                && tabRow(count);
+    }
+
     static boolean shortsButton(CharSequence role, CharSequence label) {
         return "android.widget.Button".contentEquals(role == null ? "" : role)
                 && label != null && ("Shorts".contentEquals(label) || "YouTube Shorts".contentEquals(label));

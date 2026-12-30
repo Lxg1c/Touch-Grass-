@@ -83,7 +83,9 @@ The Android and browser cards above use the Russian interface. The browser card 
 
 **Use one host per shared budget.** Keep it awake and online for synchronization. Each independent desktop host and standalone extension has a separate timer. To share time with another computer, link its extension to the same host over private HTTPS. The host listens only on loopback. Use a USB cable for a quick Android test or a private HTTPS connection for everyday use.
 
-**Preview 0.6.0.** The desktop builds lack publisher signatures and the Mac archives are not notarized. The Android APK uses a temporary debug certificate. A different build may require uninstalling the previous APK first, which removes its saved connection. Verify downloads against `SHA256SUMS.txt` from the same release.
+**Android 0.6.1 works with desktop and extension 0.6.0.** If the Shorts tab lacked a lock in 0.6.0, update just the Android APK. It now recognizes the extra row inside YouTube’s navigation bar.
+
+The desktop builds lack publisher signatures and the Mac archives are not notarized. The Android APK uses a temporary debug certificate. A different build may require uninstalling the previous APK first, which removes its saved connection. Verify downloads against `SHA256SUMS.txt` from the same release.
 
 ## Quick start
 
@@ -134,7 +136,7 @@ Leave the cable connected for USB sync. Repeat the reverse command after reconne
 
 ### Update or remove Touch Grass!
 
-- **Upgrade** — Stop the old host and run the new Windows installer or replace the portable host. Reload the extension in each browser profile. If you used a separate extension folder, update its files first. [Upgrade Android](android/README.md#upgrade-from-050) and check **Settings → Phone protection**. Update all linked components to 0.6.0 before saving independent blocks.
+- **Upgrade** — Stop the old host and run the new Windows installer or replace the portable host. Reload the extension in each browser profile. If you used a separate extension folder, update its files first. [Upgrade Android](android/README.md#upgrade-from-050) and check **Settings → Phone protection**. Update all linked components to 0.6.0 or later before saving independent blocks.
 - **Uninstall on Windows** — Remove the extension in each browser and choose **Exit** in the tray. Open **Windows Settings → Apps → Installed apps → Touch Grass! → Uninstall**. Setup preserves your data in `%LOCALAPPDATA%\Tempo`. For the portable version, delete the EXE after exiting.
 
 ## Connect without a cable
