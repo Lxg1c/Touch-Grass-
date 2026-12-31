@@ -6,6 +6,15 @@ const host='http://127.0.0.1:38765';
 const proxy='http://127.0.0.1:38766';
 const usb='http://127.0.0.1:38767';
 const sectionParents={shorts:'youtube',reels:'instagram'};
+async function rulesIdle(page) {
+  await page.waitForSelector('#rules[data-save=idle]');
+  assert.equal(await page.getAttribute('#manage','aria-expanded'),'true');
+}
+async function foldRules(page) {
+  await rulesIdle(page);
+  await page.click('#manage');
+  await page.waitForSelector('#manage[aria-expanded=false]');
+}
 async function openRule(page,id) {
   const previous=await page.inputValue('#'+id);
   const parent=sectionParents[id] && await page.inputValue('#'+sectionParents[id]);
@@ -21,6 +30,7 @@ async function chooseRule(page,id,value) {
   await openRule(page,id);
   await page.click('#ruleChoices [data-choice="'+value+'"]');
   await page.locator('#rulePicker').waitFor({state:'hidden'});
+  await rulesIdle(page);
   assert.equal(await page.inputValue('#'+id),value);
 }
 async function checkPair(page,section,appMode,sectionMode) {
@@ -116,6 +126,7 @@ async function checkPair(page,section,appMode,sectionMode) {
     await page.waitForSelector('#manage[aria-expanded=true]');
     assert.equal(await page.isVisible('#home'),true);
     assert.equal(await page.isVisible('#rules'),true);
+    assert.equal(await page.locator('#saveRules').count(),0);
     await checkPair(page,'shorts','all','all');
     await checkPair(page,'reels','all','all');
     await chooseRule(page,'youtube','off');
@@ -134,10 +145,9 @@ async function checkPair(page,section,appMode,sectionMode) {
     await checkPair(page,'shorts','off','all');
     await chooseRule(page,'instagram','off');
     await chooseRule(page,'reels','all');
-    await page.click('#saveRules');
-    await page.getByText('Rules saved',{exact:true}).waitFor();
     assert.deepEqual((await (await send(usb+'/api/state',null,auth)).json()).rules,
       {...defaults,youtube:'shorts',instagram:'reels'});
+    await foldRules(page);
     await page.click('#manage');
     await checkPair(page,'shorts','off','all');
     await checkPair(page,'reels','off','all');
@@ -152,8 +162,7 @@ async function checkPair(page,section,appMode,sectionMode) {
     await checkPair(page,'shorts','off','off');
     await chooseRule(page,'youtube','all');
     await chooseRule(page,'instagram','all');
-    await page.click('#saveRules');
-    await page.waitForSelector('#manage[aria-expanded=false]');
+    await foldRules(page);
     assert.deepEqual((await (await send(proxy+'/api/state',null,auth)).json()).rules,defaults);
     console.log('PASS whole apps, Shorts/Reels settings, Android and remote propagation');
     const phoneRules=async()=> (await (await send(usb+'/api/state',null,auth)).json()).rules;
@@ -161,16 +170,18 @@ async function checkPair(page,section,appMode,sectionMode) {
     await chooseRule(page,'shorts','always');
     await chooseRule(page,'reels','always');
     await page.selectOption('#youtubeTimer','custom');
+    await rulesIdle(page);
     await page.fill('#youtubeMinutes','30');
     await page.locator('#youtubeMinutes').blur();
+    await rulesIdle(page);
+    assert.deepEqual((await phoneRules()).app_limits,{youtube:1800});
     assert.equal(await page.inputValue('#instagramTimer'),'all');
     await page.locator('#toast').waitFor({state:'hidden'});
     await page.mouse.move(1,1);
     await page.locator('#manage').evaluate(el=>el.scrollIntoView({block:'start'}));
     await page.screenshot({path:'docs/rules.png',animations:'disabled',clip:{x:0,y:0,width:980,height:768}});
     await page.selectOption('#youtubeTimer','all');
-    await page.click('#saveRules');
-    await page.waitForSelector('#manage[aria-expanded=false]');
+    await foldRules(page);
     const combined={...defaults,block_shorts:true,block_reels:true};
     assert.deepEqual(await phoneRules(),combined);
     await send(usb+'/api/rules',defaults,auth);
@@ -188,8 +199,7 @@ async function checkPair(page,section,appMode,sectionMode) {
     await chooseRule(page,'tiktok','always');
     assert.match(await page.innerText('#youtubeHint'),/unlimited/);
     assert.match(await page.innerText('#instagramHint'),/breaks/);
-    await page.click('#saveRules');
-    await page.waitForSelector('#manage[aria-expanded=false]');
+    await foldRules(page);
     assert.deepEqual(await phoneRules(),{...combined,youtube:'off',instagram:'always',tiktok:'always'});
     assert.match(await page.innerText('#accessNote'),/YouTube open except Shorts/);
     await page.click('#manage');
@@ -199,8 +209,7 @@ async function checkPair(page,section,appMode,sectionMode) {
     await chooseRule(page,'instagram','off');
     await checkPair(page,'reels','off','always');
     await chooseRule(page,'reels','off');
-    await page.click('#saveRules');
-    await page.waitForSelector('#manage[aria-expanded=false]');
+    await foldRules(page);
     assert.deepEqual(await phoneRules(),{...defaults,youtube:'off',instagram:'off',tiktok:'always'});
     assert.equal(await page.locator('#summary .appAvatar svg').count(),1);
     assert.equal(await page.locator('#summary .tt').count(),1);
@@ -223,9 +232,10 @@ async function checkPair(page,section,appMode,sectionMode) {
       await page.click('#manage');
       await page.fill('#executable',name);
       await page.click('#addApp');
+      await rulesIdle(page);
+      assert.deepEqual((await config()).apps,[name]);
       await page.selectOption('#pcList select','always');
-      await page.click('#saveRules');
-      await page.waitForSelector('#manage[aria-expanded=false]');
+      await foldRules(page);
       assert.deepEqual((await config()).blocked_apps,[name]);
       await send(host+'/api/desktop',{apps:[name]},auth);
       assert.deepEqual((await config()).blocked_apps,[name]);
@@ -234,13 +244,19 @@ async function checkPair(page,section,appMode,sectionMode) {
       await page.waitForSelector('#manage[aria-expanded=true]');
       assert.equal(await page.inputValue('#pcList select'),'always');
       await page.selectOption('#pcList select','custom');
+      await rulesIdle(page);
       await page.fill('#pcList input[type=number]','9');
+      await page.locator('#pcList input[type=number]').blur();
+      await rulesIdle(page);
       await page.selectOption('#youtubeTimer','custom');
+      await rulesIdle(page);
       await page.fill('#youtubeMinutes','30');
-      await page.click('#saveRules');
-      await page.waitForSelector('#manage[aria-expanded=false]');
+      // Leaving focus in the field should still persist the last valid value.
+      await rulesIdle(page);
+      assert.ok(await page.locator('#youtubeMinutes').evaluate(el=>el===document.activeElement));
       assert.deepEqual((await config()).app_limits,{[name]:540});
       assert.deepEqual((await phoneRules()).app_limits,{youtube:1800});
+      await foldRules(page);
       assert.deepEqual((await page.locator('#separateList .timerReading > span').allTextContents()).sort(),['YouTube',name]);
       await page.click('#manage');
       await page.waitForSelector('#manage[aria-expanded=true]');
@@ -249,9 +265,9 @@ async function checkPair(page,section,appMode,sectionMode) {
       assert.equal(await page.inputValue('#pcList select'),'custom');
       assert.equal(await page.inputValue('#pcList input[type=number]'),'9');
       await page.selectOption('#youtubeTimer','all');
+      await rulesIdle(page);
       await page.selectOption('#pcList select','all');
-      await page.click('#saveRules');
-      await page.waitForSelector('#manage[aria-expanded=false]');
+      await foldRules(page);
       assert.deepEqual((await config()).app_limits,{});
       assert.equal((await phoneRules()).app_limits,undefined);
       assert.equal(await page.isVisible('#separateTimers'),false);
@@ -338,8 +354,11 @@ async function checkPair(page,section,appMode,sectionMode) {
       // The upgraded bridge reports one previously authorized group.
       window.browserState={browserGuard:false,browserGuardPartial:true};
       window.browserWrites=[];
-      window.rulesSaved=0;
-      window.savedAndroidRules={youtube:'all',instagram:'reels',tiktok:'all',apps:['dev.test.podcasts','dev.other.phone']};
+      window.resetRules=()=>{
+        window.rulesSaved=0;
+        window.savedAndroidRules={youtube:'all',instagram:'reels',tiktok:'all',apps:['dev.test.podcasts','dev.other.phone']};
+      };
+      window.resetRules();
       window.TempoAndroid={
         status:()=>JSON.stringify({connected:true,deviceId:'android',permission:true,accessibility:true,
           guardRunning:!!window.guard,mediaRunning:true,xiaomi:true,...window.browserState}),
@@ -354,12 +373,19 @@ async function checkPair(page,section,appMode,sectionMode) {
         ]),
         request:(id,method,path,body)=>{
           if(method==='POST' && path==='/api/rules'){
+            if(window.failSave) {
+              queueMicrotask(()=>window.tempoReply(id,503,{}));
+              return;
+            }
             window.rulesSaved++;
             window.savedAndroidRules=JSON.parse(body);
           }
+          const rules=window.savedAndroidRules;
+          const app_timers=Object.fromEntries(Object.entries(rules.app_limits||{}).map(([key,limit_seconds])=>
+            [key,{limit_seconds,used_seconds:0,remaining_seconds:limit_seconds,blocked:false}]));
           queueMicrotask(()=>window.tempoReply(id,200,{
             limit_seconds:60, used_seconds:60, remaining_seconds:0, blocked:true,
-            day:'2026-12-30', now:0, devices:[],rules:window.savedAndroidRules
+            day:'2026-12-30', now:0, devices:[],rules,app_timers
           }));
         }
       };
@@ -379,7 +405,12 @@ async function checkPair(page,section,appMode,sectionMode) {
     assert.equal(await phone.locator('#health').isVisible(),false);
     console.log('PASS stopped Android service detected despite active permission, recovery and translation');
     await phone.setViewportSize({width:320,height:760});
+    const resetPhoneRules=()=>phone.evaluate(()=>{
+      window.resetRules();
+      window.dispatchEvent(new Event('focus'));
+    });
     for (const locale of ['de','es','ru','en']) {
+      await resetPhoneRules();
       await phone.click('#settings');
       await phone.selectOption('#language',locale);
       await phone.click('#close');
@@ -405,7 +436,7 @@ async function checkPair(page,section,appMode,sectionMode) {
         assert.match(await phone.innerText('#instagramHint'),/без лимита/);
         await chooseRule(phone,'youtube','all');
         await checkPair(phone,'shorts','all','always');
-        assert.match(await phone.innerText('#youtubeHint'),/кроме Shorts/);
+        assert.match(await phone.innerText('#youtubeHint'),/Shorts закрыты даже на\sпаузе/);
       }
       if(locale==='en'){
         const viewport=phone.viewportSize();
@@ -424,8 +455,9 @@ async function checkPair(page,section,appMode,sectionMode) {
       assert.equal(await phone.locator('#appList select').inputValue(),'all');
       assert.deepEqual(await phone.locator('#appList select option').evaluateAll(options=>options.map(o=>o.value)),['all','custom','always']);
       assert.ok(await phone.evaluate(()=>document.body.scrollWidth <= window.innerWidth));
-      await phone.click('#manage');
+      await foldRules(phone);
     }
+    await resetPhoneRules();
     await phone.click('#manage');
     assert.deepEqual(await phone.evaluate(()=>window.browserWrites),[]);
     await phone.click('#browserGuard');
@@ -473,42 +505,69 @@ async function checkPair(page,section,appMode,sectionMode) {
     const appRow=name=>phone.locator('#appList .phoneChoice').filter({hasText:name});
     const toggleApp=name=>appRow(name).locator('input[type=checkbox]').press('Space');
     const photoMinutes=appRow('Photos').locator('input[type=number]');
-    const savePhoneRules=async()=>{
-      await phone.locator('#saveRules').press('Enter');
-      await phone.locator('#manage[aria-expanded=false]').waitFor();
+    const savedPhoneRules=async()=>{
+      await rulesIdle(phone);
       return phone.evaluate(()=>window.savedAndroidRules);
     };
-    const legacyChoice=await savePhoneRules();
+    // A failed autosave keeps the edited choice in place until the retry succeeds.
+    await phone.evaluate(()=>{window.failSave=true;});
+    await openRule(phone,'tiktok');
+    await phone.click('#ruleChoices [data-choice=off]');
+    await phone.waitForSelector('#rules[data-save=error]');
+    assert.ok(await phone.isVisible('#ruleSaveError'));
+    assert.equal(await phone.inputValue('#tiktok'),'off');
+    assert.equal(await phone.evaluate(()=>window.savedAndroidRules.tiktok),'all');
+    await phone.evaluate(()=>{window.failSave=false;});
+    await phone.click('#retryRules');
+    const legacyChoice=await savedPhoneRules();
+    assert.equal(await phone.isVisible('#ruleSaveError'),false);
+    assert.equal(legacyChoice.tiktok,'off');
     assert.equal(legacyChoice.youtube,'all');
     assert.equal(legacyChoice.instagram,'reels');
     assert.deepEqual(legacyChoice.apps,['dev.test.podcasts','dev.other.phone']);
     assert.equal('blocked_apps' in legacyChoice,false);
-    await phone.click('#manage');
+    await chooseRule(phone,'tiktok','all');
+    await appRow('Podcasts').locator('select').selectOption('custom');
+    assert.deepEqual((await savedPhoneRules()).app_limits,{'dev.test.podcasts':60});
     await appRow('Podcasts').locator('select').selectOption('always');
+    assert.deepEqual((await savedPhoneRules()).app_limits,{});
     await phone.fill('#filter','photos');
     assert.equal(await appRow('Podcasts').count(),0);
     await toggleApp('Photos');
+    await rulesIdle(phone);
     assert.equal(await appRow('Photos').locator('select').inputValue(),'all');
     await appRow('Photos').locator('select').selectOption('custom');
+    await rulesIdle(phone);
+    const beforeInvalid=await phone.evaluate(()=>window.rulesSaved);
+    await photoMinutes.fill('0');
+    await phone.waitForSelector('#rules[data-save=invalid]');
+    assert.equal(await phone.evaluate(()=>window.rulesSaved),beforeInvalid);
     await photoMinutes.fill('12');
+    assert.equal(await phone.getAttribute('#rules','data-save'),'pending');
+    await photoMinutes.blur();
+    await rulesIdle(phone);
     await phone.fill('#filter','');
     assert.equal(await appRow('Podcasts').locator('select').inputValue(),'always');
     assert.equal(await photoMinutes.inputValue(),'12');
-    const mixed=await savePhoneRules();
+    const mixed=await savedPhoneRules();
     assert.deepEqual(mixed.apps,['dev.other.phone','dev.test.photos']);
     assert.deepEqual(mixed.blocked_apps,['dev.test.podcasts']);
     assert.deepEqual(mixed.app_limits,{'dev.test.photos':720});
+    assert.equal(await phone.innerText('#separateList .timerReading > span'),'Photos');
+    await foldRules(phone);
     await phone.click('#manage');
     assert.equal(await appRow('Podcasts').locator('select').inputValue(),'always');
     assert.equal(await appRow('Photos').locator('select').inputValue(),'custom');
     assert.equal(await photoMinutes.inputValue(),'12');
     await appRow('Podcasts').locator('select').selectOption('all');
+    await rulesIdle(phone);
     await toggleApp('Photos');
     assert.equal(await appRow('Photos').locator('select').count(),0);
-    const cleared=await savePhoneRules();
+    const cleared=await savedPhoneRules();
     assert.deepEqual(cleared.apps,['dev.other.phone','dev.test.podcasts']);
     assert.deepEqual(cleared.blocked_apps,[]);
     assert.deepEqual(cleared.app_limits,{});
+    await foldRules(phone);
     // Keep 63 long package names belonging to other phones. One local block fits.
     await phone.evaluate(()=>{
       window.savedAndroidRules.apps=Array.from({length:63},(_,i)=>'dev.other.app'+i+'.'+'a'.repeat(85));
@@ -517,16 +576,19 @@ async function checkPair(page,section,appMode,sectionMode) {
     await phone.locator('#summary').filter({hasText:'+63'}).waitFor();
     await phone.click('#manage');
     await toggleApp('Photos');
+    await rulesIdle(phone);
     await appRow('Photos').locator('select').selectOption('always');
-    await toggleApp('Podcasts');
+    await rulesIdle(phone);
     const beforeOverflow=await phone.evaluate(()=>window.rulesSaved);
-    await phone.locator('#saveRules').press('Enter');
-    await phone.locator('#toast').filter({hasText:'Too many apps'}).waitFor();
-    assert.equal(await phone.evaluate(()=>window.rulesSaved),beforeOverflow);
     await toggleApp('Podcasts');
-    const fullSelection=await savePhoneRules();
+    await phone.locator('#toast').filter({hasText:'Too many apps'}).waitFor();
+    assert.equal(await appRow('Podcasts').locator('input[type=checkbox]').isChecked(),false);
+    assert.equal(await appRow('Photos').locator('select').inputValue(),'always');
+    const fullSelection=await savedPhoneRules();
+    assert.equal(await phone.evaluate(()=>window.rulesSaved),beforeOverflow);
     assert.equal(fullSelection.apps.length,63);
     assert.deepEqual(fullSelection.blocked_apps,['dev.test.photos']);
+    await foldRules(phone);
     console.log('PASS per-app Android timers, permanent blocks, filtering and clearing with other phones preserved');
     await phone.evaluate(()=>{
       window.appRequests=[];

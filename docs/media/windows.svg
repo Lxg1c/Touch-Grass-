@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="252" height="72" viewBox="0 0 252 72" role="img" aria-label="Windows — x64 · Setup ZIP">
+  <defs>
+    <linearGradient id="windows-surface" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#1b3127"/>
+      <stop offset=".62" stop-color="#14241e"/>
+      <stop offset="1" stop-color="#12201b"/>
+    </linearGradient>
+  </defs>
+  <rect x=".5" y=".5" width="251" height="71" rx="17" fill="url(#windows-surface)" stroke="#375141"/>
+  <path fill="#adf58d" d="M20 22h13v13H20zm15 0h13v13H35zM20 37h13v13H20zm15 0h13v13H35z"/>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <text x="64" y="33" fill="#ffffff" font-size="19" font-weight="600">Windows</text>
+    <text x="64" y="52" fill="#c7d3cc" font-size="13">x64 · Setup ZIP</text>
+  </g>
+  <path d="M222 26v14m-5.5-5.5L222 40l5.5-5.5M213 40v3a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-3" fill="none" stroke="#adf58d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

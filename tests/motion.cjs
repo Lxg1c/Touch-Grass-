@@ -13,7 +13,10 @@ function fixture({phone,nativeReduction}) {
   function reply(path,body) {
     if(path==='/api/bootstrap')return {token:'fixture'};
     if(path==='/api/desktop')return {sites:false,available:true,os:'windows',apps:[]};
-    if(path==='/api/pause'){
+    if(path==='/api/rules'){
+      state.rules=JSON.parse(body);
+      window.savedRules=state.rules;
+    }else if(path==='/api/pause'){
       const {minutes}=JSON.parse(body);
       state.paused_until=minutes?state.now+minutes*60:null;
       state.blocked=phone && !minutes;
@@ -127,10 +130,14 @@ async function exercise(browser,phone,reducedMotion,nativeReduction=false){
     await visible('#rulePicker');
     await measure('select',()=>press('#ruleChoices [data-choice=off]'));
     await hidden('#rulePicker');
+    await visible('#rules[data-save=idle]');
     await measure('shortsPicker',()=>press('#shortsPicker'));
     await visible('#rulePicker');
     await measure('blockShorts',()=>press('#ruleChoices [data-choice=always]'));
     await hidden('#rulePicker');
+    await visible('#rules[data-save=idle]');
+    assert.equal(await page.evaluate(()=>window.savedRules.youtube),'off');
+    assert.equal(await page.evaluate(()=>window.savedRules.block_shorts),true);
     await measure('rapidPicker',async()=>{
       await burst('#instagramPicker');
       await back();
@@ -144,6 +151,7 @@ async function exercise(browser,phone,reducedMotion,nativeReduction=false){
     await measure('rapidRules',()=>burst('#manage','#manage','#manage'));
     await visible('#rules');
     assert.equal(await page.getAttribute('#manage','aria-expanded'),'true');
+    assert.equal(await page.inputValue('#shorts'),'always');
     await measure('interrupt',()=>burst('#manage','#settings','#close'));
     await visible('#home');
     await hidden('#panel');

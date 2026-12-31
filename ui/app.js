@@ -51,7 +51,7 @@ const labels = {
   mixedHint:["{section} always blocked. Everything else uses the timer.","{section} всегда закрыты. Остальное по общему таймеру.","{section} siempre bloqueados. El resto usa el temporizador.","{section} immer gesperrt. Der Rest nutzt den Timer."],
   wholeClosed:["The whole service is blocked now.","Сейчас закрыто всё приложение.","Ahora toda la app está bloqueada.","Die ganze App ist jetzt gesperrt."],
   sectionClosed:["Only {section} is blocked now. Everything else is unlimited.","Сейчас закрыты только {section}. Остальное без лимита.","Solo {section} está bloqueado. El resto sin límite.","Jetzt sind nur {section} gesperrt. Der Rest bleibt frei."],
-  closedMixed:["All blocked now. A break unlocks everything except {section}.","Сейчас закрыто всё. На паузе откроется всё, кроме {section}.","Todo bloqueado. Una pausa permite todo salvo {section}.","Alles gesperrt. Eine Pause gibt alles außer {section} frei."],
+  closedMixed:["Time’s up. {section} stays blocked during breaks.","Лимит исчерпан. {section} закрыты даже на паузе.","Se acabó el tiempo. {section} sigue bloqueado en las pausas.","Zeit vorbei. {section} bleibt auch in Pausen gesperrt."],
   pauseOnly:["Available only during a break.","Доступно только во время паузы.","Disponible solo en las pausas.","Nur während einer Pause verfügbar."],
   pauseExcept:["Only available on breaks. {section} stays blocked.","Доступно только на паузе. {section} всегда закрыты.","Solo en las pausas. {section} sigue bloqueado.","Nur in Pausen verfügbar. {section} bleiben gesperrt."],
   pauseSection:["{section} only available on breaks. Everything else is unlimited.","{section} доступны только на паузе. Остальное без лимита.","{section} solo en las pausas. El resto sin límite.","{section} nur in Pausen verfügbar. Der Rest bleibt frei."],
@@ -73,8 +73,8 @@ const labels = {
   macHelp:["Enter a macOS bundle ID. Blocked apps are hidden.","Введите идентификатор приложения macOS. При блокировке окно скроется.","Introduce el identificador de macOS. Las apps bloqueadas se ocultan.","Gib eine macOS-Bundle-ID ein. Gesperrte Apps werden ausgeblendet."],
   badApp:["Check the name. System tools cannot be added.","Проверьте имя. Системные приложения добавить нельзя.","Comprueba el nombre. No se admiten apps del sistema.","Prüfe den Namen. System-Apps sind ausgeschlossen."],
   browse:["Choose an EXE…","Выбрать EXE…","Elegir un EXE…","EXE auswählen…"],
-  saveRules:["Save rules","Сохранить правила","Guardar reglas","Regeln speichern"],
-  savedRules:["Rules saved","Правила сохранены","Reglas guardadas","Regeln gespeichert"],
+  notSaved:["Changes not saved","Изменения не сохранены","Cambios sin guardar","Änderungen nicht gespeichert"],
+  retry:["Retry","Повторить","Reintentar","Erneut versuchen"],
   setupAndroid:["Phone protection","Защита телефона","Protección del móvil","Schutz auf dem Handy"],
   noRules:["No apps selected","Ничего не выбрано","Ninguna app elegida","Keine Apps gewählt"],
   maxApps:["Too many apps. Remove some and try again.","Слишком много приложений. Уберите несколько из списка.","Hay demasiadas apps. Quita algunas.","Zu viele Apps. Entferne einige."],
@@ -332,6 +332,7 @@ function show(next='') {
   if (info && !info.connected && next==='') next='pairing';
   const previous=page, drawer=$('rulesDrawer'), panel=$('panel');
   const wasOpen=page==='rules', expanded=next==='rules';
+  if(wasOpen && !expanded)flushRules();
   page=next;
   motion.stopScroll();
   if(!expanded)rulesRequest++;
@@ -484,7 +485,7 @@ async function request(path,body) {
       if(!init.ok) throw Error();
       key=(await init.json()).token;
     }
-    const res=await fetch('/api/'+path,{method,headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
+    const res=await fetch('/api/'+path,{method,keepalive:!!body,headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
       body:body && JSON.stringify(body),redirect:'error',cache:'no-store'});
     code=res.status;
     if(res.ok) data=await res.json();
@@ -635,7 +636,7 @@ function renderLocalApps() {
     remove.type='button';
     remove.textContent='×';
     remove.ariaLabel=t('remove')+' '+name;
-    remove.onclick=()=>{selectedPc.delete(name);selectedBlockedPc.delete(name);renderLocalApps();};
+    remove.onclick=()=>{selectedPc.delete(name);selectedBlockedPc.delete(name);pcDraft.delete(name);renderLocalApps();queueRule('desktop');};
     item.append(label,policy,remove);
     return item;
   }));
@@ -646,9 +647,11 @@ function addProgram(){
   if((desktopConfig.os==='windows' && !name.endsWith('.exe')) || !name.includes('.')){
     toast(t('badApp'));return;
   }
+  if(selectedPc.size>=64 && !selectedPc.has(name))return toast(t('maxApps'));
   selectedPc.add(name);
   $('executable').value='';
   renderLocalApps();
+  queueRule('desktop');
 }
 function renderPhoneChoices(){
   const term=$('filter').value.toLowerCase();
@@ -670,12 +673,15 @@ function renderPhoneChoices(){
     if(box.checked)showMode();
     box.onchange=()=>{
       if(box.checked){
+        if(selectedPhone.size>=64){box.checked=false;toast(t('maxApps'));return;}
         selectedPhone.set(app.id,'all');
         showMode();
       } else {
         selectedPhone.delete(app.id);
+        limitDraft.delete(app.id);
         row.querySelector('.extraMode')?.remove();
       }
+      queueRule('phone');
     };
     return row;
   }));
@@ -807,6 +813,7 @@ $('ruleChoices').onkeydown=e=>{
 // The timer selector never changes the app's access mode. Its draft survives
 // Android filtering and is submitted only for rules that can spend time.
 function timerControl(id,name,draft,policy=false,change=()=>{}){
+  const scope=policy?(draft===pcDraft?'desktop':'phone'):id;
   const line=document.createElement('div'), mode=document.createElement('select');
   const minutes=document.createElement('input'), unit=document.createElement('span');
   line.className=policy?'extraMode':'timeMode';
@@ -835,7 +842,10 @@ function timerControl(id,name,draft,policy=false,change=()=>{}){
   const entry=document.createElement('span');
   entry.className='timerInput';
   entry.append(minutes,unit);
-  line.append(mode,entry);
+  const dropdown=document.createElement('span');
+  dropdown.className='timerSelect';
+  dropdown.append(mode);
+  line.append(dropdown,entry);
   line.resetMode=blocked=>{
     mode.setAttribute('aria-label',name+' · '+t(policy?'phoneMode':'timeSource'));
     minutes.setAttribute('aria-label',name+' · '+t('minutes'));
@@ -850,8 +860,21 @@ function timerControl(id,name,draft,policy=false,change=()=>{}){
     entry.hidden=minutes.disabled=!custom;
     change(mode.value);
     if(custom)motion.appear(entry,4);
+    queueRule(scope);
   };
-  minutes.oninput=()=>{draft.set(id,Number(minutes.value));if(!policy)renderRuleHints();};
+  minutes.oninput=()=>{
+    if(!minutes.validity.valid){setSaveStatus('invalid');return;}
+    draft.set(id,minutes.valueAsNumber);
+    if(!policy)renderRuleHints();
+    queueRule(scope,500);
+  };
+  minutes.onblur=()=>{
+    if(!minutes.validity.valid){
+      minutes.value=draft.get(id)??Math.ceil(state.limit_seconds/60);
+      toast(t('invalidMinutes'));
+    }
+    flushRules();
+  };
   return line;
 }
 for(const [id,name] of Object.entries(services)){
@@ -872,6 +895,7 @@ for(const [id,name] of Object.entries(services)){
       if(field!==id)sectionDraft.set(id,select.value);
       updateService(id,true);
       renderRuleHints();
+      queueRule(id);
     };
     if(typeof rulePicker.showModal!=='function')continue;
     const trigger=$('ruleTrigger').content.firstElementChild.cloneNode(true);
@@ -890,6 +914,11 @@ for(const [id,name] of Object.entries(services)){
 }
 async function openRules(){
   if(!state?.rules) return;
+  if(ruleWriter || unsaved.size){
+    show('rules');
+    flushRules();
+    return;
+  }
   const requestId=++rulesRequest;
   const rules=state.rules;
   limitDraft.clear();
@@ -978,46 +1007,105 @@ $('pickFile').onchange=e=>{
 };
 $('addApp').onclick=addProgram;
 $('executable').onkeydown=e=>{ if(e.key==='Enter'){e.preventDefault();addProgram();} };
-$('rules').onsubmit=async e=>{
-  e.preventDefault();
-  const rules={apps:state.rules.apps};
-  let blocked=state.rules.blocked_apps;
-  if(android && (android.requestLaunchableApps || android.launchableApps)) {
+// Store only the parts touched by this editor. An edit on the phone must
+// not resend a stale snapshot of every site or every desktop program.
+const unsaved=new Map(), checks=new Map();
+let writeDelay,ruleWriter=false,ruleEpoch=0;
+function setSaveStatus(status){
+  $('rules').dataset.save=status;
+  $('ruleSaveError').hidden=status!=='error';
+}
+function queueRule(scope,delay=0){
+  unsaved.set(scope,Symbol());
+  clearTimeout(writeDelay);
+  setSaveStatus('pending');
+  if(delay)writeDelay=setTimeout(flushRules,delay);
+  else flushRules();
+}
+function sharedRules(changes){
+  const rules={...state.rules}, limits={...rules.app_limits};
+  if(changes.has('phone')){
+    const blocked=[];
+    for(const id of rules.apps)delete limits[id];
     rules.apps=[];
-    blocked=[];
-    for(const [id,mode] of selectedPhone)(mode==='always'?blocked:rules.apps).push(id);
+    for(const [id,mode] of selectedPhone){
+      if(mode==='always')blocked.push(id);
+      else{
+        rules.apps.push(id);
+        if(limitDraft.has(id))limits[id]=limitDraft.get(id)*60;
+      }
+    }
+    if(blocked.length || rules.blocked_apps)rules.blocked_apps=blocked;
   }
-  // Old hosts reject unknown keys. Send an explicit empty list when clearing saved blocks.
-  if(blocked?.length || state.rules.blocked_apps)rules.blocked_apps=blocked;
-  const limits={};
   for(const id of Object.keys(services)){
+    if(!changes.has(id))continue;
     writeChoice(id,rules);
+    delete limits[id];
     if(!timerFields.get(id).hidden && limitDraft.has(id))limits[id]=limitDraft.get(id)*60;
   }
-  for(const id of rules.apps)if(limitDraft.has(id))limits[id]=limitDraft.get(id)*60;
-  if(Object.keys(limits).length || state.rules.app_limits)rules.app_limits=limits;
-  const valid=seconds=>Number.isInteger(seconds/60) && seconds>=60 && seconds<=86400;
-  if(!Object.values(limits).every(valid))return toast(t('invalidMinutes'));
-  if(rules.apps.length+(blocked?.length||0)>64 || new TextEncoder().encode(JSON.stringify(rules)).length>32768 || selectedPc.size>64) return toast(t('maxApps'));
-  if(!android && desktopConfig) {
-    if($('executable').value.trim()) {addProgram();if($('executable').value.trim())return;}
-    const apps=[...selectedPc].filter(name=>!selectedBlockedPc.has(name)).sort();
-    const blocked_apps=[...selectedBlockedPc].sort();
-    if(selectedPc.size>64)return toast(t('maxApps'));
-    const app_limits=Object.fromEntries(apps.filter(id=>pcDraft.has(id)).map(id=>[id,pcDraft.get(id)*60]));
-    if(!Object.values(app_limits).every(valid))return toast(t('invalidMinutes'));
-    if(JSON.stringify(apps)!==JSON.stringify(desktopConfig.apps) ||
-       JSON.stringify(blocked_apps)!==JSON.stringify(desktopConfig.blocked_apps||[]) ||
-       JSON.stringify(app_limits)!==JSON.stringify(desktopConfig.app_limits||{})){
-      try {
-        await request('desktop',{apps,blocked_apps,app_limits});
-        desktopConfig=await request('desktop');
+  // An empty map explicitly clears a previous custom timer on newer hosts.
+  if(Object.keys(limits).length || rules.app_limits)rules.app_limits=limits;
+  return rules;
+}
+function desktopRules(){
+  const apps=[...selectedPc].filter(name=>!selectedBlockedPc.has(name)).sort();
+  const blocked_apps=[...selectedBlockedPc].sort();
+  const app_limits=Object.fromEntries(apps.filter(id=>pcDraft.has(id)).map(id=>[id,pcDraft.get(id)*60]));
+  return {apps,blocked_apps,app_limits};
+}
+function markSaved(id){
+  if(!services[id] || page!=='rules')return;
+  const card=$(id+'Title').parentElement;
+  card.classList.add('saved');
+  clearTimeout(checks.get(id));
+  checks.set(id,setTimeout(()=>card.classList.remove('saved'),900));
+}
+async function flushRules(){
+  clearTimeout(writeDelay);
+  writeDelay=undefined;
+  if(ruleWriter)return;
+  const epoch=ruleEpoch;
+  ruleWriter=true;
+  let failed=false;
+  try{
+    // One writer, with a new revision for each change. A late reply cannot
+    // clear a second edit to the same field.
+    while(unsaved.size && !writeDelay && epoch===ruleEpoch){
+      const local=unsaved.has('desktop');
+      const changes=new Map([...unsaved].filter(([key])=>(key==='desktop')===local));
+      const body=local?desktopRules():sharedRules(changes);
+      try{
+        const result=await request(local?'desktop':'rules',body);
+        if(epoch!==ruleEpoch)return;
+        if(local){
+          const config=await request('desktop');
+          if(epoch!==ruleEpoch)return;
+          desktopConfig=config;
+        }
+        ++latest;
+        render(result);
+      }catch{
+        if(epoch===ruleEpoch)failed=true;
+        break;
       }
-      catch {toast(t('badApp'));return;}
+      for(const [id,revision] of changes){
+        if(unsaved.get(id)!==revision)continue;
+        unsaved.delete(id);
+        markSaved(id);
+      }
+    }
+  }finally{
+    ruleWriter=false;
+    if(epoch===ruleEpoch){
+      const invalid=$('rules').querySelector('.timerInput input:invalid');
+      setSaveStatus(failed?'error':invalid?'invalid':unsaved.size?'pending':'idle');
     }
   }
-  if(await refresh('rules',rules)){show();toast(t('savedRules'));}
-};
+}
+$('retryRules').onclick=()=>{setSaveStatus('pending');flushRules();};
+$('rules').onsubmit=e=>{e.preventDefault();flushRules();};
+window.addEventListener('pagehide',flushRules);
+document.addEventListener('visibilitychange',()=>{if(document.hidden && writeDelay)flushRules();});
 $('timed').onclick=()=>setMode(false);
 $('always').onclick=()=>setMode(true);
 $('edit').onclick=()=>{ if(state) show('limits'); };
@@ -1075,6 +1163,10 @@ $('usb').onclick=async()=>{
 };
 $('login').onsubmit=e=>{ e.preventDefault();save($('origin').value.trim(),$('token').value.trim()); };
 $('disconnect').onclick=()=>{
+  ++ruleEpoch;
+  unsaved.clear();
+  clearTimeout(writeDelay);
+  setSaveStatus('idle');
   android.disconnect();
   ++latest;
   state=null;

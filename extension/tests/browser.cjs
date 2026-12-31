@@ -71,13 +71,53 @@ async function testOptionsMotion(options) {
   console.log('PASS rapid disclosure and sync reversals, live reduced-motion preference');
 }
 
+const savedSettings = options => options.waitForSelector('#saved[data-state=saved]');
+
+async function testAutosave(options) {
+  assert.equal(await options.locator('#save').count(), 0);
+  await options.evaluate(() => {
+    window.recordedLimits = [];
+    chrome.storage.onChanged.addListener(changes => {
+      if (changes.profileBudget) recordedLimits.push(changes.profileBudget.newValue.limit);
+    });
+  });
+  for (const value of ['1', '14', '1440']) await options.fill('#minutes', value);
+  await savedSettings(options);
+  assert.deepEqual(await options.evaluate(() => recordedLimits), [86400]);
+  for (const value of ['0', '1441', '1.5', '']) {
+    await options.fill('#minutes', value);
+    assert(await options.isVisible('#minutesError'));
+  }
+  await options.waitForTimeout(500);
+  assert.deepEqual(await options.evaluate(() => recordedLimits), [86400]);
+  await options.fill('#minutes', '60');
+  await options.press('#minutes', 'Enter');
+  await savedSettings(options);
+  assert(!await options.isVisible('#minutesError'));
+  assert.deepEqual(await options.evaluate(() => recordedLimits), [86400, 3600]);
+  // Fail one options-page write in this isolated profile, then retry normally.
+  await options.evaluate(() => {
+    const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+    chrome.runtime.sendMessage = message => {
+      if (message.action !== 'save') return send(message);
+      chrome.runtime.sendMessage = send;
+      return Promise.resolve({ ok: false, error: 'network' });
+    };
+  });
+  await options.click('#always');
+  await options.waitForSelector('#retrySave');
+  assert.equal(await options.getAttribute('#timer', 'data-state'), 'active');
+  await options.click('#retrySave');
+  await options.waitForSelector('#timer[data-state=infinite]');
+  assert(!await options.isVisible('#saveError'));
+  await options.click('#timed');
+  await options.waitForSelector('#timer[data-state=active]');
+  console.log('PASS immediate autosave, numeric debounce and validation, failed save and retry');
+}
+
 async function testStandalone(context, options) {
   const state = () => options.evaluate(async () =>
     (await chrome.runtime.sendMessage({ type: 'profile', action: 'read' })).state);
-  const save = async () => {
-    await options.click('#save');
-    await options.locator('#saved').filter({ hasText: 'Saved' }).waitFor();
-  };
   await options.getByText('This browser', { exact: true }).waitFor();
   await options.getByText('1:00:00', { exact: true }).waitFor();
   await options.setViewportSize({ width: 1240, height: 840 });
@@ -85,6 +125,7 @@ async function testStandalone(context, options) {
   assert(await options.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
   await options.setViewportSize({ width: 320, height: 720 });
   await testOptionsMotion(options);
+  await testAutosave(options);
   assert(!await options.isVisible('#youtube'));
   assert.equal(await options.locator('#activeSites [data-site]:visible').count(), 3);
   await options.focus('#siteRules summary');
@@ -119,7 +160,7 @@ async function testStandalone(context, options) {
   await options.selectOption('#instagram', 'off');
   await options.selectOption('#reels', 'all');
   await options.selectOption('#tiktok', 'off');
-  await save();
+  await savedSettings(options);
   await options.reload();
   await options.getByText('02:00', { exact: true }).waitFor();
   assert.deepEqual(await options.locator('#activeSites [data-site]:visible').evaluateAll(nodes =>
@@ -164,7 +205,7 @@ async function testStandalone(context, options) {
   await options.fill('#minutes', '2');
   await options.click('#always');
   assert.equal(await options.innerText('#youtubeHint'), '∞ mode is on. Only Shorts are blocked.');
-  await save();
+  await savedSettings(options);
   await options.locator('#budget').filter({ hasText: '∞' }).waitFor();
   await page.waitForSelector('dialog[aria-label="∞ · Always blocked"]');
   await page.close();
@@ -178,10 +219,6 @@ async function testStandalone(context, options) {
 }
 
 async function testStandaloneCombined(context, options) {
-  const save = async () => {
-    await options.click('#save');
-    await options.locator('#saved').filter({ hasText: 'Saved' }).waitFor();
-  };
   await options.click('#timed');
   assert.equal(await options.locator('.services input[type=checkbox]').count(), 0);
   for (const [site, section] of [['youtube', 'shorts'], ['instagram', 'reels']]) {
@@ -209,7 +246,7 @@ async function testStandaloneCombined(context, options) {
     await options.selectOption('#' + section, 'always');
     await options.selectOption('#' + site, 'always');
   }
-  await save();
+  await savedSettings(options);
   await options.reload();
   await options.getByText('01:57', { exact: true }).waitFor();
   await options.click('#siteRules summary');
@@ -222,7 +259,7 @@ async function testStandaloneCombined(context, options) {
   await options.click('#always');
   assert((await options.innerText('#instagramHint')).includes('except Reels'));
   await options.click('#timed');
-  await save();
+  await savedSettings(options);
   await options.reload();
   await options.getByText('01:57', { exact: true }).waitFor();
   await options.click('#siteRules summary');
@@ -237,7 +274,7 @@ async function testStandaloneCombined(context, options) {
   await options.selectOption('#youtube', 'off');
   await options.selectOption('#instagram', 'off');
   await options.selectOption('#tiktok', 'always');
-  await save();
+  await savedSettings(options);
   await options.reload();
   await options.locator('#budget').filter({ hasText: '01:57' }).waitFor();
   await options.click('#siteRules summary');
@@ -285,7 +322,7 @@ async function testStandaloneCombined(context, options) {
   await options.selectOption('#reels', 'all');
   await options.selectOption('#tiktok', 'off');
   await options.click('#always');
-  await save();
+  await savedSettings(options);
   assert.deepEqual(calls, [], 'Standalone blocks must not contact a host');
   console.log('PASS local independent section and site locks stay active during breaks without spending time');
 }
@@ -295,13 +332,16 @@ async function testLocalTimers(context, options) {
     (await chrome.runtime.sendMessage({ type: 'profile', ...message })).state, message);
   const initial = await command({ action: 'read' });
   await options.selectOption('#youtubeTime', 'custom');
+  await savedSettings(options);
+  const before = await command({ action: 'read' });
   await options.fill('#youtubeMinutes', '0');
-  await options.click('#siteRules summary');
-  await options.click('#save');
+  await options.waitForSelector('#youtubeMinutesError');
   assert(await options.isVisible('#youtubeMinutes'));
   assert(!await options.evaluate(() => document.querySelector('#youtubeMinutes').validity.valid));
+  await options.waitForTimeout(500);
+  assert.deepEqual((await command({ action: 'read' })).rules, before.rules);
   await options.fill('#youtubeMinutes', '7');
-  await options.click('#save');
+  await savedSettings(options);
   await options.locator('#youtubeBalance').filter({ hasText: '07:00 / 7 min' }).waitFor();
   await options.reload();
   await options.waitForSelector('#youtubeBalance');

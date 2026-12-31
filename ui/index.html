@@ -135,7 +135,7 @@
         </div>
         <button type="submit" class="accent full" data-t="save"></button>
       </form>
-      <form id="rules" hidden>
+      <form id="rules" data-save="idle" hidden>
         <div class="services">
         <p id="ruleBudget" aria-live="polite"></p>
         <section class="rule" aria-labelledby="youtubeTitle">
@@ -182,7 +182,6 @@
           <small id="appsPending" role="status" hidden></small>
           <div id="appList"></div>
         </div>
-        <button type="submit" class="full accent" id="saveRules" data-t="saveRules"></button>
       </form>
       <div id="prefs" hidden>
         <label for="language" data-t="language"></label>
@@ -242,6 +241,10 @@
       </div>
     </section>
     <output id="toast" role="status" hidden></output>
+    <div id="ruleSaveError" role="alert" hidden>
+      <span data-t="notSaved"></span>
+      <button id="retryRules" type="button" data-t="retry"></button>
+    </div>
   </main>
   <template id="ruleTrigger">
     <button class="ruleTrigger" type="button" aria-haspopup="dialog" aria-controls="rulePicker">

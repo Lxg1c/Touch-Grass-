@@ -62,7 +62,10 @@
         </button>
       </section>
       <section id="local" aria-labelledby="websites" hidden>
-        <div class="row"><h2 id="websites" data-text="websites">Website limits</h2></div>
+        <div class="row">
+          <h2 id="websites" data-text="websites">Website limits</h2>
+          <output id="saved" role="status"></output>
+        </div>
         <p data-text="standalone">The timer runs in this browser profile, even offline. Sync is optional.</p>
         <div id="mode">
           <button type="button" id="timed" aria-pressed="true" data-text="timed">Daily timer</button>
@@ -182,9 +185,9 @@
             </fieldset>
           </div>
         </details>
-        <div class="save-row">
-          <button id="save" type="button" data-text="save">Save limits</button>
-          <output id="saved" role="status"></output>
+        <div id="saveError" hidden>
+          <span role="alert" data-text="saveError">Changes could not be saved.</span>
+          <button id="retrySave" type="button" class="secondary" data-text="retry">Retry</button>
         </div>
       </section>
       <section class="connection" id="connection" aria-labelledby="manual" hidden>

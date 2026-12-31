@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="252" height="72" viewBox="0 0 252 72" role="img" aria-label="Android — 8+ · APK">
+  <defs>
+    <linearGradient id="android-surface" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#1b3127"/>
+      <stop offset=".62" stop-color="#14241e"/>
+      <stop offset="1" stop-color="#12201b"/>
+    </linearGradient>
+  </defs>
+  <rect x=".5" y=".5" width="251" height="71" rx="17" fill="url(#android-surface)" stroke="#375141"/>
+  <g fill="#adf58d">
+    <path d="M16 45c.5-9.3 8-16.5 18-16.5S51.5 35.7 52 45Z"/>
+    <path d="m22.5 24 4 7m19-7-4 7" fill="none" stroke="#adf58d" stroke-width="2.1" stroke-linecap="round"/>
+    <g fill="#172a22">
+      <circle cx="26" cy="38" r="1.7"/>
+      <circle cx="42" cy="38" r="1.7"/>
+    </g>
+  </g>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <text x="64" y="33" fill="#ffffff" font-size="19" font-weight="600">Android</text>
+    <text x="64" y="52" fill="#c7d3cc" font-size="13">8+ · APK</text>
+  </g>
+  <path d="M222 26v14m-5.5-5.5L222 40l5.5-5.5M213 40v3a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-3" fill="none" stroke="#adf58d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,16 +1,18 @@
 # Touch Grass! for Android
 
+[English guide](../docs/guide.md) · [Русский](../docs/guide.ru.md)
+
 The Android companion uses the same dashboard as the desktop host. Two optional services check foreground apps and background YouTube playback. The Rust host manages daily budgets, app rules, resets and temporary breaks. Open **Settings → Phone protection** to check whether each service is running. Choose English, Russian, Spanish or German under **Settings → Language**.
 
-**New in 0.6.8** — Choose separate settings for the app and its short videos. Give an app a custom daily budget or keep it on the shared timer. Existing rules keep their effect when you upgrade.
+**New in 0.6.9** — App and website rules now save automatically. Switching modes takes effect immediately. Custom minutes apply after a short pause in typing. For the shared daily limit, tap **Save limit**. Existing rules keep their effect when you upgrade.
 
 Expand **Apps & sites** and tap a service to see its modes. YouTube, Instagram and TikTok controls appear while the installed app list loads in the background. The circular icons show apps with active rules. A single [browser switch](#browser-rules-on-this-phone) controls site checks on this phone. Upgrading preserves your previous browser permissions.
 
-Selected app icons are read on this phone and stay local. Tap the calendar above the timer for the [source of the annual estimate](../README.md#about-the-30-days-figure). Tapping the source link opens the report in your browser.
+Selected app icons are read on this phone and stay local. Tap the calendar above the timer for the [source of the annual estimate](../docs/guide.md#about-the-30-days-figure). Tapping the source link opens the report in your browser.
 
 ## Upgrade from 0.5.0
 
-Version 0.5.0 could mistake a floating YouTube picture-in-picture (PiP) player for the foreground app and repeatedly send you Home while you tried to use another app. **If this is happening, close the floating video first.** Tap the player and use its close button. If necessary, set both **App** and **Shorts** to **No limit** under YouTube on the updated computer and select **Save rules**, or turn off **Touch Grass! · App limits** in Android Accessibility settings.
+Version 0.5.0 could mistake a floating YouTube picture-in-picture (PiP) player for the foreground app and repeatedly send you Home while you tried to use another app. **If this is happening, close the floating video first.** Tap the player and use its close button. If necessary, set both **App** and **Shorts** to **No limit** under YouTube on the updated computer, or turn off **Touch Grass! · App limits** in Android Accessibility settings.
 
 1. Update the desktop host and any linked extensions. Download the matching Android APK from [Releases](https://github.com/Lxg1c/Touch-Grass-/releases).
 2. Install the APK over the old version to keep your connection. If this computer already has USB debugging access, you can run `adb install -r TouchGrass-Android-debug.apk` even if you cannot keep the dashboard open. If Android rejects a different signing key, uninstalling the old build removes the saved pairing. Pair again after installing.
@@ -32,7 +34,7 @@ Touch Grass! [checks the window before navigating](#window-checks-and-picture-in
    ```
 
 4. On the trusted computer, select **+ → Start USB pairing**. Within 90 seconds, tap **Pair via USB** on the phone. The host token grants access to the shared budget. Never paste it into a public chat or issue.
-5. In the phone dashboard, choose **Apps & sites** to select apps and feeds, then tap **Save rules**. Open **Settings → Phone protection** to enable the features you need. Each permission is optional and can be revoked at any time.
+5. In the phone dashboard, choose **Apps & sites** to select apps and feeds. Changes save automatically. Open **Settings → Phone protection** to enable the features you need. Each permission is optional and can be revoked at any time.
 6. With time remaining, open a full-size app set to **Daily timer**, return to the dashboard and check the usage counter.
 
 USB forwarding works while connected. Repeat `adb reverse` after reconnecting. Remove the mapping with `adb reverse --remove tcp:38765`. To use the phone away from the computer, pair with your own trusted, reachable HTTPS origin and token. Redirections and cleartext LAN endpoints are rejected.
@@ -49,23 +51,23 @@ Open **Apps & sites**. YouTube has two controls, **App** for regular videos, You
 | **Daily timer** | **Daily timer** or **Block** | The timer covers the whole app. You can keep short videos blocked even during breaks. |
 | **Block** | Disabled | The whole app stays blocked until you change the rule, including during breaks. |
 
-When either field uses **Daily timer**, choose **Shared** to use the common budget or **Custom** to give this service its own 1–1,440 minutes a day across linked devices. A custom timer leaves the shared balance unchanged and works independently of **∞ Always block**. Tap **Save rules**.
+When either field uses **Daily timer**, choose **Shared** to use the common budget or **Custom** to give this service its own 1–1,440 minutes a day across linked devices. A custom timer leaves the shared balance unchanged and works independently of **∞ Always block**.
 
-For example, set YouTube's **App** to **No limit** and **Shorts** to **Block** to keep regular videos and music unrestricted. To allow just 20 minutes of Shorts while leaving regular videos unlimited, change **Shorts** to **Daily timer**, choose **Custom**, enter 20 minutes and tap **Save rules**.
+For example, set YouTube's **App** to **No limit** and **Shorts** to **Block** to keep regular videos and music unrestricted. To allow just 20 minutes of Shorts while leaving regular videos unlimited, change **Shorts** to **Daily timer**, choose **Custom** and enter 20 minutes.
 
 The green **Pause** row above **Daily limit** pauses both shared and custom timers for 5, 15 or 30 minutes across linked devices. **Block** rules stay in effect. Tap **Resume limit** to end a break early. Transitions follow Android's animation settings.
 
 ### Other Android apps
 
-Open **Apps & sites → Other Android apps** and search by app name. Check an app to add it. Choose **Shared** for the common budget, **Custom** to enter a daily allowance in minutes, or **Block** to block the app even during breaks. Uncheck it to remove the rule. Tap **Save rules** when finished.
+Open **Apps & sites → Other Android apps** and search by app name. Check an app to add it. Choose **Shared** for the common budget, **Custom** to enter a daily allowance in minutes, or **Block** to block the app even during breaks. Uncheck it to remove the rule. Changes save automatically.
 
-You can select up to 64 additional apps across all three modes. Searching preserves your changes, and saving keeps rules for apps installed only on another paired phone.
+You can select up to 64 additional apps across all three modes. Searching preserves your changes. The app keeps rules for apps installed only on another paired phone.
 
 <a id="apply-rules-in-chrome"></a>
 
 ### Browser rules on this phone
 
-Enable **Settings → Phone protection → App blocking**, then turn on **Apps & sites → Apply rules in browsers**. The switch is off on new installations. It uses the existing Accessibility permission and takes effect immediately on this phone. Use **Save rules** for shared service settings.
+Enable **Settings → Phone protection → App blocking**, then turn on **Apps & sites → Apply rules in browsers**. The switch is off on new installations. It uses the existing Accessibility permission and takes effect immediately on this phone. Service rules sync automatically.
 
 **An amber switch with a dash** means you previously enabled just one group, either standard Chrome or the other browsers. Leave it untouched to keep your selection. Tap once to turn all browser checks off. Tap again to enable checks in all supported browsers.
 
@@ -156,7 +158,7 @@ On HyperOS, **Notifications** in App info controls messages the app posts. The b
 ## Privacy and limitations
 
 - Touch Grass! sends a random installation ID, the phone model, a shared activity flag and the IDs of active custom timers. These IDs are service names or selected Android package IDs. Foreground use and playback on the same timer count once. Different timers can run together. The host receives updates on changes and about every two seconds during use. The phone checks for changed rules about every 15 seconds while idle with the unlocked screen or an excluded YouTube player active.
-- Opening the app picker reads launchable app labels locally. Saving rules shares selected Android package IDs with the host. The full installed-app list stays on the phone.
+- Opening the app picker reads launchable app labels locally. Selecting an app shares its Android package ID with the host. The full installed-app list stays on the phone.
 - App blocking checks package names, window focus, [visible Android view IDs](https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo#findAccessibilityNodeInfosByViewId(java.lang.String)) and bounds. It compares navigation button descriptions in YouTube's `pivot_bar` or its nested row locally. These descriptions stay out of storage and sync requests.
 - With **Apply rules in browsers** enabled and a service rule active, the app checks the displayed address locally in authorized browsers. This can include unrelated sites. It skips focused address fields, keeps only the category for the current check and never saves or sends the address. It does not inspect browsing history, page contents, typed input or notification text.
 - App updates, alternate clients, inaccessible views, split screen and battery restrictions can prevent detection. With a viewer-only rule, an unknown viewer stays available.
@@ -176,10 +178,10 @@ The APK is at `android/build/outputs/apk/debug/android-debug.apk`. Rebuild after
 The JVM tests exercise origin validation, bridge permissions, app rules, window and viewer checks and heartbeat timing. For a device check, use a short daily limit and try each permission separately.
 
 1. Open a selected app in a single full-size window. Check that time counts and that switching to Settings or Recents stops foreground accounting.
-2. Under YouTube, set **App** to **Daily timer** and **Shorts** to **Block**. Choose **Shared** and tap **Save rules**. Check that regular videos play with time remaining and that Shorts stay blocked through a five-minute break. In portrait mode, try tapping the lock and the tabs next to it. Switch apps and confirm the lock disappears. Try opening a Short from a link to check the Back fallback.
+2. Under YouTube, set **App** to **Daily timer** and **Shorts** to **Block**. Choose **Shared**. Check that regular videos play with time remaining and that Shorts stay blocked through a five-minute break. In portrait mode, try tapping the lock and the tabs next to it. Switch apps and confirm the lock disappears. Try opening a Short from a link to check the Back fallback.
 3. Enable both services. Play a regular YouTube video and check that each second counts once. Continue in the background and confirm that a linked desktop tab also stops at the limit.
 4. With YouTube in PiP, open Android Settings and check that the phone stays there when the timer expires. Repeat in split screen. A supported media session may pause. Neither layout should send Settings away. Expand YouTube to check that its whole-app rule applies again.
-5. Under Instagram, set **App** to **No limit** and **Reels** to **Block**. Tap **Save rules**. Scroll a video into the home feed slowly. Check the top edge and author header, then scroll past it. Verify the toolbar, Stories and adjacent tabs remain usable. Try the full-screen viewer separately.
-6. Leave browsers unchecked under **Other Android apps**. Under YouTube, set **App** to **No limit** and **Shorts** to **Block**. Tap **Save rules**. Enable **Apply rules in browsers** and open a Shorts link with the path visible. Check that the app tries Back and that ordinary watch pages stay available. Repeat in a second supported browser, then disable browser checks and try again.
-7. Select two additional apps, one on **Shared** and one on **Block**. Tap **Save rules**, take a break and check that only the second app stays blocked. Uncheck it, save again and verify it opens.
-8. Give an app a one-minute **Custom** timer. Tap **Save rules**. Use it alone and check that the shared balance stays unchanged. Confirm that reaching the custom limit blocks only that app and a break temporarily lifts the limit.
+5. Under Instagram, set **App** to **No limit** and **Reels** to **Block**. Scroll a video into the home feed slowly. Check the top edge and author header, then scroll past it. Verify the toolbar, Stories and adjacent tabs remain usable. Try the full-screen viewer separately.
+6. Leave browsers unchecked under **Other Android apps**. Under YouTube, set **App** to **No limit** and **Shorts** to **Block**. Enable **Apply rules in browsers** and open a Shorts link with the path visible. Check that the app tries Back and that ordinary watch pages stay available. Repeat in a second supported browser, then disable browser checks and try again.
+7. Select two additional apps, one on **Shared** and one on **Block**. Take a break and check that only the second app stays blocked. Uncheck it and verify it opens.
+8. Give an app a one-minute **Custom** timer. Wait a moment for the new value to sync. Use it alone and check that the shared balance stays unchanged. Confirm that reaching the custom limit blocks only that app and a break temporarily lifts the limit.

@@ -135,12 +135,10 @@ i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;bo
 .limits-group #rules{display:block}
 .limits-group #panel #ruleBudget{padding-top:1rem}
 .limits-group #phoneRules,.limits-group #pcRules{margin-top:1.35rem}
-.limits-group #saveRules{position:sticky;bottom:max(12px,env(safe-area-inset-bottom));box-shadow:0 12px 0 var(--bg),0 0 16px 3px var(--bg);z-index:1}
 .resizing{overflow:hidden;overflow:clip;overflow-anchor:none}
 #home:has(.resizing){overflow-anchor:none}
 #limitOptions{display:flow-root}
 #rulesDrawer:not([hidden]){display:flow-root}
-#rulesDrawer.resizing #saveRules{position:static;box-shadow:none}
 @media(min-width:760px){
   .hero{position:sticky;top:3vh;align-self:start;min-height:calc(90vh - 5.7rem)}
 }
@@ -231,7 +229,7 @@ i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;bo
 .rule{margin:.65rem 0;background:var(--panel);border-radius:1.12rem;padding:.3rem .96rem}
 .rule h3{display:flex;align-items:center;gap:.65rem;font-size:1.07rem;min-height:44px}
 .rule h3 svg{width:1.55rem;height:1.55rem}
-.rule small{line-height:1.42;margin:.3rem 0 .65rem}
+.rule small{line-height:1.45;margin:.35rem 0 .65rem;text-wrap:balance;overflow-wrap:anywhere}
 .ruleField,.timeMode,.extraMode{display:flex;align-items:center;gap:.45rem;min-width:0}
 .ruleField+.ruleField,.timeMode{border-top:1px solid var(--line)}
 #panel .ruleField label{flex:1;margin:0}
@@ -251,15 +249,29 @@ i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;bo
 .ruleTrigger .ruleChevron{width:1rem;height:1rem;color:var(--dim)}
 .ruleTrigger:disabled{opacity:.68}
 .ruleTrigger:disabled .ruleChevron{visibility:hidden}
-.timeMode{min-height:50px;flex-wrap:wrap;font-size:.96rem}
-#panel .timeMode select,#panel .extraMode select{
-  width:auto;max-width:100%;font-size:.92rem;padding:.35rem .5rem;font-weight:550;min-width:0;
-  color:var(--mint);border:0;background:transparent
+.timeMode{min-height:56px;padding:.42rem 0 .28rem;flex-wrap:wrap;font-size:.96rem;gap:.8rem}
+.timerSelect{position:relative;display:inline-flex;min-width:0;color:var(--mint)}
+.timerSelect:after{
+  content:"";position:absolute;top:50%;right:.8rem;width:.38rem;height:.38rem;
+  transform:translateY(-70%) rotate(45deg);border:solid currentColor;border-width:0 1.6px 1.6px 0;pointer-events:none
 }
+.extraMode .timerSelect{color:var(--dim)}
+#panel .timeMode select,#panel .extraMode select{
+  appearance:none;width:auto;max-width:100%;font-size:.92rem;padding:.22rem 1.95rem .22rem .68rem;font-weight:550;min-width:0;
+  color:var(--mint);border:0;background:transparent;border-radius:.64rem
+}
+#panel .timeMode select:focus,#panel .extraMode select:focus,#panel .timerInput input:focus{
+  outline:2px solid var(--mint);outline-offset:-2px
+}
+#panel .timeMode select:focus{background:#243729}
 #panel .extraMode select{background:var(--control);color:var(--text);border-radius:.7rem}
 #panel .timeMode option,#panel .extraMode option{background:var(--control);color:var(--text)}
-.timerInput{display:flex;gap:.35rem;align-items:center;font-size:.89rem;color:var(--dim)}
-#panel .timerInput input[type=number]{background:var(--bg);color:var(--text);padding:.35rem;width:4.7rem;text-align:center;border-radius:.7rem}
+.timerInput{display:flex;gap:.42rem;align-items:center;font-size:.89rem;color:var(--dim)}
+#panel .timerInput input[type=number]{
+  background:var(--bg);color:var(--text);padding:.18rem .25rem;width:3.6rem;min-height:36px;
+  text-align:center;border-radius:.58rem;font-variant-numeric:tabular-nums;appearance:textfield
+}
+.timerInput input::-webkit-inner-spin-button,.timerInput input::-webkit-outer-spin-button{appearance:none;margin:0}
 #panel .timerInput input:invalid{border-color:var(--red)}
 #separateTimers h2{margin-bottom:.55rem}
 #separateList{max-height:14rem;overflow:auto}
@@ -272,9 +284,9 @@ i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;bo
   .rule{padding:.25rem .74rem}
   .ruleTrigger{gap:.24rem;font-size:.925rem}
   .ruleTrigger .ruleValue{padding:.38rem .5rem;font-size:.875rem}
-  .timeMode{gap:.15rem}
-  #panel .timeMode select{padding-inline:.26rem}
-  #panel .timerInput input[type=number]{width:4.1rem}
+  .timeMode{gap:.54rem}
+  #panel .timeMode select{padding-left:.5rem;padding-right:1.7rem}
+  .timeMode .timerSelect:after{right:.68rem}
 }
 
 /* Modal rule choices share one selection and the same labels as the selects. */
@@ -357,10 +369,17 @@ html:has(#rulePicker[open]){overflow:hidden}
 #panel #appList input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--mint);flex:none}
 #pcList .row>span{flex:1 1 7rem}
 #pcList button{padding:.2rem .8rem;font-size:1.18rem;min-height:44px}
-.extraMode{flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
-.extraMode:has(.timerInput:not([hidden])){flex-basis:100%;order:3;justify-content:space-between}
+.extraMode{flex-wrap:wrap;justify-content:flex-end;margin-left:auto;gap:.8rem}
+.extraMode:has(.timerInput:not([hidden])){flex-basis:100%;order:3}
 #enableApp,#browse,#filter{margin:.65rem 0}
-#saveRules{margin-top:1.3rem}
+#ruleSaveError{
+  display:flex;align-items:center;gap:1rem;position:fixed;z-index:6;left:50%;transform:translateX(-50%);
+  bottom:max(14px,env(safe-area-inset-bottom));background:#362c23;color:var(--amber);width:max-content;
+  max-width:94%;padding:.46rem .6rem .46rem 1rem;border-radius:1rem;box-shadow:0 6px 25px #0006
+}
+#retryRules{background:#534333}
+.rule h3::after{content:"✓";opacity:0;margin-left:auto;color:var(--mint);transition:opacity .2s}
+.rule.saved h3::after{opacity:1}
 #toast{
   position:fixed;left:50%;bottom:max(env(safe-area-inset-bottom,0px),20px);
   width:max-content;max-width:90%;transform:translateX(-50%);z-index:5;
@@ -378,7 +397,6 @@ html:has(#rulePicker[open]){overflow:hidden}
   #edit,#manage{gap:.8rem;padding-inline:1rem}
 }
 @media (max-width:759px){
-  #saveRules{position:sticky;bottom:12px;box-shadow:0 12px 0 0 var(--bg),0 0 18px 4px var(--bg)}
   :root{--pad:clamp(16px,5vw,36px);font-size:15px}
   header{gap:.7rem;padding-block:14px;padding-top:calc(14px + env(safe-area-inset-top,0px))}
   header>img{width:2.5rem;height:2.5rem}

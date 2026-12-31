@@ -6,7 +6,7 @@ Touch Grass! limits YouTube, Instagram and TikTok on the web. By default, they s
 
 1. Extract `TouchGrass-Extension.zip` to a permanent folder. If using the source checkout, use the `extension` folder.
 2. Visit `chrome://extensions` in Chrome or `edge://extensions` in Edge. Enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
-3. Click the **Touch Grass!** toolbar icon. Under **Website limits**, choose your shared daily minutes or **∞ Always block**. Expand **Choose sites** to set the site and short-video rules. For a separate budget, set **Time** to **Custom** and enter minutes. Click **Save limits**.
+3. Click the **Touch Grass!** toolbar icon. Under **Website limits**, choose your shared daily minutes or **∞ Always block**. Expand **Choose sites** to set the site and short-video rules. For a separate budget, set **Time** to **Custom** and enter minutes. Changes save automatically.
 4. Open a selected site. The timer counts eligible activity, even offline. Use the extension settings to pause for 5, 15 or 30 minutes or end a pause early.
 
 Time resets at local midnight. Settings, time spent and the pause deadline survive browser restarts. Changing a limit preserves today's usage. Removing the extension removes its local data. Private windows require separate permission in the browser's extension settings.
@@ -25,7 +25,7 @@ To package the Firefox preview from source, copy the extension’s runtime files
 
 ## Optional sync across devices
 
-1. Start the [desktop host](../README.md). Select **Sync with other devices** in extension settings, then **Open dashboard**. Link the browser from the dashboard's device controls. For a remote server, enter the HTTPS address and key in extension settings and select **Connect**.
+1. Start the [desktop host](../docs/guide.md#quick-start). Select **Sync with other devices** in extension settings, then **Open dashboard**. Link the browser from the dashboard's device controls. For a remote server, enter the HTTPS address and key in extension settings and select **Connect**.
 2. Check for **Linked**. While connected, the host controls limits and rules. Open a covered site and confirm the browser appears in the dashboard. The host must stay reachable.
 3. To return to the standalone timer, click **Disconnect this browser**. Your saved local rules and remaining time for the day return. Local usage is kept separate and is never uploaded or merged.
 
@@ -33,7 +33,9 @@ For an unpacked upgrade, replace the files in the same folder and click **Reload
 
 ## What counts
 
-Choose which sites share the budget in extension settings or the linked dashboard. Saved changes apply to open tabs. In standalone mode, **Choose sites** shows icons for sites with a timer or a block. Click the row or focus it and press Enter to edit all three sites, including those set to **No limit**.
+Choose which sites share the budget in extension settings or the linked dashboard. In standalone mode, **Choose sites** shows icons for sites with a timer or a block. Click the row or focus it and press Enter to edit all three sites, including those set to **No limit**.
+
+The standalone editor applies each selection to open tabs immediately. Enter a whole number from 1 to 1440 for daily minutes. The editor saves after a short pause in typing, when you press Enter or when you leave the field. An invalid number leaves the previous limit in effect. If a change fails to save, select **Retry**. **Saved** confirms the update.
 
 ### Site rules
 
@@ -48,7 +50,7 @@ YouTube and Instagram have separate fields for **Whole site** and **Shorts** or 
 | Daily timer | Block | Short videos stay blocked even during breaks. The rest of the site uses the timer. |
 | Block | Block | The whole site stays blocked, even during breaks. |
 
-The whole-site rule also applies to short videos. Setting **Whole site** to **Daily timer** leaves **Daily timer** and **Block** available for the section. Selecting **Block** for the whole site locks both fields to the same effect. Change the site rule back before saving to recover the earlier section choice.
+The whole-site rule also applies to short videos. Setting **Whole site** to **Daily timer** leaves **Daily timer** and **Block** available for the section. Selecting **Block** for the whole site locks the section to the same effect. Changing the site rule back in the same editor restores the earlier section choice.
 
 ### Shared and custom timers
 
@@ -62,7 +64,7 @@ Within the selected scope, a focused, visible page counts even when the player i
 
 ### YouTube Shorts
 
-To hide Shorts while keeping ordinary YouTube videos available, set **Shorts** to **Block** and **Whole site** to **No limit**, then select **Save limits**. Choose **Daily timer** for **Whole site** if regular browsing and playback should use time.
+To hide Shorts while keeping ordinary YouTube videos available, set **Shorts** to **Block** and **Whole site** to **No limit**. Choose **Daily timer** for **Whole site** if regular browsing and playback should use time.
 
 When Shorts are blocked, the extension collapses identifiable Shorts shelves, search results, recommendations, sidebar entries and channel tabs. It also checks items loaded while scrolling. Mixed shelves keep their regular videos, channels and playlists. Links inside descriptions and comments remain visible. Opening a direct `/shorts/…` link still stops playback and shows the block screen.
 

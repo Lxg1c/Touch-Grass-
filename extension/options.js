@@ -42,16 +42,30 @@ disclosure.addEventListener('focusin', event => {
 
 let connection, timer, version = 0;
 let editing = false;
+let revision = 0, pendingSave;
 let storedLimit = 3600;
 let profileState;
 const controls = document.querySelectorAll('#controls button');
 for (const button of controls) button.onclick = () => refresh(Number(button.value));
 let text;
+const minutesInputs = [...document.querySelectorAll('#local input[type=number]')];
+for (const input of minutesInputs) {
+  const message = document.createElement('p');
+  message.id = input.id + 'Error';
+  message.className = 'range-error';
+  message.dataset.text = 'invalid';
+  message.setAttribute('role', 'alert');
+  message.hidden = true;
+  input.closest('#length, .timing').after(message);
+  input.setAttribute('aria-describedby', message.id);
+}
+
 function translate(language) {
   text = globalThis.grassLabels(language);
   document.documentElement.lang = text.language;
   $('#language').value = text.language;
   $('#language').ariaLabel = text.languageLabel;
+  $('#saved').textContent = text[$('#saved').dataset.state] || '';
   for (const element of document.querySelectorAll('[data-text]')) {
     element.textContent = text[element.dataset.text];
   }
@@ -184,44 +198,86 @@ function fillEditor(state) {
   for (const key of Object.keys(sections)) sections[key] = choices[key];
 }
 
-function edit() {
-  editing = true;
-  $('#saved').textContent = '';
-  $('#saved').classList.remove('error');
+function feedback(state = '') {
+  $('#saved').dataset.state = state;
+  $('#saved').textContent = text[state] || '';
+  $('#saveError').hidden = state !== 'error';
 }
-$('#timed').onclick = () => { edit(); chooseMode(false); updateHints(); };
-$('#always').onclick = () => { edit(); chooseMode(true); updateHints(); };
-$('#local').addEventListener('input', event => {
-  edit();
-  if (Object.hasOwn(sections, event.target.id)) sections[event.target.id] = event.target.value;
+
+function validateMinutes() {
+  let valid = true;
+  for (const input of minutesInputs) {
+    const invalid = !input.disabled && !input.validity.valid;
+    $('#' + input.id + 'Error').hidden = !invalid;
+    input.setAttribute('aria-invalid', String(invalid));
+    if (invalid) valid = false;
+  }
+  return valid;
+}
+
+// The worker serializes writes. Only the newest acknowledgement can change
+// the visible editor, including across a switch to or from a linked profile.
+async function saveDraft() {
+  clearTimeout(pendingSave);
+  pendingSave = undefined;
+  if (connection || !profileState) return;
+  const current = revision;
+  const rules = draftRules();
+  // An incomplete number must not prevent a different rule from taking effect.
+  const limit_seconds = $('#minutes').validity.valid ? $('#minutes').valueAsNumber * 60 : storedLimit;
+  for (const site of Object.keys(rules.app_limits || {})) {
+    if (!$('#' + site + 'Minutes').validity.valid) {
+      rules.app_limits[site] = profileState.rules.app_limits?.[site] || storedLimit;
+    }
+  }
+  try {
+    const state = await profile('save', { limit_seconds, rules });
+    if (current !== revision) return;
+    profileState = state;
+    storedLimit = state.limit_seconds;
+    editing = !validateMinutes();
+    feedback(editing ? '' : 'saved');
+    refresh();
+  } catch {
+    if (current === revision) feedback('error');
+  }
+}
+
+function edit(input) {
+  if (connection || !profileState) return;
+  clearTimeout(pendingSave);
+  pendingSave = undefined;
+  revision++;
+  editing = true;
   updateHints();
-});
-$('#local').addEventListener('keydown', event => {
-  if (event.target.matches('input') && event.key === 'Enter') $('#save').click();
-});
-$('#save').onclick = async () => {
-  if (connection || !$('#minutes').reportValidity()) return;
-  const invalid = $('.timing input:invalid');
-  if (invalid) {
-    disclosure.open = true;
-    invalid.reportValidity();
+  validateMinutes();
+  if (input && !input.validity.valid) {
+    feedback();
     return;
   }
-  $('#save').disabled = true;
-  try {
-    const rules = draftRules();
-    await profile('save', { limit_seconds: Number($('#minutes').value) * 60, rules });
-    editing = false;
-    $('#saved').classList.remove('error');
-    $('#saved').textContent = text.saved;
-    await refresh();
-  } catch (error) {
-    $('#saved').classList.add('error');
-    $('#saved').textContent = error.message === 'invalid' ? text.invalid : text.localError;
-  } finally {
-    $('#save').disabled = false;
-  }
-};
+  feedback('saving');
+  if (input) pendingSave = setTimeout(saveDraft, 400);
+  else saveDraft();
+}
+
+function flush() {
+  if (pendingSave !== undefined) saveDraft();
+}
+
+$('#timed').onclick = () => { chooseMode(false); edit(); };
+$('#always').onclick = () => { chooseMode(true); edit(); };
+$('#retrySave').onclick = () => edit();
+$('#local').addEventListener('input', event => {
+  if (Object.hasOwn(sections, event.target.id)) sections[event.target.id] = event.target.value;
+  edit(event.target.matches('input') ? event.target : undefined);
+});
+$('#local').addEventListener('change', event => {
+  if (event.target.matches('input')) flush();
+});
+$('#local').addEventListener('keydown', event => {
+  if (event.target.matches('input') && event.key === 'Enter') flush();
+});
+window.addEventListener('pagehide', flush);
 
 function clock(seconds) {
   const pad = n => String(n).padStart(2, '0');
@@ -267,8 +323,15 @@ async function refresh(minutes) {
     if (![state.limit_seconds, state.remaining_seconds, state.used_seconds].every(Number.isFinite))
       throw new Error('network');
     if (!connection) {
+      // Keep draft section preferences when a site-wide change was saved,
+      // while still reflecting changes made by another options page.
+      if (!editing && (state.limit_seconds !== profileState?.limit_seconds ||
+          JSON.stringify(state.rules) !== JSON.stringify(profileState?.rules))) {
+        fillEditor(state);
+        validateMinutes();
+        feedback();
+      }
       profileState = state;
-      if (!editing) fillEditor(state);
       updateHints();
     }
     const paused = state.paused_until > state.now;
@@ -314,7 +377,10 @@ async function refresh(minutes) {
     if (epoch === version) timer = setTimeout(refresh, 2000);
   }
 }
-document.addEventListener('visibilitychange', () => refresh());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) flush();
+  refresh();
+});
 
 function panel(sync) {
   const incoming = sync ? $('#connection') : $('#local');
@@ -335,13 +401,17 @@ function captions() {
   $('#syncInfo').textContent = connection ? text.managed : text.info;
   $('#token').placeholder = connection ? text.replace : text.enter;
   $('form button').textContent = connection ? text.update : text.connect;
-  $('#saved').textContent = '';
   $('form output').textContent = '';
 }
 
 function render(config) {
+  clearTimeout(pendingSave);
+  pendingSave = undefined;
+  revision++;
   connection = config;
   editing = false;
+  profileState = undefined;
+  feedback();
   captions();
   panel(Boolean(config));
   $('#open').href = config?.origin || DEFAULT_ORIGIN;
@@ -381,7 +451,7 @@ async function submit(link) {
 }
 $('form').addEventListener('submit', event => { event.preventDefault(); submit(true); });
 $('#unlink').onclick = () => submit(false);
-$('#sync').onclick = () => panel($('#connection').hidden);
+$('#sync').onclick = () => { flush(); panel($('#connection').hidden); };
 $('#language').onchange = () => api.runtime.sendMessage({
   type: 'language', language: $('#language').value,
 });

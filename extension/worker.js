@@ -37,12 +37,17 @@ function ordered(task) {
 }
 
 async function updateProfile(saved, command) {
-  const state = saved.profile.apply(command);
-  const encoded = JSON.stringify(saved.profile.data);
+  // Only install changed rules after storage accepts them. A failed autosave
+  // must leave the active timers and the last confirmed settings intact.
+  const profile = command.action === 'save' ?
+    Object.assign(new ProfileBudget(), structuredClone(saved.profile)) : saved.profile;
+  const state = profile.apply(command);
+  const encoded = JSON.stringify(profile.data);
   if (encoded !== saved.persisted) {
-    await local.set({ profileBudget: saved.profile.data });
+    await local.set({ profileBudget: profile.data });
     saved.persisted = encoded;
   }
+  saved.profile = profile;
   return state;
 }
 
