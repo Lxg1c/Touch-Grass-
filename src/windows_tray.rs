@@ -1,11 +1,17 @@
 //! A hidden top-level window receives Windows notification-area events.
-//! Keep the window, icon and message loop on their own OS thread.
+//! Keep the tray and the WebView2 dashboard on the same STA thread.
+mod window;
+
 use std::{
     ffi::c_void,
     io,
     mem::{size_of, zeroed},
     ptr::null,
-    sync::{OnceLock, mpsc},
+    sync::{
+        OnceLock,
+        atomic::{AtomicUsize, Ordering},
+        mpsc,
+    },
     thread,
     time::Duration,
 };
@@ -15,12 +21,15 @@ type Handle = *mut c_void;
 const WM_CLOSE: u32 = 0x10;
 const WM_DESTROY: u32 = 2;
 const WM_TRAY: u32 = 0x8001;
+const WM_OPEN: u32 = 0x8002;
 const WM_CONTEXTMENU: u32 = 0x7b;
 const NIN_SELECT: u32 = 0x400;
 const NIN_KEYSELECT: u32 = 0x401;
 const OPEN_DASHBOARD: i32 = 1;
 const EXIT: i32 = 2;
 static TASKBAR_CREATED: OnceLock<u32> = OnceLock::new();
+static TRAY: AtomicUsize = AtomicUsize::new(0);
+const TRAY_CLASS: &str = "TouchGrass.Tray";
 
 #[repr(C)]
 struct WindowClass {
@@ -105,6 +114,7 @@ unsafe extern "system" {
     ) -> Handle;
     fn DefWindowProcW(window: Handle, msg: u32, wp: usize, lp: isize) -> isize;
     fn GetMessageW(msg: *mut Message, window: Handle, min: u32, max: u32) -> i32;
+    fn TranslateMessage(msg: *const Message) -> i32;
     fn DispatchMessageW(msg: *const Message) -> isize;
     fn PostMessageW(window: Handle, msg: u32, wp: usize, lp: isize) -> i32;
     fn PostQuitMessage(code: i32);
@@ -138,6 +148,39 @@ unsafe extern "system" {
 
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
+}
+
+fn tray_title() -> String {
+    format!("Touch Grass! Tray {}", crate::DASHBOARD)
+}
+
+/// All WebView2 access, including opening the limit editor, stays on the STA.
+pub fn reopen(limits: bool) -> bool {
+    let hwnd = TRAY.load(Ordering::Acquire) as Handle;
+    // SAFETY: this message carries only a boolean, never a borrowed pointer.
+    !hwnd.is_null() && unsafe { PostMessageW(hwnd, WM_OPEN, limits as usize, 0) != 0 }
+}
+
+/// A second interactive launch can transfer foreground activation to the
+/// first instance. Match its dashboard address as well as its window class.
+pub fn open_existing() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        AllowSetForegroundWindow, FindWindowW, GetWindowThreadProcessId,
+    };
+    use windows::core::HSTRING;
+    // SAFETY: the title and class are owned strings. Only a fixed message
+    // with no payload crosses the process boundary.
+    unsafe {
+        let Ok(hwnd) = FindWindowW(&HSTRING::from(TRAY_CLASS), &HSTRING::from(tray_title())) else {
+            return false;
+        };
+        let mut pid = 0;
+        if GetWindowThreadProcessId(hwnd, Some(&mut pid)) == 0 || pid == 0 {
+            return false;
+        }
+        let _ = AllowSetForegroundWindow(pid);
+        PostMessageW(hwnd.0, WM_OPEN, 0, 0) != 0
+    }
 }
 
 fn label(english: &'static str, russian: &'static str) -> &'static str {
@@ -256,6 +299,7 @@ unsafe extern "system" fn window_proc(window: Handle, msg: u32, wp: usize, lp: i
     // forwarded unchanged. WM_CLOSE destroys the window through DefWindowProcW.
     unsafe {
         match msg {
+            WM_OPEN => window::show(wp == 1),
             WM_TRAY => {
                 let action = match lp as u32 & 0xffff {
                     NIN_SELECT | NIN_KEYSELECT => OPEN_DASHBOARD,
@@ -264,7 +308,7 @@ unsafe extern "system" fn window_proc(window: Handle, msg: u32, wp: usize, lp: i
                 };
                 match action {
                     OPEN_DASHBOARD => {
-                        let _ = open::that_detached(super::DASHBOARD);
+                        reopen(false);
                     }
                     EXIT => {
                         PostMessageW(window, WM_CLOSE, 0, 0);
@@ -273,6 +317,8 @@ unsafe extern "system" fn window_proc(window: Handle, msg: u32, wp: usize, lp: i
                 }
             }
             WM_DESTROY => {
+                TRAY.store(0, Ordering::Release);
+                window::shutdown();
                 Shell_NotifyIconW(2, &icon_data(window)); // NIM_DELETE
                 PostQuitMessage(0);
             }
@@ -287,7 +333,8 @@ unsafe extern "system" fn window_proc(window: Handle, msg: u32, wp: usize, lp: i
 
 fn run(started: mpsc::SyncSender<usize>) -> io::Result<()> {
     use std::ptr::null_mut;
-    let name = wide("TouchGrass.Tray");
+    let _apartment = window::initialize()?;
+    let name = wide(TRAY_CLASS);
     // SAFETY: class names remain alive for the lifetime of the window. Only
     // this thread dispatches messages or destroys the window.
     unsafe {
@@ -314,7 +361,7 @@ fn run(started: mpsc::SyncSender<usize>) -> io::Result<()> {
         let window = CreateWindowExW(
             0,
             name.as_ptr(),
-            wide("Touch Grass!").as_ptr(),
+            wide(&tray_title()).as_ptr(),
             0,
             0,
             0,
@@ -341,6 +388,7 @@ fn run(started: mpsc::SyncSender<usize>) -> io::Result<()> {
             }
             thread::sleep(Duration::from_millis(250));
         }
+        TRAY.store(window as usize, Ordering::Release);
         if started.send(window as usize).is_err() {
             DestroyWindow(window);
             return Ok(());
@@ -355,6 +403,7 @@ fn run(started: mpsc::SyncSender<usize>) -> io::Result<()> {
                 }
                 0 => return Ok(()),
                 _ => {
+                    TranslateMessage(&msg);
                     DispatchMessageW(&msg);
                 }
             }

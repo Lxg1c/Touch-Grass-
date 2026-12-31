@@ -48,6 +48,7 @@ async function checkPair(page,section,appMode,sectionMode) {
   const auth={Authorization:'Bearer '+token};
   for(const origin of [host,proxy,usb]) {
     assert.equal((await send(origin+'/api/state')).status,401);
+    if(origin!==host)assert.equal((await send(origin+'/api/window',{limits:true},auth)).status,404);
     assert.equal((await send(origin+'/api/state',null,auth)).status,200);
     assert.equal((await send(origin+'/api/pause',{minutes:60},auth)).status,400);
   }
@@ -62,6 +63,8 @@ async function checkPair(page,section,appMode,sectionMode) {
   assert.equal((await send(host+'/api/desktop',{apps:['explorer.exe']},auth)).status,400);
   assert.equal((await send(usb+'/api/rules',defaults,auth)).status,200);
   assert.equal((await send(host+'/api/bootstrap')).status,403);
+  assert.equal((await send(host+'/api/window',{limits:true})).status,401);
+  assert.equal((await send(host+'/api/window',{limits:true},auth)).status,503);
   assert.equal((await send(host+'/api/bootstrap',null,{...header,'x-forwarded-for':'192.0.2.1'})).status,403);
   assert.equal((await send(host+'/api/pair',{},auth)).status,200);
   assert.equal((await send(usb+'/api/usb',null,{Origin:'https://example.test'})).status,403);

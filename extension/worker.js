@@ -1,4 +1,4 @@
-import { activity, browserInfo, decision, forSite, isDashboard, parseOrigin, permission, request, webRules } from './connection.mjs';
+import { activity, browserInfo, decision, forSite, isDashboard, parseOrigin, permission, request, showDesktopWindow, webRules } from './connection.mjs';
 import { service, Tracker } from './tracker.mjs';
 import { ProfileBudget } from './budget.mjs';
 
@@ -106,9 +106,13 @@ api.runtime.onConnect.addListener(port => {
     if (typeof message === 'boolean') tracker.set(port, message);
     if (message === 'dashboard') {
       const { config } = await ready;
-      if (config && isDashboard(config.origin) && tracker.decision?.status !== 'token')
-        api.tabs.create({ url: config.origin });
-      else openSettings();
+      if (config && isDashboard(config.origin) && tracker.decision?.status !== 'token') {
+        try {
+          await showDesktopWindow(config, false);
+          return;
+        } catch { /* Older and headless hosts still have the extension's controls. */ }
+      }
+      openSettings();
     }
   });
 });

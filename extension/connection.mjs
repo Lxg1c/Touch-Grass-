@@ -31,7 +31,7 @@ export function permission(origin) {
   return { origins: [protocol + '//' + hostname + '/*'] };
 }
 
-async function api(config, endpoint, body, browser) {
+async function send(config, endpoint, body, browser) {
   const headers = { Authorization: 'Bearer ' + config.token };
   // Only an authenticated worker talking to the desktop host can renew the
   // browser handoff. An open options page must not keep native tracking off.
@@ -47,6 +47,20 @@ async function api(config, endpoint, body, browser) {
     headers,
   });
   if (response.status === 401 || response.status === 403) throw new Error('token');
+  return response;
+}
+
+// Only an explicitly linked desktop host can bring up an application window.
+// The web dashboard remains a separate user action, even for headless hosts.
+export async function showDesktopWindow(config, limits) {
+  if (!isDashboard(config?.origin) || typeof limits !== 'boolean') throw new Error('address');
+  const response = await send(config, '/api/window', { limits });
+  if (response.status === 404 || response.status === 503) throw new Error('noWindow');
+  if (!response.ok || (await response.json())?.ok !== true) throw new Error('network');
+}
+
+async function api(config, endpoint, body, browser) {
+  const response = await send(config, endpoint, body, browser);
   if (!response.ok) throw new Error('network');
   const state = await response.json();
   if (typeof state.blocked !== 'boolean') throw new Error('network');

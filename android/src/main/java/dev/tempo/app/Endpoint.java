@@ -2,19 +2,33 @@ package dev.tempo.app;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 
 /** The only permitted cleartext origin is the local end of adb reverse. */
 final class Endpoint {
     static final String USB = "http://127.0.0.1:38765";
     final String origin;
     final String token;
+    final String pin;
 
     Endpoint(String input, String secret) {
+        this(input, secret, null);
+    }
+
+    Endpoint(String input, String secret, String pin) {
+        if (pin != null && (!WifiPairing.validHost(input, pin) || !WifiPairing.validSecret(secret))) {
+            throw new IllegalArgumentException("Invalid Wi-Fi credentials.");
+        }
+        this.pin = pin;
         origin = normalizeOrigin(input);
         token = secret == null ? "" : secret.trim();
         if (!token.matches("[!-~]{1,2048}")) {
             throw new IllegalArgumentException("Enter a valid pairing token.");
         }
+    }
+
+    String transport() {
+        return pin != null ? "wifi" : USB.equals(origin) ? "usb" : "https";
     }
 
     private static String normalizeOrigin(String input) {
@@ -47,6 +61,7 @@ final class Endpoint {
     }
 
     boolean sameAs(Endpoint other) {
-        return other != null && origin.equals(other.origin) && token.equals(other.token);
+        return other != null && origin.equals(other.origin) && token.equals(other.token)
+                && Objects.equals(pin, other.pin);
     }
 }

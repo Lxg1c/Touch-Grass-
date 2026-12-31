@@ -1,4 +1,8 @@
 <resources>
+    <string name="scan_title">Über WLAN verbinden</string>
+    <string name="scan_help">Richte die Kamera auf den QR-Code von Touch Grass! auf deinem eigenen Computer.</string>
+    <string name="scan_connecting">Verbindung wird geprüft…</string>
+    <string name="scan_cancel">Abbrechen</string>
     <string name="study_unavailable">Kein Browser konnte den Bericht öffnen.</string>
     <string name="open_settings">Erlaube Touch Grass! den Benachrichtigungszugriff in den Einstellungen.</string>
     <string name="limit_reached">Tageslimit erreicht. Öffne Touch Grass! für eine Pause.</string>

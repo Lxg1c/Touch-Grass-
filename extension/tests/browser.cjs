@@ -7,6 +7,8 @@ const { resolve } = require('node:path');
 
 const events = [];
 const calls = [];
+const windowCalls = [];
+let windowStatus = 200;
 let blocked = false;
 let offline = false;
 let revoked = false;
@@ -23,6 +25,13 @@ const server = createServer(async (req, res) => {
   calls.push({ path: req.url, browser: req.headers['x-touch-grass-browser'] });
   if (revoked || req.headers.authorization !== 'Bearer test-key') return res.writeHead(401).end();
   if (offline) return res.writeHead(503).end();
+  if (req.url === '/api/window') {
+    let data = '';
+    for await (const chunk of req) data += chunk;
+    windowCalls.push({ method: req.method, body: JSON.parse(data), browser: req.headers['x-touch-grass-browser'] });
+    res.writeHead(windowStatus, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ ok: windowStatus === 200 }));
+  }
   if (req.url === '/api/pulse') {
     let data = '';
     for await (const chunk of req) data += chunk;
@@ -72,6 +81,61 @@ async function testOptionsMotion(options) {
 }
 
 const savedSettings = options => options.waitForSelector('#saved[data-state=saved]');
+
+async function testTimerShortcut(context, options) {
+  const timer = options.getByRole('button', { name: 'Edit daily limit' });
+  const focused = selector => options.waitForSelector(selector + ':focus');
+  await options.click('#budget');
+  await focused('#minutes');
+  await options.keyboard.type('60');
+  assert.equal(await options.inputValue('#minutes'), '60', 'Existing minutes should be selected');
+  await options.keyboard.press('Enter');
+  await savedSettings(options);
+  for (const [language, route, action, status] of [
+    ['ru', 'Устройства', 'Подключить браузер', 'Подключено'], ['es', 'Dispositivos', 'Vincular navegador', 'Conectado'],
+    ['de', 'Geräte', 'Browser verbinden', 'Verbunden'], ['en', 'Devices', 'Link this browser', 'Linked'],
+  ]) {
+    await options.selectOption('#language', language);
+    await options.waitForSelector('html[lang="' + language + '"]');
+    const steps = options.locator('#local #pairGuide li');
+    assert.equal(await steps.count(), 3);
+    assert((await steps.nth(1).innerText()).includes(route));
+    assert((await steps.nth(1).innerText()).includes(action));
+    assert((await steps.nth(2).innerText()).includes(status));
+    assert(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+  await options.click('#sync');
+  await options.waitForSelector('#connection #pairGuide');
+  await timer.press('Enter');
+  await focused('#minutes');
+  assert(await options.isVisible('#local #pairGuide'));
+  await options.click('#always');
+  await options.waitForSelector('#timer[data-state=infinite]');
+  await timer.press('Space');
+  await focused('#timed');
+  assert.equal(await options.getAttribute('#always', 'aria-pressed'), 'true');
+  await options.click('#timed');
+  await options.waitForSelector('#timer[data-state=active]');
+  await options.click('#presets button[value="5"]');
+  await options.waitForSelector('#timer[data-state=paused]');
+  const session = await context.newCDPSession(options);
+  try {
+    await session.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await timer.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = await timer.boundingBox();
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart',
+      touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await focused('#minutes');
+    assert.equal(await options.getAttribute('#timer', 'data-state'), 'paused');
+  } finally {
+    await session.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await session.detach();
+  }
+  await options.click('#resume');
+  await options.waitForSelector('#timer[data-state=active]');
+  console.log('PASS timer shortcut with mouse, keyboard and touch, break and permanent mode, four-language linking guide');
+}
 
 async function testAutosave(options) {
   assert.equal(await options.locator('#save').count(), 0);
@@ -125,6 +189,7 @@ async function testStandalone(context, options) {
   assert(await options.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
   await options.setViewportSize({ width: 320, height: 720 });
   await testOptionsMotion(options);
+  await testTimerShortcut(context, options);
   await testAutosave(options);
   assert(!await options.isVisible('#youtube'));
   assert.equal(await options.locator('#activeSites [data-site]:visible').count(), 3);
@@ -207,6 +272,9 @@ async function testStandalone(context, options) {
   assert.equal(await options.innerText('#youtubeHint'), '∞ mode is on. Only Shorts are blocked.');
   await savedSettings(options);
   await options.locator('#budget').filter({ hasText: '∞' }).waitFor();
+  // Increasing the limit can release a paused, unfocused player before the
+  // next setting is applied. Focus it to force a fresh policy check.
+  await page.bringToFront();
   await page.waitForSelector('dialog[aria-label="∞ · Always blocked"]');
   await page.close();
   const saved = await options.evaluate(() => chrome.storage.local.get(['profileBudget', 'config']));
@@ -651,7 +719,7 @@ async function testReelDesign(context, options) {
   console.log('PASS Reel artwork, rotating two-line jokes, stable refresh, tiny cards and accessible controls');
 }
 
-async function testRules(context, dashboard, origin) {
+async function testRules(context, dashboard) {
   rules = { youtube: 'all', instagram: 'all', tiktok: 'all', apps: ['private.app'] };
   const page = await servicePage(context, 'https://www.youtube.com/');
   const expectActive = value => until(() => events.at(-1)?.active === value, 'Expected activity ' + value);
@@ -689,13 +757,14 @@ async function testRules(context, dashboard, origin) {
   }), 'Block screen did not cover the page');
   if (process.env.TEMPO_TEST_SHOTS)
     await page.screenshot({ path: resolve(process.env.TEMPO_TEST_SHOTS, 'service-block.png') });
-  const opened = context.waitForEvent('page');
+  const pageCount = context.pages().length;
+  const previous = windowCalls.length;
   await page.keyboard.press('Enter');
-  const openedDashboard = await opened;
-  await openedDashboard.waitForURL(origin + '/');
+  await until(() => windowCalls.length > previous, 'Missing native app request');
+  assert.deepEqual(windowCalls.at(-1), { method: 'POST', body: { limits: false }, browser: undefined });
   blocked = false;
   await expectClear();
-  await openedDashboard.close();
+  assert.equal(context.pages().length, pageCount, 'Opening the desktop app must not open a tab');
   await page.bringToFront();
   await expectActive(true);
   await page.click('#browse');
@@ -1038,11 +1107,13 @@ async function run() {
     assert.equal(await options.locator('h1').innerText(), 'Touch Grass!');
     assert.equal(await options.evaluate(() => getComputedStyle(document.documentElement).backgroundImage), 'none');
     await options.click('#sync');
+    assert.equal(await options.innerText('#open span'), 'Link this browser');
+    assert.equal(await options.locator('#pairURL').evaluate(a => a.href), origin + '/');
     await options.fill('#token', 'wrong-key');
     await options.click('form button');
     await options.locator('output').filter({ hasText: 'Check the connection key' }).waitFor();
-    const dashboard = await context.newPage();
-    await dashboard.goto(origin);
+    const [dashboard] = await Promise.all([context.waitForEvent('page'), options.click('#open')]);
+    await dashboard.waitForURL(origin + '/');
     assert.deepEqual(await bridge(dashboard, 'tempo:ping'), { type: 'tempo:status', linked: false });
     const beforeLink = calls.length;
     const result = await bridge(dashboard, 'tempo:link', { token: 'test-key', language: 'en' });
@@ -1052,6 +1123,24 @@ async function run() {
     await options.getByText('Linked', { exact: true }).waitFor();
     await options.bringToFront();
     await options.getByText('42:00', { exact: true }).waitFor();
+    assert(!await options.isVisible('#pairGuide'));
+    const pageCount = context.pages().length;
+    for (windowStatus of [200, 503, 404, 200]) {
+      const previous = windowCalls.length;
+      await options.click('#editLimit');
+      await options.waitForSelector('#editLimit:not([aria-busy])');
+      assert.deepEqual(windowCalls.slice(previous), [{ method: 'POST', body: { limits: true }, browser: undefined }]);
+      assert.equal(await options.isVisible('#windowIssue'), windowStatus !== 200);
+      assert.equal(context.pages().length, pageCount, 'The timer must never open the web panel automatically');
+    }
+    console.log('PASS linked timer requests the native limit editor without opening any tabs');
+    assert.equal(await options.innerText('#open span'), 'Edit limit in browser');
+    const [limits] = await Promise.all([context.waitForEvent('page'), options.click('#open')]);
+    await limits.waitForURL(origin + '/#limits');
+    await limits.close();
+    await options.bringToFront();
+    assert(!await options.isVisible('#local'));
+    console.log('PASS manual web editor remains available for headless and older hosts');
     if (process.env.TEMPO_TEST_SHOTS)
       await options.screenshot({ path: resolve(process.env.TEMPO_TEST_SHOTS, 'options.png') });
     console.log('PASS invalid key rejected and local dashboard linked');
@@ -1128,7 +1217,7 @@ async function run() {
     console.log('PASS disconnect and manual reconnect');
     await player.close();
     await options.close();
-    await testRules(context, dashboard, origin);
+    await testRules(context, dashboard);
     await testFeed(context, dashboard, worker);
     await testCombined(context, dashboard);
     await testLinkedTimers(context, dashboard, worker);

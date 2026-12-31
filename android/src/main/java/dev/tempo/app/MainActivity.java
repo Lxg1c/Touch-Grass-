@@ -4,6 +4,7 @@ import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ComponentName;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Insets;
 import android.os.Build;
@@ -28,6 +29,10 @@ import java.util.concurrent.Future;
 
 public final class MainActivity extends Activity {
     private static final String DASHBOARD_URL = "file:///android_asset/index.html";
+    private static final int SCAN = 101;
+    private boolean scanning;
+    private boolean dashboardReady;
+    private String scanResult;
     private final ExecutorService requests = Executors.newSingleThreadExecutor();
     private final ExecutorService appListings = Executors.newSingleThreadExecutor();
     private Future<?> listing;
@@ -63,7 +68,14 @@ public final class MainActivity extends Activity {
         view.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView webView, String url, Bitmap favicon) {
+                dashboardReady = false;
                 cancelListing();
+            }
+
+            @Override
+            public void onPageFinished(WebView webView, String url) {
+                dashboardReady = DASHBOARD_URL.equals(url);
+                deliverScanResult();
             }
 
             @Override
@@ -138,6 +150,23 @@ public final class MainActivity extends Activity {
         listing = null;
     }
 
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != SCAN) return;
+        scanning = false;
+        scanResult = resultCode == RESULT_OK && data != null
+                ? data.getStringExtra(ScanActivity.STATUS) : "cancel";
+        deliverScanResult();
+    }
+
+    private void deliverScanResult() {
+        if (scanResult == null || !dashboardReady || !dashboardActive()) return;
+        view.evaluateJavascript("typeof window.tempoScanResult==='function' && window.tempoScanResult("
+                + quote(scanResult) + ")", null);
+        scanResult = null;
+    }
+
     private void startListing(String id) {
         if (!dashboardActive()) return;
         cancelListing();
@@ -191,6 +220,7 @@ public final class MainActivity extends Activity {
             Map<String, Object> status = new HashMap<>();
             status.put("connected", endpoint != null);
             status.put("origin", endpoint != null ? endpoint.origin : "");
+            status.put("transport", endpoint != null ? endpoint.transport() : "none");
             status.put("deviceId", pairing.deviceId);
             status.put("permission", SystemAccess.hasListenerAccess(MainActivity.this));
             status.put("accessibility", SystemAccess.hasGuardAccess(MainActivity.this));
@@ -222,6 +252,21 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void setOtherBrowsersGuard(boolean enabled) {
             pairing.prefs.edit().putBoolean(Pairing.OTHER_BROWSERS_GUARD, enabled).apply();
+        }
+
+        @JavascriptInterface
+        public void scanPairing() {
+            runOnUiThread(() -> {
+                if (scanning || !dashboardActive()) return;
+                try {
+                    scanning = true;
+                    startActivityForResult(new Intent(MainActivity.this, ScanActivity.class), SCAN);
+                } catch (RuntimeException unavailable) {
+                    scanning = false;
+                    scanResult = "camera";
+                    deliverScanResult();
+                }
+            });
         }
 
         @JavascriptInterface

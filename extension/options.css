@@ -93,7 +93,24 @@ svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8;
   display: grid; grid-template-rows: 1fr auto 1fr; gap: 8px;
   align-items: center; justify-items: center; text-align: center;
 }
-.dial svg { position: absolute; inset: 0; width: 100%; stroke: var(--edge); stroke-width: 6.5px; }
+.dial > svg { position: absolute; inset: 0; width: 100%; stroke: var(--edge); stroke-width: 6.5px; }
+#editLimit {
+  padding: 0; border: 0; border-radius: 50%; color: inherit; background: transparent;
+  font-weight: 400; touch-action: manipulation;
+}
+.edit-marker {
+  position: absolute; top: 82.5%; left: 82.5%; transform: translate(-50%, -50%);
+  width: clamp(36px, 12cqi, 50px); aspect-ratio: 1;
+  display: grid; place-items: center; border-radius: 50%;
+  color: var(--accent); background: var(--control); border: 1px solid var(--edge);
+  box-shadow: 0 0 0 4px var(--panel);
+  transition: background-color var(--ease), color var(--ease), border-color var(--ease);
+}
+.edit-marker svg { width: 50%; aspect-ratio: 1; }
+#editLimit:is(:hover, :focus-visible) .edit-marker {
+  background: var(--accent); border-color: var(--accent); color: var(--ink);
+}
+#editLimit:active .edit-marker { background: var(--deep); }
 .ticks { stroke: var(--edge); stroke-width: 1px; stroke-dasharray: .25 9.75; }
 #arc { stroke: var(--signal); stroke-dasharray: 0 1000;
   transition: stroke-dasharray 220ms ease-out, stroke var(--ease), opacity var(--ease); }
@@ -121,6 +138,31 @@ svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8;
 #presets button { flex: 1 1 0; min-width: max-content; padding-inline: 8px; }
 #sync { margin-top: 0; }
 #sync[aria-expanded=true] svg { display: none; }
+#pairGuide, #remoteLimit {
+  padding: 16px; background: var(--inset); border-radius: var(--radius);
+  font-size: var(--caption); color: var(--muted);
+}
+#local #pairGuide { margin-top: auto; }
+#pairGuide h3 { font: inherit; color: var(--text); font-weight: 600; margin: 0; }
+#pairGuide ol { margin: 12px 0 0; padding: 0; list-style: none; counter-reset: pairing; }
+#pairGuide li {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr); counter-increment: pairing;
+  gap: 10px; align-items: start; overflow-wrap: anywhere;
+}
+#pairGuide li + li { margin-top: 8px; }
+#pairGuide li:nth-child(2) { color: var(--text); font-weight: 600; }
+#pairURL {
+  display: inline; padding: 0; border: 0; color: var(--accent); background: transparent;
+  font-size: inherit; text-decoration: underline; text-underline-offset: 3px;
+}
+#pairURL:hover { color: var(--bright); }
+#windowIssue { color: var(--pause); }
+#editLimit[aria-busy=true] { cursor: progress; }
+#pairGuide li::before {
+  content: counter(pairing); background: var(--tint); color: var(--accent);
+  display: grid; place-items: center; border-radius: 50%; height: 22px; font-size: 13px; font-weight: 600;
+}
+#remoteLimit:focus, #timed:focus { outline: 2px solid var(--accent); outline-offset: 3px; }
 form { display: flex; flex-direction: column; flex: 1; }
 label { margin-bottom: 8px; font-size: var(--caption); font-weight: 600; }
 input, button, a, select {

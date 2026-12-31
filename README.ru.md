@@ -7,13 +7,13 @@
 <p align="center"><a href="#закройте-shorts-и-оставьте-youtube-доступным">YouTube без Shorts</a>　·　<a href="#выделите-youtube-отдельные-30-минут">Свой таймер</a>　·　<a href="#начните-перерыв-на-телефоне-и-закончите-на-компьютере">Общая пауза</a></p>
 
 <p align="center">
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.6.9-preview/TouchGrass-Windows-Setup.zip"><img src="docs/media/windows.svg" width="23%" alt="Скачать ZIP с установщиком для Windows x64"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.6.9-preview/TouchGrass-Android-debug.apk"><img src="docs/media/android.svg" width="23%" alt="Скачать APK для Android 8 и новее"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.6.9-preview/TouchGrass-macOS-arm64.zip"><img src="docs/media/macos.svg" width="23%" alt="Скачать ZIP для macOS на Apple silicon"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.6.9-preview/TouchGrass-Extension.zip"><img src="docs/media/chromium.svg" width="23%" alt="Скачать расширение для Chrome, Edge и совместимых браузеров"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.7.0-preview/TouchGrass-Windows-Setup.zip"><img src="docs/media/windows.svg" width="23%" alt="Скачать ZIP с установщиком для Windows x64"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.7.0-preview/TouchGrass-Android-debug.apk"><img src="docs/media/android.svg" width="23%" alt="Скачать APK для Android 8 и новее"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.7.0-preview/TouchGrass-macOS-arm64.zip"><img src="docs/media/macos.svg" width="23%" alt="Скачать ZIP для macOS на Apple silicon"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.7.0-preview/TouchGrass-Extension.zip"><img src="docs/media/chromium.svg" width="23%" alt="Скачать расширение для Chrome, Edge и совместимых браузеров"></a>
 </p>
 
-<p align="center"><a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.6.9-preview/TouchGrass-Windows-x64.exe">Windows без установки</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.6.9-preview/TouchGrass-macOS-x64.zip">macOS Intel</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.6.9-preview/TouchGrass-Firefox.zip">Firefox Preview</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.6.9-preview/SHA256SUMS.txt">SHA-256</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.6.9-preview">Выпуск 0.6.9 Preview</a></p>
+<p align="center"><a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.7.0-preview/TouchGrass-Windows-x64.exe">Windows без установки</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.7.0-preview/TouchGrass-macOS-x64.zip">macOS Intel</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.7.0-preview/TouchGrass-Firefox.zip">Firefox Preview</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.7.0-preview/SHA256SUMS.txt">SHA-256</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.7.0-preview">Выпуск 0.7.0 Preview</a></p>
 
 <p align="center"><a href="docs/guide.ru.md">Руководство</a>　·　<a href="docs/guide.ru.md#quick-start">Установка</a>　·　<a href="docs/guide.ru.md#connect-without-a-cable">Без кабеля</a>　·　<a href="docs/guide.ru.md#counting-and-privacy">Приватность</a>　·　<a href="docs/guide.ru.md#build-from-source">Сборка</a></p>
 
@@ -21,12 +21,18 @@
 
 | Где начать | Первые шаги |
 | --- | --- |
-| **Windows** | Полностью распакуйте ZIP с установщиком и запустите `Install.cmd`. Чтобы снова открыть панель, нажмите на значок травы в области уведомлений. |
-| **macOS** | Распакуйте архив для вашего Mac и откройте `TouchGrass.command`. Оставьте терминал открытым. |
-| **Android 8+** | Установите APK и [подключите телефон к компьютеру](docs/guide.ru.md#3-android-по-usb). В разделе **Настройки → Защита телефона** выберите **Блокировка приложений**, **YouTube в фоне** или обе службы. |
+| **Windows** | Полностью распакуйте ZIP с установщиком и запустите `Install.cmd`. Touch Grass! откроется в собственном окне WebView2. Чтобы вернуться к нему, нажмите на значок травы в области уведомлений. |
+| **macOS** | Распакуйте архив для вашего Mac, перенесите `Touch Grass!.app` в «Программы» (Applications) и запустите. У приложения собственное окно WKWebView. Для полного выхода нажмите **Cmd+Q**. |
+| **Android 8+** | Установите APK и [подключите телефон по домашней сети](docs/guide.ru.md#connect-without-a-cable). В разделе **Настройки → Защита телефона** выберите **Блокировка приложений**, **YouTube в фоне** или обе службы. |
 | **Chrome или Edge 120+** | Распакуйте ZIP. На странице расширений браузера включите **Режим разработчика**, нажмите **Загрузить распакованное расширение** и выберите папку с файлами. [Расширение](docs/guide.ru.md#extension) может работать самостоятельно, даже без интернета. |
 
-Чтобы приложение на компьютере само проверяло сайты, выберите **Этот браузер → Включить без расширения**. Если установили расширение, выберите **+ → Подключить браузер**, чтобы пользоваться общим таймером.
+**Android по Wi-Fi.** Подключите телефон и компьютер к одной домашней сети. Компьютер может быть подключён к роутеру кабелем. На компьютере выберите **Устройства → Подключить → Android → Показать QR-код**. На телефоне откройте Touch Grass! и нажмите **Сканировать QR-код**. Код одноразовый и действует 90 секунд.
+
+<p align="center"><img src="docs/media/pair-ru.gif" width="100%" alt="Компьютер показывает код подключения, а телефон сканирует его в Touch Grass!"><br><sub>В примере показан демонстрационный QR-код. Для подключения отсканируйте код со своего компьютера.</sub></p>
+
+**Встроенная проверка сайтов.** В приложении на компьютере выберите **Сайты на компьютере → Включить без расширения**.
+
+**Общий таймер в расширении.** Запустите приложение на компьютере. В том профиле браузера, где установлено расширение, откройте [локальную веб-панель](http://127.0.0.1:38765/). Выберите **Устройства → Подключить → Этот браузер → Подключить браузер**. Когда в расширении появится статус **Подключено**, нажмите на главный таймер, чтобы открыть настройку лимита в окне приложения.
 
 <details>
 <summary><b>Перед установкой или обновлением тестовой версии</b></summary>
@@ -43,15 +49,17 @@
 
 <p align="center"><img src="docs/media/shorts-ru.gif" width="100%" alt="Для YouTube выбран режим «Без лимита», а для Shorts — «Блокировать»"></p>
 
-<p align="center"><sub>Во всех трёх примерах показан настоящий интерфейс с условными данными о расходе времени.</sub></p>
+<p align="center"><sub>Во всех примерах показан настоящий интерфейс с условными данными о расходе времени.</sub></p>
 
 ## Выделите YouTube отдельные 30 минут
 
 Оставьте Shorts заблокированными. Выберите **Приложение → По таймеру** и **Таймер → Свой**, затем введите **30** минут. Обычные видео и музыка теперь расходуют только своё время. Чтобы вернуть их на общий таймер, выберите **Общий**.
 
+**Что считается?** Таймер идёт, пока YouTube на экране или его вкладка активна, даже во время поиска или паузы в видео. После переключения на другое приложение или вкладку учитывается только распознанное фоновое воспроизведение.
+
 <p align="center"><img src="docs/media/timer-ru.gif" width="100%" alt="Настройка отдельного таймера YouTube на 30 минут в день с постоянной блокировкой Shorts"></p>
 
-Правила сохраняются автоматически. Новое число минут применяется после короткой паузы во вводе. Чтобы изменить общее время, откройте **Лимит на день** и нажмите **Сохранить лимит**. Подробнее о [правилах для TikTok и других приложений](docs/guide.ru.md#choose-what-counts).
+Правила сохраняются автоматически. Новое число минут применяется после короткой паузы во вводе. Чтобы изменить общее время, нажмите на главный таймер, укажите минуты и выберите **Сохранить лимит**. Подробнее о [правилах для TikTok и других приложений](docs/guide.ru.md#choose-what-counts).
 
 ## Начните перерыв на телефоне и закончите на компьютере
 
@@ -59,7 +67,7 @@
 
 <p align="center"><img src="docs/media/sync-ru.gif" width="100%" alt="Пауза на телефоне Android и досрочное завершение перерыва с компьютера"></p>
 
-Для синхронизации один компьютер должен оставаться доступным и не уходить в спящий режим. Android можно подключить по USB. Для телефона без кабеля или браузера на втором компьютере настройте [частное подключение по HTTPS](docs/guide.ru.md#connect-without-a-cable). [Проверьте синхронизацию](docs/guide.ru.md#check-the-shared-limit) с лимитом в одну минуту.
+Для синхронизации оставьте компьютер включённым и не переводите его в спящий режим. Android также можно [подключить по USB](docs/guide.ru.md#3-android-по-usb). Для телефона или браузера на втором компьютере доступно [частное подключение по HTTPS](docs/guide.ru.md#private-https). [Проверьте синхронизацию](docs/guide.ru.md#check-the-shared-limit) с лимитом в одну минуту.
 
 <details>
 <summary><b>Какие ролики всё ещё могут быть видны или слышны?</b></summary>

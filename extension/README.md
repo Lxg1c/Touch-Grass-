@@ -9,6 +9,8 @@ Touch Grass! limits YouTube, Instagram and TikTok on the web. By default, they s
 3. Click the **Touch Grass!** toolbar icon. Under **Website limits**, choose your shared daily minutes or **∞ Always block**. Expand **Choose sites** to set the site and short-video rules. For a separate budget, set **Time** to **Custom** and enter minutes. Changes save automatically.
 4. Open a selected site. The timer counts eligible activity, even offline. Use the extension settings to pause for 5, 15 or 30 minutes or end a pause early.
 
+**Edit the daily limit from the timer.** Click or tap anywhere on the large dial, or focus it and press Enter or Space. In standalone mode this selects the minutes field. In **∞ Always block** mode it focuses **Daily timer** so you can switch modes deliberately. Opening the editor leaves any break in progress.
+
 Time resets at local midnight. Settings, time spent and the pause deadline survive browser restarts. Changing a limit preserves today's usage. Removing the extension removes its local data. Private windows require separate permission in the browser's extension settings.
 
 Other Chromium browsers need support for unpacked Manifest V3 extensions and site access. The extension recognizes Brave, Opera, Vivaldi and Yandex Browser when their browser identifiers are available. A browser that reports itself as Chrome may be labeled Chrome. Browser detection alone does not guarantee support for extensions.
@@ -25,9 +27,17 @@ To package the Firefox preview from source, copy the extension’s runtime files
 
 ## Optional sync across devices
 
-1. Start the [desktop host](../docs/guide.md#quick-start). Select **Sync with other devices** in extension settings, then **Open dashboard**. Link the browser from the dashboard's device controls. For a remote server, enter the HTTPS address and key in extension settings and select **Connect**.
-2. Check for **Linked**. While connected, the host controls limits and rules. Open a covered site and confirm the browser appears in the dashboard. The host must stay reachable.
-3. To return to the standalone timer, click **Disconnect this browser**. Your saved local rules and remaining time for the day return. Local usage is kept separate and is never uploaded or merged.
+To link a browser on the same computer without a QR code, use the profile where you installed the extension.
+
+1. Start the [desktop app](../docs/guide.md#quick-start). In extension settings, select **Sync with other devices** → **Link this browser** to open the [local web panel](http://127.0.0.1:38765/) in this profile.
+2. In that browser tab choose **Devices** → **Connect** → **This browser** → **Link this browser**. The desktop app’s own window has **Websites on this computer** for built-in checks. Browser linking takes place in the tab.
+3. Return to extension settings and check for **Linked** at the top. While connected, the host controls limits and rules.
+
+Selecting the large dial opens the daily limit editor in the desktop app. No browser tab opens automatically. Choose **Edit limit in browser** for the [local web editor](http://127.0.0.1:38765/#limits) at `/#limits`, including when the host runs without a window or is an older version.
+
+For a remote server, enter its HTTPS address and key in extension settings and select **Connect**. Change the limit on the connected computer. Keep the host reachable for sync.
+
+To return to the standalone timer, click **Disconnect this browser**. Your saved local rules and remaining time for the day return. Local usage is kept separate and is never uploaded or merged.
 
 For an unpacked upgrade, replace the files in the same folder and click **Reload** on the extension card in Chrome or Edge. Refresh any YouTube or Instagram tabs that were already open. Existing linked profiles keep their connection. The language selector supports English, Russian, German and Spanish. Linking the desktop dashboard also applies its language.
 
@@ -80,7 +90,7 @@ Detection uses a thumbnail or player's own Reel link, the post's timestamp link 
 
 Short-video-only timers count a visible clip or its background playback.
 
-When time runs out, the extension pauses players and covers pages in scope. Embedded players show a smaller notice so the surrounding page remains usable. Select **Open Touch Grass!** to manage the limit. On a covered Reel in your feed, select the green **TOUCH GRASS!** badge. Both open extension controls or, when linked to the local desktop host, the dashboard. When the block lifts, press play to resume media.
+When time runs out, the extension pauses players and covers pages in scope. Embedded players show a smaller notice so the surrounding page remains usable. Select **Open Touch Grass!** to manage the limit. On a covered Reel in your feed, select the green **TOUCH GRASS!** badge. With a local desktop connection, both actions open the app’s main window. If that window is unavailable or the extension uses another mode, they open extension settings. When the block lifts, press play to resume media.
 
 The extension checks for changes roughly every two seconds while a page is focused, media is playing or a block notice is visible. Updates from another device can take one polling interval to appear. If a linked host becomes unreachable, the extension blocks pages covered by the last known rules until it reconnects or you explicitly disconnect. Older hosts without service rules only meter YouTube playback.
 
@@ -98,7 +108,7 @@ Run the unit tests from the project root with Node.js 22 or newer.
 node --test extension/tests/*.test.mjs
 ```
 
-The browser test launches an isolated Chromium profile and local synthetic video fixtures. Its disposable extension bundle uses a random local port, so a running desktop host stays untouched. The unit tests check Firefox manifest parity and mock Firefox APIs. The tests do not launch desktop or Android Firefox.
+The browser test launches an isolated Chromium profile and local synthetic video fixtures. Its disposable extension bundle uses a random local port, so a running desktop host stays untouched. A mock host checks the native window requests and the manual web editor link, including responses from older and headless hosts. The unit tests check Firefox manifest parity and mock Firefox APIs. The tests do not launch desktop or Android Firefox.
 
 ```sh
 npm install --no-save playwright

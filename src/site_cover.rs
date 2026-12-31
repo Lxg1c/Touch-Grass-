@@ -265,7 +265,7 @@ unsafe extern "system" fn handler(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         WM_PAINT => paint(hwnd, false),
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as _),
         WM_LBUTTONUP => {
-            let _ = open::that_detached(crate::DASHBOARD);
+            crate::open_window(false);
         }
         _ => return unsafe { DefWindowProcW(hwnd, msg, wp, lp) },
     }

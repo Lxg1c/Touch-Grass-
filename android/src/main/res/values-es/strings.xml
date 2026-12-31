@@ -1,4 +1,8 @@
 <resources>
+    <string name="scan_title">Conectar por Wi-Fi</string>
+    <string name="scan_help">Apunta la cámara al código QR de Touch Grass! en tu propio ordenador.</string>
+    <string name="scan_connecting">Verificando la conexión…</string>
+    <string name="scan_cancel">Cancelar</string>
     <string name="study_unavailable">No se pudo abrir el informe en un navegador.</string>
     <string name="open_settings">Activa el acceso a las notificaciones de Touch Grass! en Ajustes.</string>
     <string name="limit_reached">Alcanzaste el límite diario. Abre Touch Grass! para hacer una pausa.</string>

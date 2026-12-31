@@ -32,6 +32,7 @@ async function run() {
     const dashboard = await context.newPage();
     await dashboard.goto(origin);
     await dashboard.click('#connect');
+    await dashboard.click('#browserTab');
     await dashboard.click('#link');
     await dashboard.locator('#toast').filter({ hasText: 'Browser linked' }).waitFor();
     const id = await worker.evaluate(async () => (await chrome.storage.local.get('deviceId')).deviceId);

@@ -9,6 +9,7 @@ import java.util.UUID;
 /** App-private state shared between the dashboard and the system-bound listener. */
 final class Pairing {
     static final String TOKEN = "token";
+    private static final String PIN = "wifiPin";
     static final String ORIGIN = "origin";
     static final String RULES = "rules";
     static final String CHROME_GUARD = "chromeGuard";
@@ -38,8 +39,9 @@ final class Pairing {
         Map<String, ?> snapshot = prefs.getAll();
         if (!snapshot.containsKey(TOKEN)) return null;
         try {
-            return new Endpoint((String) snapshot.get(ORIGIN), (String) snapshot.get(TOKEN));
-        } catch (IllegalArgumentException ignored) {
+            return new Endpoint((String) snapshot.get(ORIGIN), (String) snapshot.get(TOKEN),
+                    (String) snapshot.get(PIN));
+        } catch (IllegalArgumentException | ClassCastException ignored) {
             return null;
         }
     }
@@ -47,11 +49,11 @@ final class Pairing {
     void save(Endpoint endpoint) {
         if (!endpoint.sameAs(current())) {
             prefs.edit().putString(ORIGIN, endpoint.origin).putString(TOKEN, endpoint.token)
-                    .remove(RULES).apply();
+                    .putString(PIN, endpoint.pin).remove(RULES).apply();
         }
     }
 
     void forget() {
-        prefs.edit().remove(ORIGIN).remove(TOKEN).remove(RULES).apply();
+        prefs.edit().remove(ORIGIN).remove(TOKEN).remove(PIN).remove(RULES).apply();
     }
 }

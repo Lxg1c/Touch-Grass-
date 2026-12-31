@@ -18,11 +18,12 @@ pub fn hide_current(expected: &str) -> bool {
     valid_app(expected) && platform::inspect(Some(&expected.to_lowercase())).is_some()
 }
 
-// Keep browser-based controls and terminals available to pause or stop Tempo.
+// Keep the app, browser controls and terminals available to pause or stop the timer.
 #[cfg(any(windows, target_os = "macos", test))]
 fn protected(name: &str) -> bool {
     const FAMILIES: &[&str] = &[
         "tempo",
+        "touchgrass",
         "browser",
         "chrome",
         "chromium",
@@ -352,6 +353,7 @@ mod tests {
             "msedge.exe",
             "Firefox.exe",
             "Tempo-Windows-x64.exe",
+            "TouchGrass-Windows-x64.exe",
             "tempo.exe",
         ] {
             assert!(!valid_exe(name), "{name}");

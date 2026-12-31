@@ -8,6 +8,7 @@
   <link href="./icon.svg" rel="icon">
   <link rel="stylesheet" href="./style.css">
   <script src="./motion.js" defer></script>
+  <script src="./pairing.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
 <body>
@@ -19,6 +20,17 @@
     <symbol id="phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.6"/><path d="M11 19h2"/></symbol>
     <symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
     <symbol id="add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="pencil" viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L21 7a2 2 0 0 0-4-4L4 16Zm11-11 4 4"/></symbol>
+    <symbol id="scanIcon" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M4 12h16M8 8h2m4 8h2"/></symbol>
+    <symbol id="qrIcon" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4m-7 3v1m6-7h1m-2 7h2M6.5 6.5h.02m11 0h.02m-11 11h.02"/></symbol>
+    <symbol id="okIcon" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="pairArt" viewBox="0 0 240 108">
+      <g stroke-width="2.5"><rect x="7" y="12" width="116" height="74" rx="8" fill="#17261d"/><path d="M65 86v12m-20 1h40"/>
+      <rect x="173" y="6" width="56" height="96" rx="10" fill="#17261d"/><path d="M195 94h12M196 14h10"/>
+      <use href="#qrIcon" x="41" y="25" width="48" height="48" stroke-width="1.45"/>
+      <use href="#scanIcon" x="181" y="34" width="40" height="40" stroke-width="1.3"/></g>
+      <path d="M133 52h26m-7-7 7 7-7 7" stroke-width="3"/>
+    </symbol>
     <symbol id="apps" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
     <symbol id="ig" viewBox="0 0 24 24"><rect x="2.5" y="2.5" width="19" height="19" rx="5.6"/><circle cx="12" cy="12" r="4.3"/><circle cx="17.5" cy="6.7" r=".65"/></symbol>
     <symbol id="tt" viewBox="0 0 24 24"><path stroke-width="3.7" d="M10 10a5.1 5.1 0 1 0 4 5V3q1.5 5.1 6.3 5.4"/></symbol>
@@ -61,10 +73,11 @@
             <g id="ticks"></g>
           </svg>
           <div class="time" role="timer" aria-labelledby="remainingLabel">
-            <span id="remainingLabel" data-t="remaining"></span>
+            <span class="timeLabel"><span id="remainingLabel" data-t="remaining"></span><svg aria-hidden="true"><use href="#pencil"/></svg></span>
             <strong id="remaining">–:––</strong>
             <span id="used">…</span>
           </div>
+          <button type="button" id="editDial" data-label="editTime" aria-describedby="remainingLabel remaining" aria-controls="limits" disabled></button>
         </div>
       </div>
       <div class="controls">
@@ -99,8 +112,13 @@
         <section class="devices-group">
           <div class="row devices-heading">
             <h2 class="grow" data-t="devices"></h2>
-            <button id="connect" class="icon" data-label="connect"><svg><use href="#add"/></svg></button>
+            <button id="connect" class="row"><svg aria-hidden="true"><use href="#qrIcon"/></svg><span id="connectLabel" data-t="addDevice"></span></button>
           </div>
+          <button id="syncStatus" class="row full" hidden>
+            <span class="square"><svg aria-hidden="true"><use href="#computer"/></svg></span>
+            <span class="grow"><b data-t="computer"></b><small id="syncTransport"></small></span>
+            <svg class="muted" aria-hidden="true"><use href="#next"/></svg>
+          </button>
           <button id="browserStatus" class="row full" hidden>
             <span class="square"><svg><use href="#computer"/></svg></span>
             <span class="grow"><b data-t="browser"></b><small id="browserDetail"></small></span>
@@ -108,7 +126,7 @@
           </button>
           <div id="devices"></div>
           <button id="empty" class="row full" hidden>
-            <svg><use href="#computer"/></svg><span class="grow" data-t="first"></span>
+            <span class="square mint"><svg><use href="#phone"/></svg></span><span class="grow"><b data-t="addPhone"></b><small data-t="sameNetwork"></small></span>
             <svg class="muted"><use href="#next"/></svg>
           </button>
         </section>
@@ -129,11 +147,11 @@
         <label for="minutes" data-t="minutes"></label>
         <input id="minutes" inputmode="numeric" type="number" min="1" max="1440" required>
         <div id="choices"><button type="button">15</button><button type="button">30</button><button type="button">60</button><button type="button">90</button></div>
-        <p data-t="basis"></p>
         </div>
         <p data-t="alwaysHelp" id="alwaysHelp" hidden></p>
         </div>
         <button type="submit" class="accent full" data-t="save"></button>
+        <p id="limitBasis" data-t="basis"></p>
       </form>
       <form id="rules" data-save="idle" hidden>
         <div class="services">
@@ -209,35 +227,86 @@
         </section>
       </div>
       <div id="pairing" hidden>
-        <div id="desktop">
+        <div id="desktop" class="modes" hidden>
+          <button type="button" id="phoneTab" aria-pressed="true" aria-controls="phonePair"><svg aria-hidden="true"><use href="#phone"/></svg>Android</button>
+          <button type="button" id="browserTab" aria-pressed="false" aria-controls="browserPair"><svg aria-hidden="true"><use href="#computer"/></svg><span data-t="browser"></span></button>
+        </div>
+        <div id="browserPair" hidden>
           <div id="nativeControls" hidden>
-            <h3 data-t="nativeSites"></h3>
-            <p id="nativeHelp"></p>
+            <h3 data-t="nativeSites"></h3><p id="nativeHelp"></p>
             <button type="button" class="full accent" id="toggleNative"></button>
           </div>
           <h3 data-t="extensionTitle"></h3><p id="linkInfo"></p>
           <button class="accent full" id="link" data-t="link"></button>
-          <h3>Android · USB</h3><p data-t="adb"></p>
-          <button id="arm" class="full" data-t="arm"></button>
-          <h3 data-t="other"></h3><p data-t="remote"></p>
-          <button class="full" id="copy" data-t="copy"></button>
         </div>
-        <div id="mobile" hidden>
-          <div id="linked" hidden>
-            <p id="endpoint"></p>
-            <button class="full danger" id="disconnect" data-t="disconnect"></button>
+        <div id="phonePair">
+          <div id="linked" class="row" hidden>
+            <span class="square"><svg aria-hidden="true"><use href="#computer"/></svg></span>
+            <span class="grow"><b id="linkState"></b><small id="endpoint"></small></span>
+            <button class="danger" id="disconnect" data-t="disconnect"></button>
           </div>
-          <div id="unlinked">
-            <h3>USB</h3><p data-t="cable"></p>
-            <button class="accent full" id="usb" data-t="usb"></button>
-            <h3>HTTPS</h3>
+          <section class="pairCard" id="welcomePair">
+            <svg aria-hidden="true" class="pairArt"><use href="#pairArt"/></svg>
+            <h3 id="pairHeading" data-t="wireless"></h3>
+            <ol class="pairSteps">
+              <li data-t="sameNetwork"></li>
+              <li id="pairStep2"></li>
+              <li id="pairStep3"></li>
+            </ol>
+            <div id="wifiOptions" hidden>
+              <details id="multiNetwork" class="otherPair" hidden>
+                <summary><span class="grow" data-t="networkAdapter"></span><svg aria-hidden="true"><use href="#next"/></svg></summary>
+                <select id="pairAddress" data-label="networkAdapter"></select>
+              </details>
+              <small id="wifiNote" data-t="localOnly"></small>
+              <button id="showQR" type="button" class="pairAction accent full" disabled><svg aria-hidden="true"><use href="#qrIcon"/></svg><span data-t="showQR"></span></button>
+            </div>
+            <div id="mobile" hidden>
+              <small id="switchHint" data-t="switchHint" hidden></small>
+              <button id="scanQR" type="button" class="pairAction accent full"><svg aria-hidden="true"><use href="#scanIcon"/></svg><span data-t="scanQR"></span></button>
+            </div>
+            <div id="pairError" role="alert" hidden></div>
+            <button type="button" id="retryWifi" class="full" data-t="retry" hidden></button>
+          </section>
+          <section id="codeCard" class="pairCard" hidden>
+            <h3 data-t="scanHere"></h3>
+            <p data-t="scanStep"></p>
+            <img id="pairCode" width="272" height="272" alt="Touch Grass! QR">
+            <div class="countdown"><i></i><span data-t="qrTime"></span> <b id="expires"></b></div>
+            <small data-t="dontShare"></small>
+            <button class="full" id="cancelQR" data-t="cancelQR"></button>
+          </section>
+          <section id="pairSuccess" class="pairCard" role="status" hidden>
+            <span class="okMark"><svg aria-hidden="true"><use href="#okIcon"/></svg></span>
+            <h3 data-t="paired"></h3><p data-t="syncDone"></p>
+            <button class="full accent" id="donePair" data-t="seeTimer"></button>
+          </section>
+          <div id="wifiActive" class="row" hidden>
+            <span class="grow"><b id="wifiName"></b><small id="wifiHost"></small></span>
+            <button id="stopWifi" class="danger" data-t="stopWifi"></button>
+          </div>
+          <details id="usbDetails" class="otherPair">
+            <summary><span class="grow" data-t="usbTitle"></span><svg aria-hidden="true"><use href="#next"/></svg></summary>
+            <div id="desktopUsb"><p data-t="adb"></p>
+              <button id="arm" class="full" data-t="arm"></button>
+              <p id="usbReady" role="status" hidden></p>
+            </div>
+            <div id="unlinked" hidden><p data-t="cable"></p>
+              <button class="full" id="usb" data-t="usb"></button>
+            </div>
+          </details>
+        </div>
+        <details id="manualDetails" class="otherPair">
+          <summary><span class="grow" data-t="advanced"></span><svg aria-hidden="true"><use href="#next"/></svg></summary>
+          <div id="desktopManual"><p data-t="remote"></p><button class="full" id="copy" data-t="copy"></button></div>
+          <div id="mobileManual" hidden>
             <form id="login">
               <label for="origin" data-t="origin"></label><input id="origin" type="url" placeholder="https://limits.example.com" required>
               <label for="token" data-t="token"></label><input id="token" autocomplete="off" type="password" required>
               <button type="submit" class="full" data-t="connect"></button>
             </form>
           </div>
-        </div>
+        </details>
       </div>
     </section>
     <output id="toast" role="status" hidden></output>

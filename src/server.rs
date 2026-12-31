@@ -22,6 +22,8 @@ use std::{
 use subtle::ConstantTimeEq;
 use tokio::sync::Mutex;
 
+pub(crate) mod wifi;
+
 type Shared = Arc<Server>;
 
 pub struct Server {
@@ -29,7 +31,14 @@ pub struct Server {
     path: PathBuf,
     budget: Mutex<Budget>,
     pairing: Mutex<Option<Instant>>,
+    wifi: Mutex<wifi::Wifi>,
     extensions: Mutex<sites::Extensions>,
+}
+
+fn random_hex<const N: usize>() -> io::Result<String> {
+    let mut random = [0u8; N];
+    getrandom::fill(&mut random).map_err(|e| io::Error::other(e.to_string()))?;
+    Ok(random.iter().map(|b| format!("{b:02x}")).collect())
 }
 
 fn persist(path: &std::path::Path, data: &impl Serialize) -> io::Result<()> {
@@ -47,9 +56,7 @@ impl Server {
         let token: String = if key.try_exists()? {
             serde_json::from_slice(&fs::read(key)?)?
         } else {
-            let mut random = [0u8; 24];
-            getrandom::fill(&mut random).map_err(|e| io::Error::other(e.to_string()))?;
-            let value: String = random.iter().map(|b| format!("{b:02x}")).collect();
+            let value = random_hex::<24>()?;
             persist(&key, &value)?;
             value
         };
@@ -67,6 +74,7 @@ impl Server {
             path,
             budget: Mutex::new(budget),
             pairing: Mutex::new(None),
+            wifi: Mutex::new(wifi::Wifi::load(dir.join("wifi.json"))),
             extensions: Mutex::new(sites::Extensions::default()),
         }))
     }
@@ -135,7 +143,7 @@ async fn local_only(req: Request, next: Next) -> Response {
     res.headers_mut()
         .insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
     res.headers_mut().insert(header::CONTENT_SECURITY_POLICY,
-        "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'".parse().unwrap());
+        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'".parse().unwrap());
     res.headers_mut()
         .insert("x-content-type-options", "nosniff".parse().unwrap());
     res.headers_mut()
@@ -156,6 +164,33 @@ async fn bootstrap(State(s): State<Shared>, h: HeaderMap) -> Result<Json<Value>,
 async fn arm_usb(State(s): State<Shared>) -> Json<Value> {
     *s.pairing.lock().await = Some(Instant::now() + Duration::from_secs(90));
     Json(json!({"seconds":90}))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WindowRequest {
+    limits: bool,
+}
+
+async fn window(Json(req): Json<WindowRequest>) -> Result<Json<Value>, Code> {
+    if !crate::open_window(req.limits) {
+        return Err(Code::SERVICE_UNAVAILABLE);
+    }
+    Ok(Json(json!({"ok":true})))
+}
+
+#[cfg(target_os = "macos")]
+async fn reopen(h: HeaderMap) -> Code {
+    if h.get("x-tempo-dashboard").is_none_or(|v| v != "1")
+        || h.contains_key(header::ORIGIN)
+        || h.contains_key("sec-fetch-site")
+    {
+        Code::FORBIDDEN
+    } else if crate::open_window(false) {
+        Code::NO_CONTENT
+    } else {
+        Code::SERVICE_UNAVAILABLE
+    }
 }
 
 async fn claim_usb(State(s): State<Shared>, h: HeaderMap) -> Result<Json<Value>, Code> {
@@ -503,11 +538,15 @@ pub fn usb(s: Shared) -> Router {
 pub fn desktop(s: Shared) -> Router {
     let arm = Router::new()
         .route("/api/pair", post(arm_usb))
+        .route("/api/window", post(window))
+        .route("/api/wifi", get(wifi::status).post(wifi::configure))
         .route("/api/desktop", get(desktop_apps).post(select_desktop_apps))
         .layer(DefaultBodyLimit::max(32768))
         .route_layer(middleware::from_fn_with_state(s.clone(), authorized));
-    api(&s)
-        .merge(arm)
+    let dashboard = api(&s).merge(arm);
+    #[cfg(target_os = "macos")]
+    let dashboard = dashboard.route("/api/reopen", post(reopen));
+    dashboard
         .route("/api/bootstrap", get(bootstrap))
         .route(
             "/",
@@ -528,6 +567,15 @@ pub fn desktop(s: Shared) -> Router {
                 (
                     [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
                     include_str!("../ui/motion.js"),
+                )
+            }),
+        )
+        .route(
+            "/pairing.js",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+                    include_str!("../ui/pairing.js"),
                 )
             }),
         )

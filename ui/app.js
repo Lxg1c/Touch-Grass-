@@ -1,9 +1,11 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const android = window.TempoAndroid;
+const desktopWindow = !android && new URLSearchParams(location.search).get('native')==='1';
 const local = 'http://127.0.0.1:38765';
 const locales = ['en','ru','es','de'];
 const labels = {
+  ...pairingLabels,
   loadingApps:["Loading apps…","Загружаю приложения…","Cargando aplicaciones…","Apps werden geladen…"],
   appsUnavailable:["Couldn’t load the app list. Reopen Apps & sites to try again.","Не удалось загрузить список. Откройте «Приложения и сайты» ещё раз.","No se pudo cargar la lista. Vuelve a abrir Apps y sitios.","Liste konnte nicht geladen werden. Öffne Apps und Websites erneut."],
   hideInsight:["Don’t show this statistic again","Больше не показывать эту статистику","No volver a mostrar esta estadística","Diese Statistik nicht mehr anzeigen"],
@@ -95,6 +97,8 @@ const labels = {
   basis:["The timer resets at midnight on your computer. Each active device spends time. Changing the limit keeps today’s usage.","В полночь по времени компьютера отсчёт начнётся заново. Время списывается за каждое активное устройство. При смене лимита расход за день сохраняется.","El tiempo se reinicia a medianoche en el ordenador. Cada dispositivo activo consume tiempo. Cambiar el límite conserva el uso de hoy.","Der Timer startet um Mitternacht am Computer neu. Jedes aktive Gerät verbraucht Zeit. Änderungen behalten den heutigen Verbrauch bei."],
   privacy:["Your computer stores device names, time used and selected app IDs. Your browsing history and messages stay private.","На компьютере хранятся имена устройств, расход времени и выбранные приложения. История просмотров и сообщения не передаются.","El ordenador guarda nombres, tiempo e identificadores de las apps elegidas. No recibe tu historial ni mensajes.","Der Computer speichert Gerätenamen, Nutzungszeit und gewählte App-IDs. Verlauf und Nachrichten bleiben privat."],
   browser:["This browser","Этот браузер","Este navegador","Dieser Browser"],
+  computerSites:["Websites on this computer","Сайты на компьютере","Sitios de este ordenador","Websites auf diesem Computer"],
+  browserPairing:["For a shared timer, open the extension in your browser and choose the option to link this computer. You can also open 127.0.0.1:38765 in that browser and select This browser → Link this browser.","Для общего таймера откройте расширение в нужном браузере и выберите подключение к компьютеру. Или откройте в том же браузере 127.0.0.1:38765 и нажмите «Этот браузер» → «Подключить браузер».","Para compartir el tiempo, abre la extensión en tu navegador y elige conectar el ordenador. También puedes abrir 127.0.0.1:38765 en ese navegador y elegir Este navegador → Vincular navegador.","Öffne die Erweiterung im gewünschten Browser und verbinde sie mit dem Computer. Oder öffne dort 127.0.0.1:38765 und wähle Dieser Browser → Browser verbinden."],
   install:["The extension works on its own for websites, including background players and identifiable Reels in the feed. To share time with this app, install it and link the browser.","Расширение может работать отдельно для сайтов, фоновых плееров и распознанных Reels в ленте. Для общего лимита с приложением подключите расширение к этой панели.","La extensión también funciona sola para sitios web, reproductores en segundo plano y Reels identificables. Vincúlala para compartir el límite.","Die Erweiterung funktioniert allein für Websites, Hintergrundplayer und erkennbare Reels. Verknüpfe sie für ein gemeinsames Limit."],
   link:["Link this browser","Подключить браузер","Vincular navegador","Browser verbinden"],
   linked:["Browser linked","Браузер подключён","Navegador vinculado","Browser verbunden"],
@@ -165,12 +169,14 @@ let language = [android?.language?.(), stored, navigator.language.split('-')[0],
 const t = name => labels[name][locales.indexOf(language)];
 function applyLanguage() {
   document.documentElement.lang = language;
+  if(desktopWindow)document.querySelectorAll('[data-t="browser"]').forEach(el=>el.dataset.t='computerSites');
   document.querySelectorAll('[data-t]').forEach(node => node.textContent = t(node.dataset.t));
   document.querySelectorAll('[data-label]').forEach(node => {
     node.title = t(node.dataset.label);
     node.setAttribute('aria-label', node.title);
   });
   $('language').value = language;
+  $('connectLabel').textContent=t(android?'scanQR':'addDevice');
   if(android?.setLanguage) android.setLanguage(language);
   document.querySelectorAll('[data-pause]').forEach(btn=>{
     if(Number(btn.dataset.pause)){
@@ -266,6 +272,7 @@ function status(kind,label) {
 }
 let browserLinked, permanent=false;
 function pingBrowser(){
+  if(desktopWindow)return;
   window.postMessage({type:'tempo:ping',language},location.origin);
 }
 function displayBrowser(){
@@ -282,7 +289,7 @@ function displayBrowser(){
   $('browserStatus').hidden=false;
   $('browserDetail').textContent=t(connected?'extActive':browserLinked===false?'needLink':native?(available?'nativeOn':'nativePermission'):'nativeStart');
   $('browserStatus').classList.toggle('live',connected || (native && available && browserLinked===undefined));
-  $('linkInfo').textContent=t(connected?'linked':browserLinked===false?'needLink':'install');
+  $('linkInfo').textContent=t(desktopWindow?'browserPairing':connected?'linked':browserLinked===false?'needLink':'install');
   $('link').hidden=browserLinked!==false;
 }
 function protection(info) {
@@ -317,6 +324,7 @@ function setMode(always) {
   $('always').setAttribute('aria-pressed',String(always));
   const update=()=>{
     $('timedFields').hidden=always;
+    $('limitBasis').hidden=always;
     $('minutes').disabled=always;
     $('alwaysHelp').hidden=!always;
     $('alwaysHelp').textContent=t('alwaysHelp')+(state?.paused_until?' '+t('pausedRule'):'');
@@ -327,12 +335,13 @@ function setMode(always) {
   }else update();
 }
 let drawerScroll=0, rulesRequest=0;
-function show(next='') {
+function show(next='', tab='phone') {
   const info = phone();
   if (info && !info.connected && next==='') next='pairing';
   const previous=page, drawer=$('rulesDrawer'), panel=$('panel');
   const wasOpen=page==='rules', expanded=next==='rules';
   if(wasOpen && !expanded)flushRules();
+  if(previous==='pairing')pairUI.leave();
   page=next;
   motion.stopScroll();
   if(!expanded)rulesRequest++;
@@ -369,15 +378,11 @@ function show(next='') {
     setMode(!!state.rules?.always);
   }
   if (next==='rules') displayBrowserGuard(info);
-  $('desktop').hidden = !!info;
-  $('mobile').hidden = !info;
   if(info) {
-    $('linked').hidden = !info.connected;
-    $('unlinked').hidden = info.connected;
-    $('endpoint').textContent = info.origin;
     if(!info.connected) status('', t('unpaired'));
     protection(info);
   } else displayBrowser();
+  if(next==='pairing')pairUI.open(info,tab);
   if(expanded){
     const top=$('manage').getBoundingClientRect().top+window.scrollY-12;
     motion.resize(drawer,()=>{drawer.hidden=false;},{fade:true,duration:280});
@@ -414,7 +419,7 @@ function renderDevices(s, info) {
   if (info && !cards.some(d=>d.device_id===info.deviceId)) {
     cards.push({device_id:info.deviceId, name:'Android', used_seconds:0, last_seen:s.now});
   }
-  $('empty').hidden = cards.length>0;
+  $('empty').hidden = !!info || cards.some(d=>/android|phone/i.test(d.name));
   $('devices').replaceChildren(...cards.map(d=>{
     const row=document.createElement('div');
     const mobile=/android|phone/i.test(d.name);
@@ -463,8 +468,9 @@ function render(s) {
   if(s.rules) renderSummary(s.rules);
   renderTimers(s);
   if(page==='rules') renderRuleHints();
-  $('edit').disabled=false;
+  $('edit').disabled=$('editDial').disabled=false;
   renderDevices(s,info);
+  if(info)pairUI.connection(info,true);
 }
 window.tempoReply=(id,code,data)=>{
   const reply=pending.get(id);
@@ -501,11 +507,15 @@ async function refresh(path='state',body) {
   const id=++latest;
   try {
     const data=await request(path,body);
-    if(id===latest) { render(data); lastError=''; }
+    if(id===latest) {
+      render(data); lastError='';
+      if(!android && !page && location.hash==='#limits')openDailyLimit();
+    }
     return true;
   } catch(e) {
     if(id===latest) {
       status('',t('offline'));
+      if(android)pairUI.connection(phone(),false);
       const label=e.message==='noAuth'?'noAuth':'error';
       if(lastError!==label || body) toast(t(label));
       lastError=label;
@@ -532,7 +542,7 @@ $('setupAndroid').onclick=$('health').onclick=()=>show('protection');
 $('guardAction').onclick=()=>android.openAccessibility();
 $('mediaAction').onclick=()=>android.openSettings();
 $('powerAction').onclick=()=>android.openBattery();
-$('browserStatus').onclick=()=>show('pairing');
+$('browserStatus').onclick=()=>show('pairing','browser');
 $('toggleNative').onclick=async()=>{
   if(android||!desktopConfig)return;
   $('toggleNative').disabled=true;
@@ -547,7 +557,7 @@ $('toggleNative').onclick=async()=>{
   finally{$('toggleNative').disabled=false;}
 };
 $('close').onclick=()=>show();
-$('connect').onclick=$('empty').onclick=$('goDevices').onclick=()=>show('pairing');
+$('connect').onclick=$('empty').onclick=$('goDevices').onclick=$('syncStatus').onclick=()=>show('pairing');
 $('edit').disabled=true;
 $('manage').disabled=true;
 const services={youtube:'YouTube',instagram:'Instagram',tiktok:'TikTok'};
@@ -565,18 +575,51 @@ function renderTimers(s){
   const host=$('separateList');
   const timers=[...Object.entries(s.app_timers||{}),...Object.entries(desktopConfig?.app_timers||{})];
   $('separateTimers').hidden=!timers.length;
-  const rows=timers.map(([id,timer])=>{
-    const row=document.createElement('div'), label=document.createElement('span');
-    const left=document.createElement('b'), max=document.createElement('small');
-    row.className='timerReading';
+  // Keep the focused button in the DOM while the clocks update.
+  timers.forEach(([id,timer],i)=>{
+    const editable=Object.hasOwn(services,id) || !!desktopConfig?.app_timers?.[id]
+      || (android && (android.requestLaunchableApps || android.launchableApps));
+    let row=host.children[i];
+    if(!row || row.dataset.app!==id){
+      const item=document.createElement(editable?'button':'div');
+      item.className='timerReading';
+      item.dataset.app=id;
+      item.innerHTML='<span></span><b></b><small></small>';
+      if(editable){
+        item.insertAdjacentHTML('beforeend','<svg aria-hidden="true"><use href="#pencil"/></svg>');
+        item.onclick=()=>editAppTime(id);
+      }
+      if(row)row.replaceWith(item);
+      else host.append(item);
+      row=item;
+    }
+    const [label,left,max]=row.children;
     label.textContent=timerName(id);
     left.textContent=formatClock(timer.remaining_seconds);
     left.classList.toggle('empty',timer.blocked);
     max.textContent='/ '+duration(timer.limit_seconds);
-    row.append(label,left,max);
-    return row;
   });
-  host.replaceChildren(...rows);
+  while(host.childElementCount>timers.length)host.lastElementChild.remove();
+}
+let focusApp;
+function focusMinutes(id){
+  if(page!=='rules')return;
+  const field=Array.from($('rules').querySelectorAll('input[data-timer]')).find(el=>el.dataset.timer===id);
+  if(!field && $('appList').hasAttribute('aria-busy')){focusApp=id;return;}
+  if(!field || field.disabled || !field.getClientRects().length)return toast(t('appsUnavailable'));
+  motion.stopScroll();
+  motion.cancel($('rulesDrawer'));
+  field.scrollIntoView({block:'center'});
+  field.focus({preventScroll:true});
+  field.select();
+}
+async function editAppTime(id){
+  if(page!=='rules')await openRules();
+  if($('filter').value && !Object.hasOwn(services,id)){
+    $('filter').value='';
+    renderPhoneChoices();
+  }
+  focusMinutes(id);
 }
 function renderSummary(rules) {
   const mobile=[...rules.apps,...(rules.blocked_apps||[])];
@@ -689,6 +732,8 @@ function renderPhoneChoices(){
 window.tempoApps=(requestId,apps)=>{
   if(page!=='rules' || requestId!==String(rulesRequest))return;
   $('appList').removeAttribute('aria-busy');
+  const target=focusApp;
+  focusApp=null;
   $('appsPending').hidden=Array.isArray(apps);
   if(!Array.isArray(apps)){
     $('appsPending').textContent=t('appsUnavailable');
@@ -696,6 +741,7 @@ window.tempoApps=(requestId,apps)=>{
   }
   phoneList=apps.sort((a,b)=>Number(selectedPhone.has(b.id))-Number(selectedPhone.has(a.id)));
   renderPhoneChoices();
+  if(target)focusMinutes(target);
   motion.appear($('appList'),6,180);
 };
 const sections={youtube:'Shorts',instagram:'Reels'};
@@ -834,6 +880,7 @@ function timerControl(id,name,draft,policy=false,change=()=>{}){
     mode.add(option);
   }
   minutes.type='number';
+  minutes.dataset.timer=id;
   minutes.inputMode='numeric';
   minutes.min=1; minutes.max=1440; minutes.required=true;
   minutes.setAttribute('aria-label',name+' · '+t('minutes'));
@@ -914,6 +961,7 @@ for(const [id,name] of Object.entries(services)){
 }
 async function openRules(){
   if(!state?.rules) return;
+  focusApp=null;
   if(ruleWriter || unsaved.size){
     show('rules');
     flushRules();
@@ -1108,7 +1156,18 @@ window.addEventListener('pagehide',flushRules);
 document.addEventListener('visibilitychange',()=>{if(document.hidden && writeDelay)flushRules();});
 $('timed').onclick=()=>setMode(false);
 $('always').onclick=()=>setMode(true);
-$('edit').onclick=()=>{ if(state) show('limits'); };
+function openDailyLimit(){
+  if(!state)return;
+  if(!android && location.hash==='#limits')history.replaceState(null,'',location.pathname+location.search);
+  show('limits');
+  if(permanent)$('always').focus({preventScroll:true});
+  else {
+    $('minutes').focus({preventScroll:true});
+    $('minutes').select();
+  }
+}
+$('edit').onclick=$('editDial').onclick=openDailyLimit;
+window.addEventListener('hashchange',()=>{if(!android && location.hash==='#limits')openDailyLimit();});
 document.addEventListener('keydown',e=>{ if(e.key==='Escape' && !rulePicker.open) show(); });
 $('choices').onclick=e=>{if(e.target.tagName==='BUTTON') $('minutes').value=e.target.textContent;};
 $('limits').onsubmit=async e=>{
@@ -1123,7 +1182,7 @@ document.querySelectorAll('[data-pause]').forEach(btn=>{
 
 let timeout;
 window.addEventListener('message',e=>{
-  if(android || e.source!==window || e.origin!==location.origin) return;
+  if(android || desktopWindow || e.source!==window || e.origin!==location.origin) return;
   if(e.data?.type==='tempo:status' && typeof e.data.linked==='boolean'){
     browserLinked=e.data.linked;displayBrowser();return;
   }
@@ -1136,10 +1195,6 @@ $('link').onclick=async()=>{
   window.postMessage({type:'tempo:link',origin:location.origin,token:key,language},location.origin);
   clearTimeout(timeout);
   timeout=setTimeout(()=>toast(t('missing')),3200);
-};
-$('arm').onclick=async()=>{
-  try {await request('pair',{});toast(t('ready'));}
-  catch {toast(t('error'));}
 };
 $('copy').onclick=async()=>{
   try {
@@ -1155,6 +1210,7 @@ async function save(origin,token) {
   show();
   if(await refresh()) {
     if(!phone().guardRunning) show('protection');
+    else toast(t('paired'));
   } else show('pairing');
 }
 $('usb').onclick=async()=>{
@@ -1162,16 +1218,24 @@ $('usb').onclick=async()=>{
   catch {toast(t('pairError'));}
 };
 $('login').onsubmit=e=>{ e.preventDefault();save($('origin').value.trim(),$('token').value.trim()); };
-$('disconnect').onclick=()=>{
+function clearConnection(){
   ++ruleEpoch;
   unsaved.clear();
   clearTimeout(writeDelay);
   setSaveStatus('idle');
-  android.disconnect();
   ++latest;
   state=null;
+  lastSummary=null;
+  $('edit').disabled=$('editDial').disabled=$('manage').disabled=true;
+  $('syncStatus').hidden=true;
+  $('devices').replaceChildren();
+}
+$('disconnect').onclick=()=>{
+  android.disconnect();
+  clearConnection();
   show('pairing');
 };
+const pairUI=initPairing();
 window.addEventListener('focus',poll);
 document.addEventListener('visibilitychange',poll);
 show();

@@ -1,4 +1,4 @@
-import { DEFAULT_ORIGIN, dashboard, isDashboard, parseOrigin, permission } from './connection.mjs';
+import { DEFAULT_ORIGIN, dashboard, isDashboard, parseOrigin, permission, showDesktopWindow } from './connection.mjs';
 import { editorChoices, sectionChoice, siteChoice, siteRules } from './budget.mjs';
 
 import './labels.js';
@@ -388,17 +388,59 @@ function panel(sync) {
   if (incoming.hidden) resize(outgoing, incoming, () => {
     outgoing.hidden = true;
     incoming.hidden = false;
+    if (sync) $('#open').before($('#pairGuide'));
+    else $('#local').append($('#pairGuide'));
   });
   $('#sync').hidden = Boolean(connection);
   $('#sync span').textContent = sync ? text.back : text.sync;
   $('#sync').setAttribute('aria-expanded', String(sync));
 }
 
+$('#pairURL').href = DEFAULT_ORIGIN;
+$('#pairURL').textContent = new URL(DEFAULT_ORIGIN).host;
+
+$('#editLimit').onclick = async () => {
+  if (connection && isDashboard(connection.origin)) {
+    const config = connection;
+    const button = $('#editLimit');
+    const issue = $('#windowIssue');
+    if (button.hasAttribute('aria-busy')) return;
+    button.setAttribute('aria-busy', 'true');
+    issue.hidden = true;
+    try {
+      await showDesktopWindow(config, true);
+    } catch (error) {
+      if (config !== connection) return;
+      issue.dataset.text = ['noWindow', 'token'].includes(error.message) ? error.message : 'network';
+      issue.textContent = text[issue.dataset.text];
+      issue.hidden = false;
+      issue.focus();
+    } finally {
+      if (config === connection) button.removeAttribute('aria-busy');
+    }
+    return;
+  }
+  // Keep the current mode and any running break intact. In permanent mode
+  // moving focus to the timer switch leaves activation up to the user.
+  if (!connection) panel(false);
+  const target = connection ? $('#remoteLimit') : $('#minutes').disabled ? $('#timed') : $('#minutes');
+  target.focus({ preventScroll: true });
+  if (target === $('#minutes')) target.select();
+  target.scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+};
+
 function captions() {
   $('#status').textContent = connection ? text.linked : text.profile;
   $('#status').classList.toggle('linked', Boolean(connection));
   $('#manual').textContent = connection ? text.connection : text.sync;
   $('#syncInfo').textContent = connection ? text.managed : text.info;
+  $('#open span').textContent = connection ? text.webLimit : text.open;
+  $('#open').classList.toggle('secondary', Boolean(connection));
+  const editLabel = connection ? text.editOnPC : text.editLimit;
+  $('#editLimit').ariaLabel = editLabel;
+  $('#editLimit').title = editLabel;
+  $('#pairGuide').hidden = Boolean(connection);
+  $('#remoteLimit').hidden = !connection || isDashboard(connection.origin);
   $('#token').placeholder = connection ? text.replace : text.enter;
   $('form button').textContent = connection ? text.update : text.connect;
   $('form output').textContent = '';
@@ -414,7 +456,9 @@ function render(config) {
   feedback();
   captions();
   panel(Boolean(config));
-  $('#open').href = config?.origin || DEFAULT_ORIGIN;
+  $('#windowIssue').hidden = true;
+  $('#editLimit').removeAttribute('aria-busy');
+  $('#open').href = config && isDashboard(config.origin) ? config.origin + '/#limits' : DEFAULT_ORIGIN;
   $('#open').hidden = Boolean(config && !isDashboard(config.origin));
   $('#timer').hidden = true;
   $('#appTimers').hidden = true;

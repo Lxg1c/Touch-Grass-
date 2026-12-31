@@ -1,4 +1,8 @@
 <resources>
+    <string name="scan_title">Подключение по Wi-Fi</string>
+    <string name="scan_help">Наведите камеру на QR-код Touch Grass! на своём компьютере.</string>
+    <string name="scan_connecting">Проверяем подключение…</string>
+    <string name="scan_cancel">Отмена</string>
     <string name="study_unavailable">Не удалось открыть отчёт в браузере.</string>
     <string name="open_settings">Разрешите Touch Grass! доступ к уведомлениям в настройках телефона.</string>
     <string name="limit_reached">Лимит на сегодня исчерпан. Откройте Touch Grass! для временной паузы.</string>

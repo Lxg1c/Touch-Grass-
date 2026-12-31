@@ -38,7 +38,7 @@ function Set-TouchGrassShortcut([string]$Path, [string]$Arguments) {
 }
 
 # The app and its icon are self-contained. No browser extension is installed.
-$version = '0.6.9'
+$version = '0.7.0'
 $payload = @{}
 foreach ($file in @($exeName, 'Uninstall.ps1', 'TouchGrass.ico')) {
     $payload[$file] = [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot $file))
@@ -108,5 +108,5 @@ foreach ($key in @('NoModify', 'NoRepair')) {
     New-ItemProperty -LiteralPath $appKey -Name $key -Value 1 -PropertyType DWord -Force | Out-Null
 }
 Write-Output "Installed $title $($version) in $root"
-Write-Output "To limit sites, choose This browser > Enable without an extension in the dashboard."
-if (!$NoLaunch) { Start-Process -FilePath $exe -WorkingDirectory $root -WindowStyle Hidden }
+Write-Output "To limit sites, choose Websites on this computer > Enable without an extension."
+if (!$NoLaunch) { Start-Process -FilePath $exe -WorkingDirectory $root }

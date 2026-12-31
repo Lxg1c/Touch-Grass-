@@ -11,12 +11,18 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.Proxy;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.util.Collections;
+
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLException;
 
 /** Synchronous transport for worker threads. Never accept redirects carrying the bearer token. */
 final class Api {
+    static final int UNTRUSTED = 495;
     static final class Result {
         final int status;
         final JSONObject data;
@@ -34,17 +40,30 @@ final class Api {
     static Result request(Endpoint endpoint, String method, String path, String body) {
         boolean usb = "/api/usb".equals(path);
         if (!usb && endpoint == null) return Result.error(401, "Pair this device first.");
+        if (usb) return exchange(Endpoint.USB + path, null, null, method, body);
+        return exchange(endpoint.origin + path, endpoint.pin, endpoint.token, method, body);
+    }
+
+    static Result exchange(String address, String pin, String bearer, String method, String body) {
         HttpURLConnection conn = null;
         try {
-            URL url = new URL((usb ? Endpoint.USB : endpoint.origin) + path);
-            conn = (HttpURLConnection) url.openConnection();
+            URL url = new URL(address);
+            if (pin != null) {
+                if (!"https".equals(url.getProtocol())) return Result.error(UNTRUSTED, "HTTPS required.");
+                HttpsURLConnection https = (HttpsURLConnection) url.openConnection(Proxy.NO_PROXY);
+                conn = https;
+                // The platform still checks the URL host against the certificate's IP SAN.
+                https.setSSLSocketFactory(PinnedTls.forPin(pin));
+            } else {
+                conn = (HttpURLConnection) url.openConnection();
+            }
             conn.setInstanceFollowRedirects(false);
             conn.setUseCaches(false);
             conn.setConnectTimeout(2500);
             conn.setReadTimeout(2500);
             conn.setRequestMethod(method);
             conn.setRequestProperty("Accept", "application/json");
-            if (!usb) conn.setRequestProperty("Authorization", "Bearer " + endpoint.token);
+            if (bearer != null) conn.setRequestProperty("Authorization", "Bearer " + bearer);
             if ("POST".equals(method)) {
                 byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
                 conn.setDoOutput(true);
@@ -69,6 +88,8 @@ final class Api {
             } catch (JSONException invalidResponse) {
                 return Result.error(status >= 400 ? status : 502, "Unexpected response from the host.");
             }
+        } catch (SSLException | GeneralSecurityException rejected) {
+            return Result.error(pin == null ? 0 : UNTRUSTED, "Cannot verify the host.");
         } catch (IOException | RuntimeException offline) {
             return Result.error(0, "Cannot reach the host. Check the connection.");
         } finally {

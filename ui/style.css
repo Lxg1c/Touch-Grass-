@@ -77,6 +77,17 @@ i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;bo
   position:relative;width:min(100%,62vh);aspect-ratio:1;container-type:inline-size;
 }
 .dial>svg{width:100%;height:auto;display:block}
+#editDial{position:absolute;inset:4%;padding:0;border-radius:50%;background:transparent}
+#editDial:focus-visible{outline-offset:6px}
+.timeLabel{display:flex;align-items:center;gap:.32em}
+.timeLabel svg{width:.9em;height:.9em;opacity:.8}
+.dial:has(#editDial:focus-visible) .timeLabel,.dial:has(#editDial:active) .timeLabel{color:var(--mint)}
+@media(hover:hover){
+  #editDial:not(:disabled):hover{background:#aaff9006}
+  .dial:hover .timeLabel{color:var(--mint)}
+}
+.dial:has(#editDial:active) #remaining{transform:scale(.965)}
+#remaining{transition:transform .15s}
 .track,.arc{stroke-width:7;stroke:#2b2e2f}
 .arc{stroke:url(#mint);stroke-linecap:round;stroke-dasharray:1000 1000;transition:stroke-dasharray .4s ease,opacity .22s}
 .track,#ticks .major{transition:stroke .24s}
@@ -176,7 +187,8 @@ i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;bo
   #presets button{font-size:.86rem}
 }
 .devices-heading{margin:0 0 .45rem}
-#connect{height:2.35rem;width:2.35rem}
+#connect{gap:.52rem;color:var(--mint);background:#243426;border-radius:2rem;font-size:.92rem;padding:.54rem .95rem;line-height:1.15;justify-content:center;text-align:center}
+#connect svg{width:1.18rem;height:1.18rem}
 .device{padding:clamp(12px,1.8vh,22px) 0}
 .device+.device{border-top:1px solid var(--line)}
 .device b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -185,8 +197,9 @@ i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;bo
 .playing small,.playing i{color:var(--green)}
 .device>span:last-child{font-weight:550;white-space:nowrap}
 #empty{margin-top:.7rem;background:var(--panel);padding:1.1rem}
-#empty svg:first-child{color:var(--mint)}
-#health,#browserStatus{padding:1rem .95rem;gap:.8rem;margin:.5rem 0;background:var(--panel);border-radius:1.1rem}
+#empty,#syncStatus,#health,#browserStatus{padding:1rem .95rem;gap:.8rem;margin:.5rem 0;background:var(--panel);border-radius:1.1rem}
+#syncStatus.live .square,#linked.live .square,#syncStatus.live small{color:var(--mint)}
+#syncStatus:not(.live) small,#linked:not(.live) small{color:var(--amber)}
 #health{background:#352820;color:#ffd9ac;margin:0 0 1rem}
 #health small{color:#eccfa8}
 #health .square{color:#ffc579;background:#523924}
@@ -222,6 +235,74 @@ i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;bo
 #prefs .full,#linked .full,#login button,#choices{margin-top:.7rem}
 #prefs .full+p{margin-top:1.6rem}
 #limits p{margin:1.5rem 0}
+#limits #limitBasis{margin-top:1rem}
+#timedFields{padding-bottom:1rem}
+@media(max-height:575px){
+  #panel:has(#limits:not([hidden])){padding-top:.8rem}
+  #panel:has(#limits:not([hidden]))>.title{margin-bottom:.75rem}
+  #limits .modes button{min-height:44px;padding:.42rem}
+  #limits label{margin:.65rem 0 .35rem}
+  #timedFields{padding-bottom:.72rem}
+}
+/* The guide uses the same three steps on each side of the connection. */
+#pairing{width:min(100%,36rem);margin-inline:auto}
+#desktop{margin-bottom:1rem}
+#desktop button,.pairAction{display:flex;align-items:center;gap:.65rem;justify-content:center}
+#desktop button{min-height:48px}
+#desktop button span{font-size:1rem;line-height:1.15}
+.pairCard,#browserPair{
+  background:var(--panel);border-radius:1.35rem;padding:clamp(16px,3vw,26px);
+}
+.pairCard{text-align:center}
+#panel .pairCard h3{margin:.25rem 0 .7rem;font-size:1.33rem;text-wrap:balance;line-height:1.25}
+.pairArt{display:block;width:min(55%,196px);height:auto;aspect-ratio:240/108;color:var(--mint);margin:.3rem auto 1.1rem}
+.pairSteps{list-style:none;padding:0;counter-reset:step;display:grid;gap:.93rem;margin:1.3rem 0 1.25rem}
+.pairSteps li{display:flex;align-items:flex-start;gap:.85rem;line-height:1.38;color:#e3e9e3;text-align:left;text-wrap:pretty}
+.pairSteps li::before{
+  counter-increment:step;content:counter(step);flex:none;display:grid;place-items:center;
+  width:1.65rem;height:1.65rem;border-radius:50%;font-weight:600;background:#2c4030;color:var(--mint);font-size:.92rem;
+}
+.pairAction{font-weight:650;font-size:1.06rem;min-height:50px}
+.pairCard small{line-height:1.45;text-wrap:pretty}
+#pairError,#panel #usbReady{color:var(--amber);margin:1rem 0 0;font-size:.96rem;line-height:1.4;text-wrap:pretty}
+#retryWifi,#cancelQR{margin-top:1rem}
+#wifiNote,#switchHint{text-align:left;margin:1rem 0;padding-top:.83rem;border-top:1px solid #383e38}
+#multiNetwork{text-align:left;border:0}
+#multiNetwork>summary{padding:.35rem 0;color:var(--dim);font-size:.91rem}
+#multiNetwork:not([hidden])+#wifiNote{margin-top:.1rem}
+#pairCode{display:block;max-width:100%;width:min(100%,21rem,44vh);height:auto;aspect-ratio:1;margin:1rem auto 1.2rem;background:white;border-radius:1rem;image-rendering:pixelated}
+.countdown{display:flex;align-items:center;justify-content:center;gap:.48rem;color:var(--mint);font-variant-numeric:tabular-nums;margin-bottom:.35rem}
+.okMark{display:grid;place-items:center;margin:.6rem auto 1rem;border-radius:50%;width:4.65rem;height:4.65rem;color:#153a19;background:var(--mint)}
+.okMark svg{width:2.5rem;height:2.5rem;stroke-width:2.6}
+#pairSuccess p{margin-block:1rem 1.5rem;text-wrap:balance}
+#wifiActive,#linked{padding:.92rem;background:var(--panel);border-radius:1rem;gap:.75rem;margin:.88rem 0;flex-wrap:wrap}
+#linked{margin-top:0}
+#linked .grow,#wifiActive .grow{min-width:min(10rem,100%);overflow-wrap:anywhere}
+#linked button,#wifiActive button{font-size:.88rem;padding:.55rem .8rem}
+.otherPair{border-bottom:1px solid var(--line);margin-top:.4rem}
+.otherPair[open]{padding-bottom:1rem}
+.otherPair>summary{cursor:pointer;display:flex;align-items:center;gap:.6rem;list-style:none;padding:1rem .45rem;font-weight:550;min-height:48px}
+.otherPair>summary::-webkit-details-marker{display:none}
+.otherPair>summary svg{width:1.05rem;transform:rotate(90deg);transition:transform .18s;color:var(--dim)}
+.otherPair[open]>summary svg{transform:rotate(-90deg);color:var(--mint)}
+#panel:has(#pairing:not([hidden]))>.title{width:min(100%,36rem);margin-inline:auto}
+@media(min-width:760px) and (max-height:900px){
+  #panel:has(#pairing:not([hidden])){padding-top:1.2rem}
+  #panel:has(#pairing:not([hidden]))>.title{margin-bottom:1rem}
+  #pairing .pairCard{padding:1.25rem 1.65rem}
+  .pairArt{width:148px;margin:.1rem auto .65rem}
+  .pairSteps{gap:.65rem;margin:1.15rem 0 .6rem}
+  #panel .pairCard h3{margin-top:0}
+}
+#pairing #login label:first-child{margin-top:0}
+@media(max-width:420px) {
+  #desktop button{font-size:.96rem;gap:.35rem}
+  #desktop button span{font-size:.92rem}
+  #desktop button svg{width:1.1rem}
+  #connect{font-size:.85rem;max-width:65%;gap:.4rem;padding-inline:.74rem}
+  #linked button{width:100%}
+  #panel .pairCard h3{font-size:1.2rem}
+}
 #choices button{padding:.75rem}
 #panel #ruleBudget{font-size:.94rem;color:var(--mint);margin:0 0 .75rem;font-variant-numeric:tabular-nums}
 #panel #ruleBudget.closed,.rule small.closed{color:var(--amber)}
@@ -277,6 +358,9 @@ i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;bo
 #separateList{max-height:14rem;overflow:auto}
 .timerReading{display:flex;align-items:baseline;gap:.42rem;padding:.55rem 0;font-variant-numeric:tabular-nums}
 .timerReading+.timerReading{border-top:1px solid var(--line)}
+button.timerReading{width:100%;text-align:left;background:none;border-radius:0;font-weight:400}
+.timerReading svg{width:1rem;height:1rem;color:var(--dim);align-self:center;margin-inline:.25rem}
+button.timerReading:focus-visible{outline-offset:-2px;border-radius:.5rem}
 .timerReading span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .timerReading b{color:var(--mint)}
 .timerReading b.empty{color:var(--amber)}

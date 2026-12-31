@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate as flush } from 'node:timers/promises';
 import { Tracker } from '../tracker.mjs';
-import { DEFAULT_ORIGIN, activity, dashboard, decision, forSite, isDashboard, parseOrigin, permission, request, webRules } from '../connection.mjs';
+import { DEFAULT_ORIGIN, activity, dashboard, decision, forSite, isDashboard, parseOrigin, permission, request, showDesktopWindow, webRules } from '../connection.mjs';
 import '../labels.js';
 import '../policy.js';
 import '../shorts.js';
@@ -123,6 +123,32 @@ test('authenticated pulse, no redirects and no cookies', async t => {
   await assert.rejects(request(config), /network/);
   mock.mock.mockImplementation(async () => new Response(null, { status: 401 }));
   await assert.rejects(request(config), /token/);
+});
+
+test('native window requests are authenticated, local only and independent of browser activity', async t => {
+  const config = { origin: DEFAULT_ORIGIN, token: 'test-key' };
+  let status = 200;
+  const mock = t.mock.method(globalThis, 'fetch', async () => Response.json({ ok: true }, { status }));
+  await assert.rejects(showDesktopWindow({ ...config, origin: 'https://example.test' }, true), /address/);
+  await assert.rejects(showDesktopWindow({ ...config, origin: 'http://localhost:9000' }, false), /address/);
+  await assert.rejects(showDesktopWindow(config, 'true'), /address/);
+  assert.equal(mock.mock.callCount(), 0);
+  for (const [origin, limits] of [[DEFAULT_ORIGIN, true], ['http://localhost:38765', false]]) {
+    await showDesktopWindow({ ...config, origin }, limits);
+    const [url, options] = mock.mock.calls.at(-1).arguments;
+    assert.equal(url, origin + '/api/window');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.redirect, 'error');
+    assert.deepEqual(options.headers, { Authorization: 'Bearer test-key', 'Content-Type': 'application/json' });
+    assert.deepEqual(JSON.parse(options.body), { limits });
+  }
+  for (const [code, reason] of [[404, /noWindow/], [503, /noWindow/], [401, /token/], [403, /token/], [500, /network/]]) {
+    status = code;
+    await assert.rejects(showDesktopWindow(config, true), reason);
+  }
+  mock.mock.mockImplementation(() => Response.json({ blocked: false }));
+  await assert.rejects(showDesktopWindow(config, true), /network/);
 });
 
 test('only web rules leave the worker, with backward compatibility for old hosts', () => {

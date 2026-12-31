@@ -1,4 +1,8 @@
 <resources>
+    <string name="scan_title">Connect over Wi-Fi</string>
+    <string name="scan_help">Point the camera at the Touch Grass! QR code on your own computer.</string>
+    <string name="scan_connecting">Verifying the connection…</string>
+    <string name="scan_cancel">Cancel</string>
     <string name="study_unavailable">No browser could open the report.</string>
     <string name="app_name" translatable="false">Touch Grass!</string>
     <string name="open_settings">Enable notification access for Touch Grass! in Settings.</string>

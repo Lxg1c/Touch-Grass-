@@ -14,7 +14,7 @@
       <header>
         <img src="icon.svg" width="40" height="40" alt="">
         <h1>Touch Grass!</h1>
-        <span id="status"></span>
+        <span id="status" role="status"></span>
         <select id="language" aria-label="Language">
           <option value="en">English</option>
           <option value="ru">Русский</option>
@@ -28,7 +28,7 @@
           <span id="limit"></span>
         </div>
         <div id="timer" hidden>
-          <div class="dial">
+          <button type="button" class="dial" id="editLimit" aria-label="Edit daily limit" aria-describedby="metric budget used">
             <svg viewBox="0 0 250 250" aria-hidden="true">
               <circle class="track" cx="125" cy="125" r="115"/>
               <circle class="ticks" cx="125" cy="125" r="104" pathLength="600"/>
@@ -37,7 +37,10 @@
             <span id="metric"></span>
             <strong id="budget" role="timer" aria-labelledby="metric"></strong>
             <span id="used"></span>
-          </div>
+            <span class="edit-marker" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/></svg>
+            </span>
+          </button>
         </div>
         <div id="appTimers" hidden>
           <div class="row"><strong data-text="independent">Site timers</strong><span data-text="left">Remaining today</span></div>
@@ -189,12 +192,22 @@
           <span role="alert" data-text="saveError">Changes could not be saved.</span>
           <button id="retrySave" type="button" class="secondary" data-text="retry">Retry</button>
         </div>
+        <div id="pairGuide">
+          <h3 data-text="pairTitle">Link without a QR code</h3>
+          <ol>
+            <li><span><span data-text="pairStart">Start Touch Grass! on this computer. In this browser, open</span> <a id="pairURL" target="_blank" rel="noopener noreferrer"></a></span></li>
+            <li data-text="pairPath">Choose Devices → Connect → This browser → Link this browser.</li>
+            <li data-text="pairDone">Return here and look for “Linked” at the top.</li>
+          </ol>
+        </div>
       </section>
       <section class="connection" id="connection" aria-labelledby="manual" hidden>
         <h2 id="manual"></h2>
         <p id="syncInfo"></p>
+        <p id="remoteLimit" tabindex="-1" hidden data-text="desktopLimit">Select the main timer in Touch Grass! on the connected computer to edit the daily limit.</p>
+        <p id="windowIssue" role="alert" tabindex="-1" hidden></p>
         <a id="open" target="_blank" rel="noopener noreferrer">
-          <span data-text="open">Open dashboard</span>
+          <span>Link this browser</span>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8"/></svg>
         </a>
         <form>
