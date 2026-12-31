@@ -4,7 +4,7 @@
 
 [Downloads](#what-to-install) · [Quick start](#quick-start) · [Wireless setup](#connect-without-a-cable) · [Rules](#choose-what-counts) · [Check sync](#check-the-shared-limit) · [Privacy](#counting-and-privacy) · [Build from source](#build-from-source)
 
-Touch Grass! 0.8.0 for Windows and macOS limits websites and installed programs on its own. The desktop interface runs entirely in Rust, using Win32 and GDI+ on Windows and AppKit on macOS. It needs no WebView or browser. The browser extension can also run independently, with an offline timer for one profile. Pair Android or link an extension to share the desktop timer.
+Touch Grass! 0.8.1 for Windows and macOS limits websites and installed programs on its own. The desktop interface runs entirely in Rust, using Win32 and GDI+ on Windows and AppKit on macOS. It needs no WebView or browser. The browser extension can also run independently, with an offline timer for one profile. Pair Android or link an extension to share the desktop timer.
 
 | What you want | What to use |
 |---|---|
@@ -26,7 +26,7 @@ These screenshots show the local web panel with sample data. The [native Windows
 
 ## What to install
 
-| Where | Download from [0.8.0 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.0-preview) | Purpose |
+| Where | Download from [0.8.1 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.1-preview) | Purpose |
 | --- | --- | --- |
 | One Windows PC | `TouchGrass-Windows-Setup.zip` | Installs the app and a Start menu shortcut for your Windows account |
 | Portable Windows option | `TouchGrass-Windows-x64.exe` | Runs the app directly, including website controls. |
@@ -35,7 +35,7 @@ These screenshots show the local web panel with sample data. The [native Windows
 | Firefox preview | `TouchGrass-Firefox.zip` | Unsigned developer package for Firefox 140+. [Desktop and Android testing instructions](../extension/README.md#firefox-desktop-and-android-preview). |
 | Android 8 or newer | `TouchGrass-Android-debug.apk` | App limits, optional browser checks and YouTube media controls |
 
-**Already using 0.7.0?** Only the desktop app has changed in this release. The Android app and browser extension remain at 0.7.0 and are compatible with desktop 0.8.0.
+**Already using 0.7.0?** Only the desktop app has changed in this release. The Android app and browser extension remain at 0.7.0 and are compatible with desktop 0.8.1.
 
 **Use one host per shared budget.** Keep it running and awake. Independent desktop hosts and standalone extensions have separate timers. At home, [scan a QR code on Android](#connect-without-a-cable) or [connect over USB](#3-add-android-by-usb). For a phone away from home or a second computer’s browser, use [private HTTPS](#private-https).
 

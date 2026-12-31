@@ -480,6 +480,7 @@ impl Ui {
         }
         self.page = page;
         self.scroll = 0.;
+        self.tab = None;
         self.focus = None;
         self.motion = Some(Instant::now());
         self.notice = None;

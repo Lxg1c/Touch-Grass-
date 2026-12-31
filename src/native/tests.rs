@@ -1,11 +1,13 @@
 use super::*;
 use crate::server::{self, Server};
 
+const VIEWPORT: (f32, f32) = (960., 680.);
+
 // Drive the same hit-testing and event path as the platform renderers. Only
 // scroll when the control is outside the visible part of the right-hand pane.
 fn click(ui: &mut Ui, action: A) {
     for _ in 0..2 {
-        ui.frame(960., 680.);
+        ui.frame(VIEWPORT.0, VIEWPORT.1);
         let (index, (rect, _)) = ui
             .hits
             .iter()
@@ -25,6 +27,46 @@ fn click(ui: &mut Ui, action: A) {
         return;
     }
     panic!("cannot reach {action:?}");
+}
+
+fn check_expand_hover(ui: &mut Ui) -> f32 {
+    let area = |ui: &Ui| {
+        let mut hits = ui.hits.iter().filter(|(_, action)| *action == A::Expand);
+        let rect = hits.next().expect("missing Apps & sites row").0;
+        assert!(
+            hits.next().is_none(),
+            "the row must be one continuous target"
+        );
+        rect
+    };
+    let highlighted = |frame: &[Draw], target: Rect| {
+        frame.iter().any(
+            |d| matches!(d, Draw::Fill(rect, radius, 0x222725) if *rect == target && *radius > 0.),
+        )
+    };
+    ui.frame(VIEWPORT.0, VIEWPORT.1);
+    let row = area(ui);
+    for fraction in [0.25, 0.8] {
+        let target = area(ui);
+        ui.event(Event::Move(
+            target.x + target.w / 2.,
+            target.y + target.h * fraction,
+        ));
+        let frame = ui.frame(VIEWPORT.0, VIEWPORT.1);
+        assert_eq!(ui.hit(), Some(A::Expand));
+        assert!(highlighted(&frame, area(ui)), "partial hover at {fraction}");
+        ui.event(Event::Leave);
+        let frame = ui.frame(VIEWPORT.0, VIEWPORT.1);
+        assert!(!ui.pointer());
+        assert!(!highlighted(&frame, area(ui)));
+        let ring = area(ui).inset(-2.);
+        assert!(
+            !frame
+                .iter()
+                .any(|d| matches!(d, Draw::Fill(rect, _, paint::MINT) if *rect == ring))
+        );
+    }
+    row.h
 }
 
 async fn settle(ui: &mut Ui) {
@@ -58,6 +100,33 @@ async fn desktop_controls_share_a_temporary_host_across_windows() {
     server::native::init(Server::load(profile.path().into()).unwrap());
     let mut ui = Ui::from_config("en", false, json!({}));
     settle(&mut ui).await;
+
+    let collapsed_height = check_expand_hover(&mut ui);
+    for _ in 0..ui.hits.len() {
+        ui.event(Event::Key(Key::Tab));
+        if ui.focus == Some(A::Expand) {
+            break;
+        }
+    }
+    assert_eq!(ui.focus, Some(A::Expand));
+    let frame = ui.frame(VIEWPORT.0, VIEWPORT.1);
+    let ring = ui
+        .hits
+        .iter()
+        .find(|(_, a)| *a == A::Expand)
+        .unwrap()
+        .0
+        .inset(-2.);
+    assert!(
+        frame
+            .iter()
+            .any(|d| matches!(d, Draw::Fill(rect, _, paint::MINT) if *rect == ring))
+    );
+    click(&mut ui, A::Expand);
+    assert!(ui.expanded);
+    assert!(check_expand_hover(&mut ui) < collapsed_height);
+    click(&mut ui, A::Expand);
+    assert!(!ui.expanded);
 
     click(&mut ui, A::Go(Page::Limit));
     assert_eq!(ui.page, Page::Limit);

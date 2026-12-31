@@ -9,7 +9,8 @@ impl Ui {
         let mut c = Canvas {
             mouse: self.point,
             down: self.pressed.clone(),
-            focus: self.focus.clone(),
+            // Mouse leave must not turn a previous click into keyboard focus.
+            focus: self.tab.and(self.focus.clone()),
             ..Canvas::default()
         };
         c.fill(r(0., 0., w, h), 0., BG);
@@ -305,11 +306,8 @@ impl Ui {
         let paused = self.paused() > 0;
         let color = if paused { AMBER } else { GRASS };
         let gap = if w < 430. { 12. } else { 18. };
-        c.fill(
-            r(x, y, w, if self.expanded { 212. } else { 252. }),
-            21.,
-            CARD,
-        );
+        let card = r(x, y, w, if self.expanded { 212. } else { 252. });
+        c.fill(card, 21., CARD);
         c.fill(r(x, y, w, 70.), 21., if paused { 0x3e3022 } else { FOREST });
         c.fill(
             r(x, y + 47., w, 22.),
@@ -355,9 +353,11 @@ impl Ui {
             (0, "clock", "daily", A::Go(Page::Limit)),
             (1, "grid", "manage", A::Expand),
         ] {
-            let b = r(x + 4., y + 4., w - 8., if i == 0 { 59. } else { 65. });
+            // The app icons belong to the same button as the heading.
+            let row_height = if i == 0 { 67. } else { card.y + card.h - y };
+            let b = r(x, y, w, row_height).inset(4.);
             if c.hit(b, action) {
-                c.fill(b, 14., 0x222725)
+                c.fill(b, if i == 0 { 14. } else { 17. }, 0x222725)
             }
             c.fill(r(x + gap, y + 13., 41., 41.), 14., FOREST);
             c.icon(x + gap + 20.5, y + 33.5, icon, GRASS);
@@ -409,9 +409,6 @@ impl Ui {
                 + array(&self.state["rules"]["apps"]).len()
                 + array(&self.state["rules"]["blocked_apps"]).len();
 
-            if let Some((area, A::Expand)) = c.hits.last_mut() {
-                area.h += 42.;
-            }
             for (i, id) in enabled.iter().enumerate() {
                 let cx = x + gap + 67. + i as f32 * 38.;
                 c.dot(cx, y + 3., 16., SURFACE);
@@ -438,7 +435,7 @@ impl Ui {
                     GRAY,
                 )
             }
-            y += 40.;
+            y = card.y + card.h;
         } else {
             y = self.rules(c, x, y + 9., w)
         }
