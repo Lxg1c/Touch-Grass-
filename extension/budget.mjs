@@ -1,4 +1,4 @@
-import { services, validLimit, webRules } from './connection.mjs';
+import { services, validLimit, validPause, webRules } from './connection.mjs';
 
 const LEASE_MS = 5000;
 const validLimits = limits => limits === undefined || (limits && typeof limits === 'object' &&
@@ -61,7 +61,8 @@ export class ProfileBudget {
       limit: validLimit(stored?.limit) ? stored.limit : 3600,
       used: stored?.day === dayAt(now) && Number.isSafeInteger(stored.used) ?
         Math.max(0, stored.used) : 0,
-      pausedUntil: stored?.pausedUntil > now ? stored.pausedUntil : 0,
+      pausedIndefinitely: stored?.pausedIndefinitely === true,
+      pausedUntil: stored?.pausedIndefinitely !== true && stored?.pausedUntil > now ? stored.pausedUntil : 0,
       rules: webRules(stored?.rules || {}),
       appUsed: {},
     };
@@ -82,7 +83,7 @@ export class ProfileBudget {
       this.cursor = Math.max(this.cursor, new Date(now).setHours(0, 0, 0, 0));
     }
     const start = Math.max(this.cursor, data.pausedUntil);
-    const elapsed = Math.max(0, Math.min(this.until, now) - start);
+    const elapsed = data.pausedIndefinitely ? 0 : Math.max(0, Math.min(this.until, now) - start);
     // Lowering the limit never discards time already spent.
     const charge = (used, limit) => used + Math.min(elapsed, Math.max(0, limit * 1000 - used));
     if (this.shared && !data.rules.always) data.used = charge(data.used, data.limit);
@@ -105,8 +106,9 @@ export class ProfileBudget {
         this.until = this.shared || this.activeApps.size ? now + LEASE_MS : 0;
         break;
       case 'pause':
-        if (![0, 5, 15, 30].includes(command.minutes)) throw new Error('invalid');
-        data.pausedUntil = command.minutes ? now + command.minutes * 60_000 : 0;
+        if (!validPause(command.minutes)) throw new Error('invalid');
+        data.pausedIndefinitely = command.minutes === -1;
+        data.pausedUntil = command.minutes > 0 ? now + command.minutes * 60_000 : 0;
         break;
       case 'save': {
         const { limit_seconds, rules } = command;
@@ -124,12 +126,13 @@ export class ProfileBudget {
     }
     const used = Math.floor(data.used / 1000);
     const remaining = Math.max(0, data.limit - used);
+    const paused = data.pausedIndefinitely || data.pausedUntil > now;
     const app_timers = {};
     for (const [site, limit_seconds] of Object.entries(data.rules.app_limits || {})) {
       const used_seconds = Math.floor((data.appUsed[site] || 0) / 1000);
       const remaining_seconds = Math.max(0, limit_seconds - used_seconds);
       app_timers[site] = { limit_seconds, used_seconds, remaining_seconds,
-        blocked: !data.pausedUntil && remaining_seconds === 0 };
+        blocked: !paused && remaining_seconds === 0 };
     }
     return {
       rules: { ...data.rules },
@@ -138,8 +141,9 @@ export class ProfileBudget {
       used_seconds: used,
       remaining_seconds: remaining,
       paused_until: data.pausedUntil ? Math.floor(data.pausedUntil / 1000) : null,
+      paused_indefinitely: data.pausedIndefinitely,
       now: Math.floor(now / 1000),
-      blocked: !data.pausedUntil && (data.rules.always || remaining === 0),
+      blocked: !paused && (data.rules.always || remaining === 0),
     };
   }
 }

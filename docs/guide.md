@@ -4,7 +4,7 @@
 
 [Downloads](#what-to-install) · [Quick start](#quick-start) · [Wireless setup](#connect-without-a-cable) · [Rules](#choose-what-counts) · [Check sync](#check-the-shared-limit) · [Privacy](#counting-and-privacy) · [Build from source](#build-from-source)
 
-Touch Grass! 0.8.1 for Windows and macOS limits websites and installed programs on its own. The desktop interface runs entirely in Rust, using Win32 and GDI+ on Windows and AppKit on macOS. It needs no WebView or browser. The browser extension can also run independently, with an offline timer for one profile. Pair Android or link an extension to share the desktop timer.
+Touch Grass! 0.8.2 for Windows and macOS limits websites and installed programs on its own. The desktop interface runs entirely in Rust, using Win32 and GDI+ on Windows and AppKit on macOS. It needs no WebView or browser. The browser extension can also run independently, with an offline timer for one profile. Pair Android or link an extension to share the desktop timer.
 
 | What you want | What to use |
 |---|---|
@@ -26,7 +26,7 @@ These screenshots show the local web panel with sample data. The [native Windows
 
 ## What to install
 
-| Where | Download from [0.8.1 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.1-preview) | Purpose |
+| Where | Download from [0.8.2 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.2-preview) | Purpose |
 | --- | --- | --- |
 | One Windows PC | `TouchGrass-Windows-Setup.zip` | Installs the app and a Start menu shortcut for your Windows account |
 | Portable Windows option | `TouchGrass-Windows-x64.exe` | Runs the app directly, including website controls. |
@@ -35,7 +35,7 @@ These screenshots show the local web panel with sample data. The [native Windows
 | Firefox preview | `TouchGrass-Firefox.zip` | Unsigned developer package for Firefox 140+. [Desktop and Android testing instructions](../extension/README.md#firefox-desktop-and-android-preview). |
 | Android 8 or newer | `TouchGrass-Android-debug.apk` | App limits, optional browser checks and YouTube media controls |
 
-**Already using 0.7.0?** Only the desktop app has changed in this release. The Android app and browser extension remain at 0.7.0 and are compatible with desktop 0.8.1.
+**Upgrading from 0.7.0 or 0.8.1?** Update the desktop host first, then Android and the extension. Older clients enforce timed rules but cannot display or end a manual break directly.
 
 **Use one host per shared budget.** Keep it running and awake. Independent desktop hosts and standalone extensions have separate timers. At home, [scan a QR code on Android](#connect-without-a-cable) or [connect over USB](#3-add-android-by-usb). For a phone away from home or a second computer’s browser, use [private HTTPS](#private-https).
 
@@ -121,7 +121,7 @@ Leave the cable connected for USB sync. Repeat the reverse command after reconne
 ### Update or remove Touch Grass!
 
 - **Desktop update** — On Windows, stop the old host and run the new installer or replace the portable EXE. On macOS, press **Cmd+Q** and replace `Touch Grass!.app` in **Applications**.
-- **Older extensions or Android apps** — If you already have 0.7.0, keep it installed. For older versions, replace the extension files in place, reload the extension in each browser profile and refresh open tabs. [Upgrade Android](../android/README.md#upgrade-from-050) and check **Settings → Phone protection**.
+- **Older extensions or Android apps** — Replace the extension files in place, reload the extension in each browser profile and refresh open tabs. [Upgrade Android](../android/README.md#upgrade-from-050) and check **Settings → Phone protection**.
 - **Uninstall on Windows** — Remove the extension in each browser and choose **Exit** in the tray. Open **Windows Settings → Apps → Installed apps → Touch Grass! → Uninstall**. Setup preserves your data in `%LOCALAPPDATA%\Tempo`. For the portable version, delete the EXE after exiting.
 
 ## Private HTTPS
@@ -148,7 +148,7 @@ Use the resulting HTTPS origin with no path. Restrict access to your own devices
 
 Tap the main timer on Android or click it on the computer to open **Daily limit**. Choose **Daily timer** for 1–1,440 minutes per day or **∞ Always block** to block everything assigned to the shared timer immediately, including after midnight. Select **Save limit**. Changing settings keeps today's usage. The counters reset at midnight in the host's local time zone.
 
-**Pause** is the green row above **Daily limit**. Tap **5 min**, **15 min** or **30 min** to pause both shared and custom timers across linked devices. The row turns amber and the timer shows how much break time remains. Tap **Resume limit** in the same row to end the break early. Permanent blocks for individual apps, Shorts and Reels stay in effect.
+**Pause** is the green row above **Daily limit**. Tap **5 min**, **15 min** or **30 min** to pause both shared and custom timers across linked devices. For a break without a deadline, tap **∞** in that row. The dial turns amber and shows ∞ until you select **Resume limit** on a linked device. The break survives a restart and midnight. The daily allowance still resets at midnight. Permanent blocks for individual apps, Shorts and Reels stay in effect.
 
 Expand **Apps & sites** on your phone or computer. The circular icons show active rules. YouTube has separate **App** and **Shorts** controls. **App** covers regular videos, YouTube Music and supported background playback. Instagram has **App** and **Reels**. TikTok has just **App**.
 
@@ -225,7 +225,7 @@ The Android and browser cards above use the Russian interface. The browser card 
 - Wi-Fi sync starts when you select **Show QR code**. The host listens for HTTPS on TCP port `38768` only at the selected private IPv4 address (RFC 1918) and accepts connections from private IPv4 addresses. Limit firewall access to your trusted home network. The local dashboard and USB pairing remain on the computer.
 - The QR code contains the computer’s address, a certificate fingerprint and a one-time invitation. Android checks the certificate before sending the invitation and receives the connection key separately. Only the built-in scanner uses the camera. It processes frames on the phone.
 - After successful pairing, the host saves the selected address, certificate and private key in `wifi.json` in its data directory. It can resume sync on the same address after a restart. **Turn off** removes that configuration for all phones. The shared API key stays the same.
-- The Rust process owns the clock, serializes updates and saves the day, usage and pause deadline atomically. Two devices playing on the same timer for one minute consume two minutes. On one Android phone, foreground use and background music on the same timer count once. Different timers can run together. Each client renews its playing status roughly every two seconds.
+- The Rust process owns the clock, serializes updates and saves the day, usage and pause state atomically. Two devices playing on the same timer for one minute consume two minutes. On one Android phone, foreground use and background music on the same timer count once. Different timers can run together. Each client renews its playing status roughly every two seconds.
 - A disconnected client stops consuming time after at most five seconds. Linked clients pause supported players if the server is unreachable. A brief start is possible before the next check. Players never resume automatically.
 - The host saves device IDs, labels, last contact, today's totals and selected app identifiers. Android and linked extensions report shared activity as a yes/no flag and identify active custom timers by service or selected Android package ID. Paired clients can retrieve selected Android package IDs and the remaining time on those timers. Desktop program names and their timers stay on the computer. The full installed-app list stays on the phone. Inactive device entries expire after 30 days.
 - Website checks run locally. Windows can inspect the active document URL, visible feed links and media titles. It keeps temporary title fingerprints in memory for matching. Android browser checks use the displayed address. The extension checks page elements and players in its own profile. Addresses and titles stay out of saved usage data and sync requests.

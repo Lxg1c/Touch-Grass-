@@ -7,13 +7,13 @@
 <p align="center"><a href="#закройте-shorts-и-оставьте-youtube-доступным">YouTube без Shorts</a>　·　<a href="#выделите-youtube-отдельные-30-минут">Свой таймер</a>　·　<a href="#начните-перерыв-на-телефоне-и-закончите-на-компьютере">Общая пауза</a></p>
 
 <p align="center">
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.1-preview/TouchGrass-Windows-Setup.zip"><img src="docs/media/windows.svg" width="23%" alt="Скачать ZIP с установщиком для Windows x64"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.1-preview/TouchGrass-Android-debug.apk"><img src="docs/media/android.svg" width="23%" alt="Скачать APK для Android 8 и новее"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.1-preview/TouchGrass-macOS-arm64.zip"><img src="docs/media/macos.svg" width="23%" alt="Скачать ZIP для macOS на Apple silicon"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.1-preview/TouchGrass-Extension.zip"><img src="docs/media/chromium.svg" width="23%" alt="Скачать расширение для Chrome, Edge и совместимых браузеров"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.2-preview/TouchGrass-Windows-Setup.zip"><img src="docs/media/windows.svg" width="23%" alt="Скачать ZIP с установщиком для Windows x64"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.2-preview/TouchGrass-Android-debug.apk"><img src="docs/media/android.svg" width="23%" alt="Скачать APK для Android 8 и новее"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.2-preview/TouchGrass-macOS-arm64.zip"><img src="docs/media/macos.svg" width="23%" alt="Скачать ZIP для macOS на Apple silicon"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.2-preview/TouchGrass-Extension.zip"><img src="docs/media/chromium.svg" width="23%" alt="Скачать расширение для Chrome, Edge и совместимых браузеров"></a>
 </p>
 
-<p align="center"><a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.1-preview/TouchGrass-Windows-x64.exe">Windows без установки</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.1-preview/TouchGrass-macOS-x64.zip">macOS Intel</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.1-preview/TouchGrass-Firefox.zip">Firefox Preview</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.1-preview/SHA256SUMS.txt">SHA-256</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.1-preview">Выпуск 0.8.1 Preview</a></p>
+<p align="center"><a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.2-preview/TouchGrass-Windows-x64.exe">Windows без установки</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.2-preview/TouchGrass-macOS-x64.zip">macOS Intel</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.2-preview/TouchGrass-Firefox.zip">Firefox Preview</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.2-preview/SHA256SUMS.txt">SHA-256</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.2-preview">Выпуск 0.8.2 Preview</a></p>
 
 <p align="center"><a href="docs/guide.ru.md">Руководство</a>　·　<a href="docs/guide.ru.md#quick-start">Установка</a>　·　<a href="docs/guide.ru.md#connect-without-a-cable">Без кабеля</a>　·　<a href="docs/guide.ru.md#counting-and-privacy">Приватность</a>　·　<a href="docs/guide.ru.md#build-from-source">Сборка</a></p>
 
@@ -26,7 +26,7 @@
 | **Android 8+** | Установите APK и [подключите телефон по домашней сети](docs/guide.ru.md#connect-without-a-cable). В разделе **Настройки → Защита телефона** выберите **Блокировка приложений**, **YouTube в фоне** или обе службы. |
 | **Chrome или Edge 120+** | Распакуйте ZIP. На странице расширений браузера включите **Режим разработчика**, нажмите **Загрузить распакованное расширение** и выберите папку с файлами. [Расширение](docs/guide.ru.md#extension) может работать самостоятельно, даже без интернета. |
 
-**Touch Grass! 0.8.1 для компьютера** использует нативный интерфейс на Rust. В Windows он использует Win32 и GDI+, в macOS — AppKit. Браузер и WebView для работы окна не нужны. Расширение и приложение для Android версии 0.7.0 совместимы с новым выпуском.
+**Touch Grass! 0.8.2 для компьютера** использует нативный интерфейс на Rust. В Windows он использует Win32 и GDI+, в macOS — AppKit. Браузер и WebView для работы окна не нужны. Чтобы управлять бессрочной паузой с любого устройства, обновите приложение на компьютере, Android и расширение до 0.8.2.
 
 <p align="center"><img src="docs/windows-native.png" width="82%" alt="Окно Touch Grass! в Windows с дневным таймером, кнопками паузы и подключёнными устройствами"><br><sub>Окно приложения в Windows. На анимациях ниже показаны локальная веб-панель и Android с демонстрационными данными. В приложении на компьютере настройки похожи.</sub></p>
 
@@ -67,7 +67,7 @@
 
 ## Начните перерыв на телефоне и закончите на компьютере
 
-В строке **Пауза** нажмите **5 мин**, **15 мин** или **30 мин**. Перерыв действует на общий и отдельные таймеры всех подключённых устройств. Чтобы закончить его раньше, нажмите **Вернуть лимит** на любом из них. Приложения и разделы с режимом **Блокировать** остаются закрытыми во время перерыва.
+В строке **Пауза** выберите **5 мин**, **15 мин**, **30 мин** или **∞**. Последняя кнопка приостанавливает общий и отдельные таймеры на всех подключённых устройствах, пока вы не нажмёте **Вернуть лимит** на любом из них. Бессрочная пауза сохраняется после перезапуска и в полночь. Приложения и разделы с режимом **Блокировать** остаются закрытыми во время перерыва.
 
 <p align="center"><img src="docs/media/sync-ru.gif" width="100%" alt="Пауза на телефоне Android и досрочное завершение перерыва с компьютера"></p>
 

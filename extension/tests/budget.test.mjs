@@ -123,6 +123,58 @@ test('pausing after exhaustion unlocks without charging, including after reload'
   }
 });
 
+test('indefinite pause survives reload and midnight and resumes without billing paused activity', () => {
+  const b = new ProfileBudget(null, start);
+  const play = { ...pulse(), active_apps: ['youtube'] };
+  const settings = { ...save(10), rules: { ...save(10).rules, youtube: 'all', block_shorts: true,
+    tiktok: 'always', app_limits: { youtube: 5 } } };
+  assert.equal(b.apply(settings, start).paused_indefinitely, false);
+  b.apply(play, start);
+  b.apply(pause(15), start + 1000);
+  const paused = b.apply(pause(-1), start + 2000);
+  assert.equal(paused.paused_until, null);
+  assert.equal(paused.paused_indefinitely, true);
+  const restored = new ProfileBudget(JSON.parse(JSON.stringify(b.data)), start + 3600000);
+  restored.apply(play, start + 3600000);
+  const frozen = restored.apply(read, start + 3603000);
+  assert.equal(frozen.used_seconds, 1);
+  assert.equal(frozen.app_timers.youtube.used_seconds, 1);
+  assert.equal(frozen.rules.block_shorts, true);
+  assert.equal(frozen.rules.tiktok, 'always');
+  const tomorrow = start + 86400000;
+  restored.apply(play, tomorrow);
+  const next = restored.apply(read, tomorrow + 1000);
+  assert(next.paused_indefinitely && !next.blocked);
+  assert.equal(next.used_seconds, 0);
+  assert.equal(next.app_timers.youtube.used_seconds, 0);
+  const resumed = restored.apply(pause(0), tomorrow + 2000);
+  assert.equal(resumed.paused_indefinitely, false);
+  assert.equal(resumed.paused_until, null);
+  const active = restored.apply(read, tomorrow + 3000);
+  assert.equal(active.used_seconds, 1);
+  assert.equal(active.app_timers.youtube.used_seconds, 1);
+});
+
+test('manual breaks lift exhausted shared and custom timers but do not change rules', () => {
+  const b = new ProfileBudget(null, start);
+  b.apply({ ...save(1), rules: { ...save(1).rules, app_limits: { youtube: 1 } } }, start);
+  b.apply({ ...pulse(), active_apps: ['youtube'] }, start);
+  const expired = b.apply(read, start + 1000);
+  assert(expired.blocked && expired.app_timers.youtube.blocked);
+  const paused = b.apply(pause(-1), start + 1000);
+  assert(!paused.blocked && !paused.app_timers.youtube.blocked);
+  assert.deepEqual(paused.rules, expired.rules);
+  const resumed = b.apply(pause(0), start + 2000);
+  assert(resumed.blocked && resumed.app_timers.youtube.blocked);
+  b.apply(save(5, true), start + 2000);
+  assert(!b.apply(pause(-1), start + 2000).blocked);
+  const timed = b.apply(pause(5), start + 3000);
+  assert.equal(timed.paused_indefinitely, false);
+  assert.equal(timed.paused_until - timed.now, 300);
+  assert(b.apply(read, start + 303000).blocked);
+  assert.throws(() => b.apply(pause(-2), start + 303000), /invalid/);
+});
+
 test('idle reads never extend a lease, breaks end mid-pulse, permanent mode preserves usage', () => {
   const b = new ProfileBudget(null, start);
   b.apply(pulse(), start);

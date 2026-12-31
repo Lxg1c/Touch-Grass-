@@ -2,18 +2,18 @@
 
 Touch Grass! limits YouTube, Instagram and TikTok on the web. By default, they share one daily hour in this browser profile. **No desktop app, account or server is required.** Install the extension in each profile where you want limits.
 
-The [0.8.1 Preview release](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.1-preview) includes the compatible 0.7.0 extension and Android app. If you already have this extension version, you can keep it installed.
+The [0.8.2 Preview release](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.2-preview) includes the 0.8.2 extension and Android app. Update the desktop host first to use **∞** for a shared break.
 
 ## Chrome, Edge and compatible Chromium browsers
 
 1. Extract `TouchGrass-Extension.zip` to a permanent folder. If using the source checkout, use the `extension` folder.
 2. Visit `chrome://extensions` in Chrome or `edge://extensions` in Edge. Enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
 3. Click the **Touch Grass!** toolbar icon. Under **Website limits**, choose your shared daily minutes or **∞ Always block**. Expand **Choose sites** to set the site and short-video rules. For a separate budget, set **Time** to **Custom** and enter minutes. Changes save automatically.
-4. Open a selected site. The timer counts eligible activity, even offline. Use the extension settings to pause for 5, 15 or 30 minutes or end a pause early.
+4. Open a selected site. The timer counts eligible activity, even offline. Use the extension settings to pause for 5, 15 or 30 minutes. Choose **∞** in the pause row for a break that lasts until you select **Resume limit**.
 
 **Edit the daily limit from the timer.** Click or tap anywhere on the large dial, or focus it and press Enter or Space. In standalone mode this selects the minutes field. In **∞ Always block** mode it focuses **Daily timer** so you can switch modes deliberately. Opening the editor leaves any break in progress.
 
-Time resets at local midnight. Settings, time spent and the pause deadline survive browser restarts. Changing a limit preserves today's usage. Removing the extension removes its local data. Private windows require separate permission in the browser's extension settings.
+Time resets at local midnight. Settings, time spent and the pause state survive browser restarts. Changing a limit preserves today's usage. Removing the extension removes its local data. Private windows require separate permission in the browser's extension settings.
 
 Other Chromium browsers need support for unpacked Manifest V3 extensions and site access. The extension recognizes Brave, Opera, Vivaldi and Yandex Browser when their browser identifiers are available. A browser that reports itself as Chrome may be labeled Chrome. Browser detection alone does not guarantee support for extensions.
 
@@ -32,7 +32,7 @@ To package the Firefox preview from source, copy the extension’s runtime files
 To link a browser on the same computer without a QR code, use the profile where you installed the extension.
 
 1. Start the [desktop app](../docs/guide.md#quick-start). In extension settings, select **Sync with other devices** → **Link this browser** to open the [local web panel](http://127.0.0.1:38765/) in this profile.
-2. In that browser tab choose **Devices** → **Connect** → **This browser** → **Link this browser**. The 0.8.1 desktop app uses a native Rust window with **Websites on this computer** for built-in checks. Link the extension in the browser tab so the correct profile gets access.
+2. In that browser tab choose **Devices** → **Connect** → **This browser** → **Link this browser**. The 0.8.2 desktop app uses a native Rust window with **Websites on this computer** for built-in checks. Link the extension in the browser tab so the correct profile gets access.
 3. Return to extension settings and check for **Linked** at the top. While connected, the host controls limits and rules.
 
 Selecting the large dial opens the daily limit editor in the desktop app. No browser tab opens automatically. Choose **Edit limit in browser** for the [local web editor](http://127.0.0.1:38765/#limits) at `/#limits`, including when the host runs without a window or is an older version.
@@ -68,7 +68,7 @@ The whole-site rule also applies to short videos. Setting **Whole site** to **Da
 
 When a rule uses a timer, choose **Shared** or **Custom** under **Time**. A custom timer replaces the shared budget for that site and its section. Set it to 1–1,440 minutes per day. For example, with 10 minutes for YouTube and one shared hour, 10 minutes on YouTube leave the entire hour available for other sites. **Site timers** shows each separate balance and its daily limit. Linked profiles display these balances too. Change their settings in the dashboard.
 
-**∞ Always block** affects shared time only. Custom timers keep running. A 5, 15 or 30 minute break pauses both shared and custom timers, including exhausted ones. Rules set to **Block** stay in force.
+**∞ Always block** affects shared time only. Custom timers keep running. Breaks pause both shared and custom timers, including exhausted ones. An **∞** break stays active past midnight. Rules set to **Block** stay in force.
 
 Covered pages and blocked players alone never consume time. A mixed feed still counts as ordinary browsing when the site uses the timer.
 

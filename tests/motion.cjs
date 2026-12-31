@@ -6,7 +6,7 @@ const {resolve}=require('node:path');
 
 function fixture({phone,nativeReduction}) {
   const state={
-    now:100,day:'2026-12-30',devices:[],paused_until:null,
+    now:100,day:'2026-12-30',devices:[],paused_until:null,paused_indefinitely:false,
     limit_seconds:3600,used_seconds:phone?3600:900,remaining_seconds:phone?0:2700,blocked:phone,
     rules:{youtube:'all',instagram:'off',block_reels:true,tiktok:'all',apps:[]}
   };
@@ -18,7 +18,8 @@ function fixture({phone,nativeReduction}) {
       window.savedRules=state.rules;
     }else if(path==='/api/pause'){
       const {minutes}=JSON.parse(body);
-      state.paused_until=minutes?state.now+minutes*60:null;
+      state.paused_indefinitely=minutes===-1;
+      state.paused_until=minutes>0?state.now+minutes*60:null;
       state.blocked=phone && !minutes;
     }else if(path!=='/api/state')throw Error('Unexpected request '+path);
     return {...state};
@@ -31,7 +32,12 @@ function fixture({phone,nativeReduction}) {
       animationsEnabled:()=>!nativeReduction,
       request:(id,method,path,body)=>queueMicrotask(()=>window.tempoReply(id,200,reply(path,body)))
     };
-  }else window.fetch=async(path,options)=>Response.json(reply(path,options?.body));
+  }else window.fetch=async(path,options)=>{
+    // Keep mock reads inside one microtask turn. A streamed Response can finish
+    // after the next frame and turn a rapid close into a second open request.
+    const data=structuredClone(reply(path,options?.body));
+    return {ok:true,status:200,json:async()=>data};
+  };
 
   // Sample running CSS transitions, keyframes and Web Animations at frame boundaries.
   // Measure playback progress as well as requested duration. Skip incidental pointer feedback.
@@ -161,6 +167,13 @@ async function exercise(browser,phone,reducedMotion,nativeReduction=false){
     assert.equal(await page.innerText('#remaining'),'05:00');
     await measure('resume',()=>press('#resume'));
     await visible('#presets');
+    assert.equal(await page.innerText('#remaining'),phone?'00:00':'45:00');
+    await measure('indefinite',()=>press('[data-pause="-1"]'));
+    await visible('#pauseNote');
+    assert.equal(await page.innerText('#remaining'),'∞');
+    assert.equal(await page.innerText('#used'),phone?'Пока не вернёте лимит':'Until you resume');
+    await measure('resumeIndefinite',()=>press('#resume'));
+    await hidden('#pauseNote');
     assert.equal(await page.innerText('#remaining'),phone?'00:00':'45:00');
     await measure('rapidPause',()=>burst('[data-pause="15"]','#resume','[data-pause="30"]','#resume'));
     await visible('#presets');

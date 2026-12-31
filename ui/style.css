@@ -158,6 +158,8 @@ i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;bo
 .square>svg{width:1.48rem;height:1.48rem}
 .mint,.playing .square{color:var(--mint);background:#29392b}
 .pause{display:flex;align-items:center;justify-content:space-between;gap:.8rem;background:#1e3024;border-radius:1.35rem 1.35rem 0 0;padding:1rem 1.25rem;transition:background-color .24s}
+.paused .pause{flex-wrap:wrap}
+#pauseNote{flex-basis:100%;margin:0;color:#e3c9aa}
 .pause h2{gap:1rem;color:#dbf8d3;font-size:1.08rem;letter-spacing:-.018em}
 .pause h2 .square{background:#304c37;color:var(--mint)}
 .paused .pause{background:#342c22}
@@ -168,6 +170,7 @@ i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;bo
 #presets{gap:.45rem;flex:1;max-width:19rem}
 #presets button,#resume{min-height:46px;font-size:.96rem;line-height:1.2;border-radius:1.6rem}
 #presets button{flex:1;min-width:0;background:#324f37;color:#d4ffc8;padding:.6rem .24rem;white-space:nowrap}
+#presets #pauseForever{flex:0 0 46px;font-size:1.6rem;line-height:1;padding:0}
 #resume{background:var(--amber);color:#2c200e;padding:.6rem 1.15rem}
 @container(max-width:27rem){
   .pause{gap:.75rem;padding:.85rem 1rem}
@@ -217,6 +220,7 @@ i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;bo
 .modes button[aria-pressed=true]{background:#263b29;color:var(--mint);box-shadow:0 0 0 1px #526d50 inset}
 .modes span{font-size:1.55rem;vertical-align:-.08em;line-height:.7}
 #remaining.infinite{font-size:clamp(5rem,21vw,9rem);line-height:.8;color:var(--red)}
+.paused #remaining.infinite{color:var(--amber)}
 #panel p code{word-break:break-all;padding:.68rem;display:block;background:var(--panel);border-radius:.7rem;user-select:all}
 #health,#browserStatus,#protection h3{overflow-wrap:anywhere}
 

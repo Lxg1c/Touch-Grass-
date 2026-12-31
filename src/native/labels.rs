@@ -341,6 +341,13 @@ pub(super) fn get(lang: usize, key: &str) -> &'static str {
             "Limit pausieren",
         ],
         "pauseShort" => ["Pause", "Пауза", "Pausa", "Pause"],
+        "noDeadline" => ["Indefinite", "Без срока", "Sin límite", "Unbefristet"],
+        "untilResume" => [
+            "Until you resume",
+            "До возобновления",
+            "Hasta que reanudes",
+            "Bis du fortsetzt",
+        ],
         "resume" => [
             "Resume limit",
             "Вернуть лимит",

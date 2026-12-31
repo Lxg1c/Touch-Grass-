@@ -288,13 +288,24 @@ async function checkPair(page,section,appMode,sectionMode) {
     await page.click('#limits button[type=submit]');
     await page.getByText('45 min',{exact:true}).waitFor();
     assert.equal((await (await send(proxy+'/api/state',null,auth)).json()).limit_seconds,2700);
-    for(const minutes of [5,15,30]) {
+    for(const minutes of [5,15,30,-1]) {
       await page.click('[data-pause="'+minutes+'"]');
       await page.locator('#stateLabel').filter({hasText:'On a break'}).waitFor();
       const p=await (await send(usb+'/api/state',null,auth)).json();
-      assert.ok(Math.abs(p.paused_until-p.now-minutes*60)<=1);
+      assert.equal(p.paused_indefinitely,minutes===-1);
+      if(minutes===-1) {
+        assert.equal(p.paused_until,null);
+        assert.equal(await page.innerText('#remaining'),'∞');
+        assert.equal(await page.innerText('#used'),'Until you resume');
+        await page.reload();
+        await page.locator('#pauseNote').filter({hasText:'Always block'}).waitFor();
+        await page.click('#manage');
+        assert.equal(await page.innerText('#ruleBudget'),'Shared timer paused');
+        await foldRules(page);
+      } else assert.ok(Math.abs(p.paused_until-p.now-minutes*60)<=1);
       await page.click('#resume');
       await page.getByText('Synced',{exact:true}).waitFor();
+      assert.equal((await (await send(usb+'/api/state',null,auth)).json()).paused_indefinitely,false);
     }
     await page.setViewportSize({width:390,height:844});
     await page.click('[data-pause="15"]');
@@ -307,7 +318,7 @@ async function checkPair(page,section,appMode,sectionMode) {
     await page.click('#always');
     assert.equal(await page.locator('#minutes').isDisabled(),true);
     await page.click('#limits button[type=submit]');
-    await page.getByText('∞',{exact:true}).first().waitFor();
+    await page.locator('#remaining').filter({hasText:'∞'}).waitFor();
     const snapshot=async()=> (await send(host+'/api/state',null,auth)).json();
     const always=await snapshot();
     assert.equal(always.rules.always,true);
@@ -349,7 +360,7 @@ async function checkPair(page,section,appMode,sectionMode) {
       assert.ok(await page.evaluate(()=>document.body.scrollWidth <= window.innerWidth));
       await page.click('#manage');
     }
-    console.log('PASS limit editing, 5/15/30 breaks, four languages and five viewport sizes');
+    console.log('PASS limit editing, 5/15/30 and indefinite breaks, four languages and five viewport sizes');
     const phone=await browser.newPage({locale:'en-US',viewport:{width:360,height:800}});
     phone.setDefaultTimeout(4000);
     await phone.addInitScript(()=>{
@@ -388,13 +399,17 @@ async function checkPair(page,section,appMode,sectionMode) {
             [key,{limit_seconds,used_seconds:0,remaining_seconds:limit_seconds,blocked:false}]));
           queueMicrotask(()=>window.tempoReply(id,200,{
             limit_seconds:60, used_seconds:60, remaining_seconds:0, blocked:true,
-            day:'2026-12-30', now:0, devices:[],rules,app_timers
+            day:'2026-12-30', now:0, devices:[],rules,app_timers,
+            ...(window.supportsIndefinite?{paused_indefinitely:false,paused_until:null}:{})
           }));
         }
       };
     });
     await phone.goto(host);
     await phone.getByText('Блокировка не работает',{exact:true}).waitFor();
+    assert.equal(await phone.isVisible('#pauseForever'),false,'legacy host has timed pauses only');
+    await phone.evaluate(()=>{window.supportsIndefinite=true;window.dispatchEvent(new Event('focus'));});
+    await phone.waitForSelector('#pauseForever');
     await phone.click('#health');
     assert.equal(await phone.locator('#appState').innerText(),'Остановлено');
     await phone.click('#settings');
@@ -417,6 +432,10 @@ async function checkPair(page,section,appMode,sectionMode) {
       await phone.click('#settings');
       await phone.selectOption('#language',locale);
       await phone.click('#close');
+      assert.equal(await phone.innerText('#pauseForever'),'∞');
+      assert.ok(await phone.getAttribute('#pauseForever','aria-label'));
+      assert.ok(await phone.evaluate(()=>[...document.querySelectorAll('#presets button')].every(b=>
+        b.offsetWidth>=44 && b.scrollWidth<=b.clientWidth && b.getBoundingClientRect().right<=innerWidth)));
       await phone.click('#manage');
       assert.equal(await phone.locator('#browserGuards input').count(),1);
       assert.equal(await phone.locator('#browserGuard').evaluate(input=>input.indeterminate),true);

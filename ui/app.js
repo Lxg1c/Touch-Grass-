@@ -85,6 +85,9 @@ const labels = {
   daily:["Daily limit","Лимит на день","Límite diario","Tageslimit"],
   pause:["Pause limit","Пауза","Pausar el límite","Limit pausieren"],
   pauseShort:["Pause","Пауза","Pausa","Pause"],
+  pauseForever:["Pause until you resume","Пауза до ручного возобновления","Pausar hasta que reanudes el límite","Pausieren, bis du die Pause beendest"],
+  untilResume:["Until you resume","Пока не вернёте лимит","Hasta que lo reanudes","Bis du fortsetzt"],
+  pauseNote:["Apps and sections set to Always block stay blocked.","Приложения и разделы с правилом «Блокировать всегда» останутся закрыты.","Las apps y secciones con «Bloquear siempre» siguen bloqueadas.","Apps und Bereiche mit „Immer sperren“ bleiben gesperrt."],
   resume:["Resume limit","Вернуть лимит","Reanudar límite","Pause beenden"],
   devices:["Devices","Устройства","Dispositivos","Geräte"],
   connect:["Connect a device","Подключить устройство","Conectar dispositivo","Gerät verbinden"],
@@ -179,7 +182,7 @@ function applyLanguage() {
   $('connectLabel').textContent=t(android?'scanQR':'addDevice');
   if(android?.setLanguage) android.setLanguage(language);
   document.querySelectorAll('[data-pause]').forEach(btn=>{
-    if(Number(btn.dataset.pause)){
+    if(Number(btn.dataset.pause)>0){
       btn.textContent=btn.dataset.pause+' '+t('min');
       btn.setAttribute('aria-label',t('pause')+' '+btn.textContent);
     }
@@ -327,7 +330,7 @@ function setMode(always) {
     $('limitBasis').hidden=always;
     $('minutes').disabled=always;
     $('alwaysHelp').hidden=!always;
-    $('alwaysHelp').textContent=t('alwaysHelp')+(state?.paused_until?' '+t('pausedRule'):'');
+    $('alwaysHelp').textContent=t('alwaysHelp')+(onBreak(state)?' '+t('pausedRule'):'');
   };
   if(change){
     motion.resize($('limitOptions'),update);
@@ -434,28 +437,34 @@ function renderDevices(s, info) {
     return row;
   }));
 }
+function onBreak(s) {
+  return s?.paused_indefinitely===true || s?.paused_until>s?.now;
+}
 function render(s) {
   const oldMode=$('home').className;
   state=s;
   const info=phone();
-  const pause=Math.max(0,(s.paused_until||0)-s.now);
+  const pause=onBreak(s), indefinite=s.paused_indefinitely===true;
   const always=!!s.rules?.always;
+  const infinite=indefinite || (always && !pause);
   const mode=pause?'paused':s.blocked?'blocked':'online';
   const separate=Object.keys(s.app_timers||{}).length || Object.keys(desktopConfig?.app_limits||{}).length;
   status(mode, t(mode==='online'?'synced':always && !pause?'alwaysState':s.blocked && separate && !pause?'sharedDone':mode));
   $('date').textContent = new Date(s.day+'T12:00:00').toLocaleDateString(language,{weekday:'short',month:'short',day:'numeric'});
   $('home').className=mode;
-  $('remainingLabel').textContent=t(pause?'pauseLeft':always?'always':s.blocked || separate?'timeShared':'remaining');
-  $('remaining').textContent=always && !pause?'∞':formatClock(pause||s.remaining_seconds);
-  $('remaining').classList.toggle('infinite',always && !pause);
+  $('remainingLabel').textContent=t(indefinite?'paused':pause?'pauseLeft':always?'always':s.blocked || separate?'timeShared':'remaining');
+  $('remaining').textContent=infinite?'∞':formatClock(pause?s.paused_until-s.now:s.remaining_seconds);
+  $('remaining').classList.toggle('infinite',infinite);
   $('remaining').classList.toggle('long', $('remaining').textContent.length>5);
-  $('used').textContent=always && !pause?t('untilChange'):duration(s.used_seconds)+' '+t('used');
-  const fraction = always ? 1 : s.remaining_seconds/s.limit_seconds;
+  $('used').textContent=indefinite?t('untilResume'):infinite?t('untilChange'):duration(s.used_seconds)+' '+t('used');
+  const fraction = always || indefinite ? 1 : s.remaining_seconds/s.limit_seconds;
   const arc=document.querySelector('.arc');
   arc.style.strokeDasharray=(fraction*1000)+' 1000';
   arc.style.opacity=fraction?1:0;
   $('allowance').textContent=always?'∞':duration(s.limit_seconds);
-  $('presets').hidden=!!pause;
+  $('pauseForever').hidden=typeof s.paused_indefinitely!=='boolean';
+  $('pauseNote').hidden=!indefinite;
+  $('presets').hidden=pause;
   $('resume').hidden=!pause;
   $('pauseLabel').textContent=t(pause?'paused':'pauseShort');
   if(oldMode && oldMode!==mode && !$('home').hidden){
@@ -804,7 +813,7 @@ function serviceHint(id,blocked,always){
   return 'noLimitHint';
 }
 function renderRuleHints(){
-  const paused=state.paused_until>state.now, blocked=state.blocked, always=state.rules.always;
+  const paused=onBreak(state), blocked=state.blocked, always=state.rules.always;
   const budget=paused?t('sharedPause'):always?t('sharedAlways'):blocked?t('sharedEmpty')
     :t('sharedLeft')+' · '+formatClock(state.remaining_seconds);
   if($('ruleBudget').textContent!==budget)$('ruleBudget').textContent=budget;
@@ -1176,7 +1185,6 @@ $('limits').onsubmit=async e=>{
 };
 document.querySelectorAll('[data-pause]').forEach(btn=>{
   const minutes=Number(btn.dataset.pause);
-  if(minutes) btn.textContent=minutes+' '+t('min');
   btn.onclick=()=>refresh('pause',{minutes});
 });
 

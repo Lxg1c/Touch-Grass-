@@ -69,6 +69,23 @@ async function run() {
     await assertBlocked();
     console.log('PASS five-minute pause and early cancellation');
 
+    const options = await context.newPage();
+    await options.goto(new URL('/options.html', worker.url()).href);
+    await options.click('#indefinite');
+    await options.waitForSelector('#resume');
+    assert.equal((await phone(false)).paused_indefinitely, true);
+    await clear();
+    await play();
+    await until(browserPlaying, 'Manual break still blocked playback');
+    assert.equal((await state()).used_seconds, goal);
+    await dashboard.bringToFront();
+    await dashboard.click('#resume');
+    await until(async () => (await state()).blocked, 'Resume did not restore the exhausted limit');
+    assert.equal((await phone(false)).paused_indefinitely, false);
+    await assertBlocked();
+    await options.close();
+    console.log('PASS manual pause in the extension and resume from the shared dashboard');
+
     // Let only the simulated phone run. The browser should fail its next play
     // attempt even though the extension received no page activity in between.
     await limit(goal + 2);

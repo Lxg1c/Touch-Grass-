@@ -74,6 +74,7 @@ export async function request(config, body, browser) {
 
 export const services = ['youtube', 'instagram', 'tiktok'];
 export const validLimit = seconds => Number.isInteger(seconds) && seconds >= 1 && seconds <= 86400;
+export const validPause = minutes => [-1, 0, 5, 15, 30].includes(minutes);
 
 // Keep counters in the worker. Per-page decisions only need a yes/no answer.
 export function decision(state) {
@@ -134,6 +135,6 @@ export function webRules(rules) {
 // extension page and never pass a key in a URL.
 export function dashboard(config, minutes) {
   if (minutes === undefined) return api(config, '/api/state');
-  if (![0, 5, 15, 30].includes(minutes)) throw new Error('minutes');
+  if (!validPause(minutes)) throw new Error('minutes');
   return api(config, '/api/pause', { minutes });
 }

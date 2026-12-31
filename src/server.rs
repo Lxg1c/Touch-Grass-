@@ -1,4 +1,4 @@
-use crate::budget::{Budget, MAX_DEVICES, Pulse, Rules, Snapshot};
+use crate::budget::{Budget, MAX_DEVICES, PAUSE_INDEFINITELY, Pulse, Rules, Snapshot};
 use crate::{desktop, sites};
 use axum::{
     Json, Router,
@@ -214,7 +214,7 @@ struct Minutes {
     minutes: i64,
 }
 async fn pause(State(s): State<Shared>, Json(p): Json<Minutes>) -> Result<Json<Snapshot>, Code> {
-    if !matches!(p.minutes, 0 | 5 | 15 | 30) {
+    if !matches!(p.minutes, PAUSE_INDEFINITELY | 0 | 5 | 15 | 30) {
         return Err(Code::BAD_REQUEST);
     }
     s.apply(|b| {
@@ -606,6 +606,32 @@ pub fn desktop(s: Shared) -> Router {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn manual_pause_api_persists_until_explicit_resume() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = State(Server::load(dir.path().into()).unwrap());
+        host.0.budget.lock().await.rules.always = true;
+        let request = |minutes: i64| Json(Minutes { minutes });
+        let timed = pause(host.clone(), request(5)).await.unwrap();
+        assert!(!timed.paused_indefinitely && timed.paused_until.is_some());
+        let manual = pause(host, request(-1)).await.unwrap();
+        assert!(manual.paused_indefinitely && !manual.blocked);
+
+        let host = State(Server::load(dir.path().into()).unwrap());
+        let invalid = pause(host.clone(), request(-2)).await;
+        assert!(matches!(invalid, Err(Code::BAD_REQUEST)));
+        let snapshot = serde_json::to_value(state(host.clone()).await.unwrap().0).unwrap();
+        assert_eq!(snapshot["paused_indefinitely"], true);
+        assert_eq!(snapshot.get("paused_until"), Some(&Value::Null));
+        assert_eq!(snapshot["blocked"], false);
+        let resumed = serde_json::to_value(pause(host, request(0)).await.unwrap().0).unwrap();
+        assert_eq!(resumed["paused_indefinitely"], false);
+        assert_eq!(resumed.get("paused_until"), Some(&Value::Null));
+        assert_eq!(resumed["blocked"], true);
+        let host = State(Server::load(dir.path().into()).unwrap());
+        assert!(state(host).await.unwrap().blocked);
+    }
 
     #[tokio::test]
     async fn separate_clocks_survive_legacy_edits_and_ignore_exhausted_shared_time() {

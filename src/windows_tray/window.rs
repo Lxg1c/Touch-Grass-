@@ -837,7 +837,6 @@ impl Canvas {
             gp::GdipSetPageUnit(g, gp::UnitPixel);
             gp::GdipSetSmoothingMode(g, gp::SmoothingModeAntiAlias);
             gp::GdipSetPixelOffsetMode(g, gp::PixelOffsetModeHalf);
-            gp::GdipSetTextRenderingHint(g, gp::TextRenderingHintClearTypeGridFit);
             gp::GdipGraphicsClear(g, opaque(0x101112));
             let s = self.scale;
             for command in &scene {
@@ -876,12 +875,25 @@ impl Canvas {
                         let Some(font) = self.font(size * s, *bold) else {
                             continue;
                         };
+                        // ClearType can fall back to monochrome glyphs at display
+                        // sizes. Choose smoothing in physical pixels, after DPI.
+                        let hint = if size * s >= 32.0 {
+                            gp::TextRenderingHintAntiAlias
+                        } else {
+                            gp::TextRenderingHintClearTypeGridFit
+                        };
+                        gp::GdipSetTextRenderingHint(g, hint);
                         let mut bounds = self.rect(*r);
                         // Preserve the optical center of short labels even if
                         // the allocated box is shorter than Segoe's line box.
                         let height = bounds.Height.max(size * s * 1.6);
                         bounds.Y += 0.5 * (bounds.Height - height);
                         bounds.Height = height;
+                        // Segoe's infinity sign sits below the middle of the
+                        // line box. Center the standalone icon in its control.
+                        if text == "∞" {
+                            bounds.Y -= size * s * 0.12;
+                        }
                         gp::GdipSetStringFormatAlign(
                             self.format,
                             match align {
@@ -1074,6 +1086,29 @@ mod tests {
                 assert!((54..86).any(|y| (left..left + 20).any(|x| GetPixel(canvas.dc, x, y).0 != 0x1e2414)));
             }
             drop(canvas);
+
+            // A large glyph may still render as pure black and white even
+            // with ClearType enabled. Sample the curves at common DPI scales.
+            for scale in [1., 1.25, 1.5, 2.] {
+                let mut canvas = Canvas::new(dc, 240, 320, scale).unwrap();
+                for (glyph, size) in [("8", 86.5), ("∞", 111.)] {
+                    let area = rect(0., 0., 120., 160.);
+                    canvas.update(vec![
+                        Draw::Fill(area, 0., 0),
+                        Draw::Text(area, glyph.into(), size, true, Align::Center, 0xffffff),
+                    ]);
+                    let mut edges = 0;
+                    for y in (0..(area.h * scale) as i32).step_by(4) {
+                        for x in 0..(area.w * scale) as i32 {
+                            let red = GetPixel(canvas.dc, x, y).0 & 255;
+                            if (8..248).contains(&red) {
+                                edges += 1;
+                            }
+                        }
+                    }
+                    assert!(edges > 10, "jagged glyph {glyph} at scale {scale}");
+                }
+            }
             SelectObject(dc, old);
             let _ = DeleteObject(bmp.into());
             let _ = DeleteDC(dc);

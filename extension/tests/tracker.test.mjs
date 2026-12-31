@@ -274,7 +274,7 @@ test('remote controls use the shared pause and resume API', async t => {
   const mock = t.mock.method(globalThis, 'fetch', async () => Response.json(state));
   assert.deepEqual(await dashboard(config), state);
   assert.equal(mock.mock.calls[0].arguments[0], config.origin + '/api/state');
-  for (const minutes of [5, 15, 30, 0]) {
+  for (const minutes of [5, 15, 30, -1, 0]) {
     await dashboard(config, minutes);
     const [url, init] = mock.mock.calls.at(-1).arguments;
     assert.equal(url, config.origin + '/api/pause');
@@ -282,4 +282,5 @@ test('remote controls use the shared pause and resume API', async t => {
     assert.deepEqual(JSON.parse(init.body), { minutes });
   }
   assert.throws(() => dashboard(config, 45), /minutes/);
+  assert.throws(() => dashboard(config, -2), /minutes/);
 });

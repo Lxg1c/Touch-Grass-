@@ -6,6 +6,8 @@ use std::collections::BTreeMap;
 const LEASE_MS: i64 = 5_000;
 const DESKTOP_PREFIX: &str = "desktop:";
 pub const MAX_DEVICES: usize = 64;
+// A manual pause uses the same sentinel in the API and in the persisted budget.
+pub const PAUSE_INDEFINITELY: i64 = -1;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -138,6 +140,7 @@ pub struct Snapshot {
     pub remaining_seconds: i64,
     pub used_seconds: i64,
     pub paused_until: Option<i64>,
+    pub paused_indefinitely: bool,
     pub blocked: bool,
     pub now: i64,
     day: String,
@@ -215,7 +218,13 @@ impl Budget {
                 d.seen_ms > ms - 30 * 86_400_000
             });
         }
-        let start = self.tick_ms.max(self.paused_to_ms);
+        // Continue expiring leases during a manual pause, but never charge
+        // paused time. A resume starts billing from the new tick below.
+        let start = if self.paused_to_ms == PAUSE_INDEFINITELY {
+            ms
+        } else {
+            self.tick_ms.max(self.paused_to_ms)
+        };
         let mut available = if self.rules.always {
             0
         } else {
@@ -264,7 +273,7 @@ impl Budget {
             total -= *elapsed;
         }
         self.tick_ms = ms;
-        if self.paused_to_ms <= ms {
+        if self.paused_to_ms != PAUSE_INDEFINITELY && self.paused_to_ms <= ms {
             self.paused_to_ms = 0;
         }
     }
@@ -287,10 +296,9 @@ impl Budget {
     }
 
     pub fn pause(&mut self, minutes: i64) {
-        self.paused_to_ms = if minutes == 0 {
-            0
-        } else {
-            self.tick_ms + minutes * 60_000
+        self.paused_to_ms = match minutes {
+            PAUSE_INDEFINITELY | 0 => minutes,
+            _ => self.tick_ms + minutes * 60_000,
         };
     }
 
@@ -310,6 +318,7 @@ impl Budget {
             used_seconds: used,
             remaining_seconds: remaining,
             paused_until: (self.paused_to_ms > 0).then_some(self.paused_to_ms / 1000),
+            paused_indefinitely: self.paused_to_ms == PAUSE_INDEFINITELY,
             blocked,
             now: self.tick_ms / 1000,
             day: self.day.clone(),
@@ -624,6 +633,62 @@ mod tests {
             at(&mut b, until + 1000, "pc", false);
             assert_eq!(b.used_ms(), 750);
         }
+    }
+
+    #[test]
+    fn manual_pause_freezes_all_timers_and_resumes_from_the_current_tick() {
+        let mut b = Budget::default();
+        b.rules.app_limits.insert("youtube".into(), 60);
+        b.desktop_limits.insert("player.exe".into(), 60);
+        let pulse = |b: &mut Budget, ms| {
+            with_apps(
+                b,
+                ms,
+                "desktop-local",
+                true,
+                &["youtube", "desktop:player.exe"],
+            );
+        };
+        pulse(&mut b, 0);
+        b.advance_to(1_250, "day", 0);
+        b.pause(PAUSE_INDEFINITELY);
+        b.advance_to(6_000, "day", 0);
+        assert!(!b.snapshot().devices[0].active);
+        pulse(&mut b, 20_000_000);
+        b.advance_to(20_002_000, "day", 0);
+        assert_eq!(b.used_ms(), 1_250);
+        assert_eq!(b.app_used_ms["youtube"], 1_250);
+        assert_eq!(b.app_used_ms["desktop:player.exe"], 1_250);
+        b.pause(0);
+        b.advance_to(20_002_750, "day", 0);
+        assert_eq!(b.used_ms(), 2_000);
+        assert_eq!(b.app_used_ms["youtube"], 2_000);
+        assert_eq!(b.app_used_ms["desktop:player.exe"], 2_000);
+    }
+
+    #[test]
+    fn manual_pause_survives_midnight_and_can_be_replaced_by_a_timed_pause() {
+        let mut b = Budget::default();
+        b.rules.always = true;
+        b.rules.block_shorts = true;
+        b.rules.app_limits.insert("youtube".into(), 60);
+        with_apps(&mut b, 0, "phone", true, &["youtube"]);
+        b.app_used_ms.insert("youtube".into(), 60_000);
+        assert!(b.snapshot().app_timers["youtube"].blocked);
+        b.pause(PAUSE_INDEFINITELY);
+        assert!(!b.snapshot().app_timers["youtube"].blocked);
+        b.advance_to(4_000, "tomorrow", 3_000);
+        let s = b.snapshot();
+        assert!(s.paused_indefinitely && !s.blocked);
+        assert!(s.paused_until.is_none());
+        assert!(s.rules.block_shorts);
+        assert_eq!(s.app_timers["youtube"].remaining_seconds, 60);
+        assert!(b.app_used_ms.is_empty());
+        b.pause(5);
+        assert!(!b.snapshot().paused_indefinitely);
+        assert_eq!(b.snapshot().paused_until, Some(304));
+        b.advance_to(304_000, "tomorrow", 3_000);
+        assert!(b.snapshot().blocked);
     }
 
     #[test]

@@ -4,7 +4,7 @@
 
 The Android companion shares its interface with the local web panel. The desktop app has its own native Rust window. Two optional services check foreground apps and background YouTube playback. The Rust host manages daily budgets, app rules, resets and temporary breaks. Open **Settings → Phone protection** to check whether each service is running. Choose English, Russian, Spanish or German under **Settings → Language**.
 
-**Android 0.7.0** works with desktop 0.8.1. If you already have this Android version, keep it installed. [Pair over home Wi-Fi](#pair-over-home-wi-fi) with the scanner in Touch Grass! or keep using [USB](#install-and-pair-over-usb) or [private HTTPS](#manual-https). Tap the main timer to edit the shared daily limit. Select **Save limit** to apply it. App and website rules still save automatically.
+**Android 0.8.2** adds the ∞ pause button when paired with desktop 0.8.2 or later. Update the desktop app first. [Pair over home Wi-Fi](#pair-over-home-wi-fi) with the scanner in Touch Grass! or keep using [USB](#install-and-pair-over-usb) or [private HTTPS](#manual-https). Tap the main timer to edit the shared daily limit. Select **Save limit** to apply it. App and website rules still save automatically.
 
 Expand **Apps & sites** and tap a service to see its modes. YouTube, Instagram and TikTok controls appear while the installed app list loads in the background. The circular icons show apps with active rules. A single [browser switch](#browser-rules-on-this-phone) controls site checks on this phone. Upgrading preserves your previous browser permissions.
 
@@ -14,7 +14,7 @@ Selected app icons are read on this phone and stay local. Tap the calendar above
 
 Version 0.5.0 could mistake a floating YouTube picture-in-picture (PiP) player for the foreground app and repeatedly send you Home while you tried to use another app. **If this is happening, close the floating video first.** Tap the player and use its close button. If necessary, set both **App** and **Shorts** to **No limit** under YouTube on the updated computer, or turn off **Touch Grass! · App limits** in Android Accessibility settings.
 
-1. Update the desktop host and download the Android 0.7.0 APK from [0.8.1 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.1-preview).
+1. Update the desktop host and download the Android 0.8.2 APK from [0.8.2 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.2-preview).
 2. Install the APK over the old version to keep your connection. If this computer already has USB debugging access, you can run `adb install -r TouchGrass-Android-debug.apk` even if you cannot keep the dashboard open. If Android rejects a different signing key, uninstalling the old build removes the saved pairing. Pair again after installing.
 3. Open Touch Grass! once. Check **Settings → Phone protection**, re-enable the features you want and confirm **Running**. For **Stopped**, follow the [recovery instructions](#phone-protection). Restore any rules you changed on the host.
 
@@ -22,7 +22,7 @@ Touch Grass! [checks the window before navigating](#window-checks-and-picture-in
 
 ## Pair over home Wi-Fi
 
-1. Install the [Android 8+ APK](https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.1-preview/TouchGrass-Android-debug.apk) and start the [desktop app](../docs/guide.md#quick-start). Connect the phone to your home Wi-Fi. The computer can use Wi-Fi or Ethernet on the same network. Keep it awake with Touch Grass! running.
+1. Install the [Android 8+ APK](https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.2-preview/TouchGrass-Android-debug.apk) and start the [desktop app](../docs/guide.md#quick-start). Connect the phone to your home Wi-Fi. The computer can use Wi-Fi or Ethernet on the same network. Keep it awake with Touch Grass! running.
 2. In the desktop app, open **Devices → Connect**. Touch Grass! selects the network automatically. If several addresses appear, select the one on your phone’s home network. Click **Show QR code** to enable local sync. In the [local web panel](http://127.0.0.1:38765/), look for these controls on the **Android** tab.
 3. On first launch, tap **Scan QR code** in Touch Grass! on Android. On a paired phone, **Devices → Scan QR code** opens the scanner directly. Allow camera access when prompted. Point the built-in scanner at the code on your computer. Each code works once and expires in **90 seconds**. Keep it private.
 4. Look for **Devices linked** and tap **View timer**. On the phone, check for **Wi-Fi · Synced** under **Devices**. Set up [Phone protection](#phone-protection) to enforce your rules.
@@ -37,7 +37,7 @@ Tap the **Computer** row under **Devices** to open connection instructions or di
 
 1. Start Touch Grass! on the computer and leave it running.
 2. Connect an Android 8.0 or newer device with USB debugging enabled. Authorize your computer on the phone.
-3. Download `TouchGrass-Android-debug.apk` from [0.8.1 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.1-preview). Use [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) from the folder containing the APK to install it and forward the host port.
+3. Download `TouchGrass-Android-debug.apk` from [0.8.2 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.2-preview). Use [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) from the folder containing the APK to install it and forward the host port.
 
    ```sh
    adb devices
@@ -74,7 +74,7 @@ When either field uses **Daily timer**, choose **Shared** to use the common budg
 
 For example, set YouTube's **App** to **No limit** and **Shorts** to **Block** to keep regular videos and music unrestricted. To allow just 20 minutes of Shorts while leaving regular videos unlimited, change **Shorts** to **Daily timer**, choose **Custom** and enter 20 minutes.
 
-The green **Pause** row above **Daily limit** pauses both shared and custom timers for 5, 15 or 30 minutes across linked devices. **Block** rules stay in effect. Tap **Resume limit** to end a break early. Transitions follow Android's animation settings.
+The green **Pause** row above **Daily limit** pauses both shared and custom timers for 5, 15 or 30 minutes across linked devices. Tap **∞** to pause until you tap **Resume limit**. This option survives midnight and app restarts. **Block** rules stay in effect. Transitions follow Android's animation settings.
 
 ### Other Android apps
 

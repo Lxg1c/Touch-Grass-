@@ -58,7 +58,7 @@ mod paint;
 #[cfg(test)]
 mod tests;
 mod view;
-use crate::server::native::Client;
+use crate::{budget::PAUSE_INDEFINITELY, server::native::Client};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
@@ -365,7 +365,7 @@ impl Ui {
                     }
                     let mut old = std::mem::replace(&mut self.state, v);
                     if old["paused_until"] != self.state["paused_until"] {
-                        self.pause_span = match self.paused() {
+                        self.pause_span = match self.pause_left() {
                             0 => 0,
                             1..=300 => 300,
                             301..=900 => 900,
@@ -382,7 +382,7 @@ impl Ui {
                         old["now"] = self.state["now"].clone()
                     }
                     changed |= old != self.state
-                        || self.paused() > 0
+                        || self.pause_left() > 0
                         || self.code.is_some()
                         || self.usb.is_some();
                     if self.first_limit {
@@ -440,8 +440,11 @@ impl Ui {
         }
         changed
     }
-    fn paused(&self) -> i64 {
+    fn pause_left(&self) -> i64 {
         (num(&self.state["paused_until"]) - num(&self.state["now"])).max(0)
+    }
+    fn paused(&self) -> bool {
+        yes(&self.state["paused_indefinitely"]) || self.pause_left() > 0
     }
     pub fn interval_ms(&self) -> u32 {
         if self.motion.is_some() {

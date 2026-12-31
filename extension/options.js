@@ -71,6 +71,10 @@ function translate(language) {
   }
   for (const button of controls) {
     if (button.value === '0') continue;
+    if (button.value === '-1') {
+      button.title = button.ariaLabel = text.pauseIndefinitely;
+      continue;
+    }
     button.textContent = button.value + ' ' + text.min;
     button.ariaLabel = text.pause + ' ' + button.textContent;
   }
@@ -153,7 +157,7 @@ function updateHints() {
   const minutes = $('#minutes').valueAsNumber;
   const expired = minutes === Math.ceil(storedLimit / 60) ? profileState.remaining_seconds === 0 :
     minutes > 0 && minutes * 60 <= profileState.used_seconds;
-  const paused = profileState.paused_until > profileState.now;
+  const paused = profileState.paused_indefinitely === true || profileState.paused_until > profileState.now;
   for (const [site, section] of Object.entries(sites)) {
     if (section) {
       const key = section.toLowerCase();
@@ -334,10 +338,14 @@ async function refresh(minutes) {
       profileState = state;
       updateHints();
     }
-    const paused = state.paused_until > state.now;
+    const indefinite = state.paused_indefinitely === true;
+    const paused = indefinite || state.paused_until > state.now;
     const always = state.rules?.always === true;
-    const remaining = paused ? state.paused_until - state.now : state.remaining_seconds;
+    const infinity = indefinite || (always && !paused);
+    const remaining = paused && !indefinite ? state.paused_until - state.now : state.remaining_seconds;
     showTimers(state);
+    // Older linked hosts have no indefinite pause and reject minutes: -1.
+    $('#indefinite').hidden = typeof state.paused_indefinitely !== 'boolean';
     $('#issue').hidden = true;
     $('#controls').hidden = false;
     $('#timer').hidden = false;
@@ -345,13 +353,13 @@ async function refresh(minutes) {
     const next = paused ? 'paused' : always ? 'infinite' :
       state.remaining_seconds === 0 ? 'expired' : 'active';
     $('#timer').dataset.state = next;
-    $('#limit').textContent = always ? (paused ? '∞' : '') : duration(state.limit_seconds);
-    $('#metric').textContent = paused ? text.paused : always ? text.permanent : text.left;
-    $('#budget').textContent = always && !paused ? '∞' : clock(remaining);
-    $('#budget').classList.toggle('long', !always && remaining >= 3600);
-    $('#budget').classList.toggle('infinite', always && !paused);
-    $('#used').textContent = always ? '' : duration(state.used_seconds) + ' ' + text.used;
-    const fraction = always ? 1 : Math.min(1, state.remaining_seconds / Math.max(1, state.limit_seconds));
+    $('#limit').textContent = always ? (paused && !indefinite ? '∞' : '') : duration(state.limit_seconds);
+    $('#metric').textContent = indefinite ? text.onBreak : paused ? text.paused : always ? text.permanent : text.left;
+    $('#budget').textContent = infinity ? '∞' : clock(remaining);
+    $('#budget').classList.toggle('long', !infinity && remaining >= 3600);
+    $('#budget').classList.toggle('infinite', infinity);
+    $('#used').textContent = indefinite ? text.untilResumed : always ? '' : duration(state.used_seconds) + ' ' + text.used;
+    const fraction = always || indefinite ? 1 : Math.min(1, state.remaining_seconds / Math.max(1, state.limit_seconds));
     $('#arc').style.strokeDasharray = fraction * 1000 + ' 1000';
     $('#arc').style.opacity = fraction ? 1 : 0;
     if (previous !== next && !reducedMotion.matches) {

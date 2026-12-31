@@ -143,6 +143,6 @@ jobs:
             TouchGrass-Android-debug.apk TouchGrass-Extension.zip TouchGrass-Firefox.zip > SHA256SUMS.txt
           gh release create "build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Touch Grass! 0.8.1 · Build $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
+            --title "Touch Grass! 0.8.2 · Build $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
             --notes "Test build from $GITHUB_SHA. See the [installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md). On Windows, extract TouchGrass-Windows-Setup.zip and run Install.cmd. On macOS, move Touch Grass!.app to Applications. Use Devices → Connect to pair Android. Desktop builds lack publisher signatures. The APK uses a temporary debug key and may require reinstalling." \
             TouchGrass-* SHA256SUMS.txt

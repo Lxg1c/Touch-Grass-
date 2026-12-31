@@ -13,6 +13,7 @@ let blocked = false;
 let offline = false;
 let revoked = false;
 let pausedUntil = null;
+let pausedIndefinitely; // Older hosts omit this field.
 let rules;
 let app_timers;
 let reads = 0;
@@ -40,15 +41,17 @@ const server = createServer(async (req, res) => {
     let data = '';
     for await (const chunk of req) data += chunk;
     const { minutes } = JSON.parse(data);
-    pausedUntil = minutes ? 100 + 60 * minutes : null;
+    if (pausedIndefinitely !== undefined) pausedIndefinitely = minutes === -1;
+    else if (minutes === -1) return res.writeHead(400).end();
+    pausedUntil = minutes > 0 ? 100 + 60 * minutes : null;
   } else {
     reads++;
     if (delayReads) await new Promise(resolve => setTimeout(resolve, 1900));
   }
-  const locked = Boolean((blocked || rules?.always) && !pausedUntil);
+  const locked = Boolean((blocked || rules?.always) && !pausedUntil && !pausedIndefinitely);
   res.writeHead(200, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify({
-    blocked: locked, rules, app_timers, now: 100, paused_until: pausedUntil,
+    blocked: locked, rules, app_timers, now: 100, paused_until: pausedUntil, paused_indefinitely: pausedIndefinitely,
     remaining_seconds: locked ? 0 : 2520, used_seconds: locked ? 3600 : 1080, limit_seconds: 3600,
   }));
 });
@@ -255,12 +258,19 @@ async function testStandalone(context, options) {
   assert(await page.evaluate(() => v.paused));
   await options.bringToFront();
   await options.locator('#youtubeHint').filter({ hasText: 'Time is up. Only Shorts are blocked.' }).waitFor();
-  for (const minutes of [5, 15, 30]) {
+  for (const minutes of [5, 15, 30, -1]) {
     await options.click('#presets button[value="' + minutes + '"]');
     await notice.waitFor({ state: 'detached' });
     await options.locator('#youtubeHint').filter({ hasText: 'during this break' }).waitFor();
     const paused = await state();
-    assert(!paused.blocked && paused.paused_until - paused.now >= minutes * 60 - 1);
+    assert(!paused.blocked);
+    if (minutes === -1) {
+      assert.equal(paused.paused_until, null);
+      assert.equal(paused.paused_indefinitely, true);
+      assert.equal(await options.innerText('#metric'), 'Paused');
+      assert.equal(await options.innerText('#budget'), '∞');
+      assert.equal(await options.innerText('#used'), 'Until you resume');
+    } else assert(paused.paused_until - paused.now >= minutes * 60 - 1);
     await options.click('#resume');
     await page.bringToFront();
     await notice.waitFor();
@@ -368,7 +378,7 @@ async function testStandaloneCombined(context, options) {
   await screen('reels');
   await attempt();
   await options.bringToFront();
-  await options.click('#presets button[value="15"]');
+  await options.click('#indefinite');
   await options.waitForSelector('#resume');
   await page.bringToFront();
   await screen('reels');
@@ -1144,6 +1154,7 @@ async function run() {
     if (process.env.TEMPO_TEST_SHOTS)
       await options.screenshot({ path: resolve(process.env.TEMPO_TEST_SHOTS, 'options.png') });
     console.log('PASS invalid key rejected and local dashboard linked');
+    assert(!await options.isVisible('#indefinite'), 'Older hosts must not show the indefinite pause');
     for (const minutes of [5, 15, 30]) {
       await options.click('#presets button[value="' + minutes + '"]');
       await options.getByText('Break remaining', { exact: true }).waitFor();
@@ -1152,7 +1163,20 @@ async function run() {
       await options.getByText('42:00', { exact: true }).waitFor();
       assert.equal(pausedUntil, null);
     }
-    await options.setViewportSize({ width: 360, height: 720 });
+    pausedIndefinitely = false;
+    await options.setViewportSize({ width: 320, height: 720 });
+    await options.waitForSelector('#indefinite');
+    assert.equal(await options.getAttribute('#indefinite', 'title'), 'Pause until you resume the limit');
+    await options.click('#indefinite');
+    await options.waitForSelector('#resume');
+    assert.equal(pausedIndefinitely, true);
+    assert.equal(pausedUntil, null);
+    assert.equal(await options.innerText('#budget'), '∞');
+    assert.equal(await options.innerText('#metric'), 'Paused');
+    await options.click('#resume');
+    await options.getByText('42:00', { exact: true }).waitFor();
+    assert.equal(pausedIndefinitely, false);
+    console.log('PASS manual pause, resume and compatibility with older hosts');
     assert(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await options.setViewportSize({ width: 820, height: 610 });
     console.log('PASS Touch Grass! options, all pause controls and narrow layout');

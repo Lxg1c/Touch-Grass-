@@ -25,7 +25,7 @@ impl Ui {
             21.,
         );
         c.icon(x - 21., 39., "settings", WHITE);
-        let paused = self.paused() > 0;
+        let paused = self.paused();
         let (key, col) = if self.offline {
             ("offline", PINK)
         } else if paused {
@@ -155,21 +155,23 @@ impl Ui {
     }
     fn dial(&self, c: &mut Canvas, left: f32, width: f32, h: f32) {
         let s = &self.state;
-        let now = self.paused();
-        let always = yes(&s["rules"]["always"]) && now == 0;
-        let sec = if now > 0 {
-            now
+        let indefinite = yes(&s["paused_indefinitely"]);
+        let paused = self.paused();
+        let always = yes(&s["rules"]["always"]) && !paused;
+        let infinite = indefinite || always;
+        let sec = if paused {
+            self.pause_left()
         } else {
             num(&s["remaining_seconds"])
         };
-        let fraction = if always {
+        let fraction = if infinite {
             1.
-        } else if now > 0 {
+        } else if paused {
             sec as f32 / self.pause_span.max(1) as f32
         } else {
             sec as f32 / num(&s["limit_seconds"]).max(1) as f32
         };
-        let amber = now > 0 || yes(&s["blocked"]);
+        let amber = paused || yes(&s["blocked"]);
         let x = left + width / 2.;
         let radius = ((width - 56.) / 2.)
             .min((h - if self.insight { 235. } else { 140. }) / 2.)
@@ -244,7 +246,9 @@ impl Ui {
                 if major { 0x9ca6a3 } else { 0x58605c },
             );
         }
-        let title = self.tr(if now > 0 {
+        let title = self.tr(if indefinite {
+            "pauseShort"
+        } else if paused {
             "pauseLeft"
         } else if always {
             "alwaysState"
@@ -269,8 +273,8 @@ impl Ui {
                 if hot { GRASS } else { GRAY },
             )
         }
-        let time = if always { "∞".into() } else { clock(sec) };
-        let size = if always {
+        let time = if infinite { "∞".into() } else { clock(sec) };
+        let size = if infinite {
             radius * 0.50
         } else {
             radius * (2.08 / (time.len() as f32).max(5.)).min(0.39)
@@ -286,7 +290,9 @@ impl Ui {
             size,
             if amber { AMBER } else { WHITE },
         );
-        let spent = if always {
+        let spent = if indefinite {
+            self.tr("untilResume").into()
+        } else if always {
             self.tr("untilChange").into()
         } else {
             format!(
@@ -303,7 +309,7 @@ impl Ui {
         )
     }
     fn home(&self, c: &mut Canvas, x: f32, mut y: f32, w: f32) -> f32 {
-        let paused = self.paused() > 0;
+        let paused = self.paused();
         let color = if paused { AMBER } else { GRASS };
         let gap = if w < 430. { 12. } else { 18. };
         let card = r(x, y, w, if self.expanded { 212. } else { 252. });
@@ -315,13 +321,8 @@ impl Ui {
             if paused { 0x3e3022 } else { FOREST },
         );
         c.icon(x + gap + 14., y + 35., "pause", color);
-        c.label(
-            r(x + gap + 35., y + 12., 96., 46.),
-            self.tr("pauseShort"),
-            15.,
-            WHITE,
-        );
         let right = x + w - gap;
+        let mut no_deadline = yes(&self.state["paused_indefinitely"]);
         if paused {
             c.panel(
                 r(right - 178., y + 14., 178., 42.),
@@ -336,18 +337,36 @@ impl Ui {
                 AMBER,
             )
         } else {
-            let width = ((w - 117. - gap * 2.) / 3.).clamp(59., 93.);
+            let forever = r(right - 48., y + 14., 48., 42.);
+            let width = ((w - gap * 2. - 110. - forever.w - 18.) / 3.).min(88.);
             for (i, min) in [5, 15, 30].iter().enumerate() {
                 let b = r(
-                    right - (3 - i) as f32 * (width + 6.) + 6.,
+                    forever.x - (3 - i) as f32 * (width + 6.),
                     y + 14.,
                     width,
                     42.,
                 );
                 c.panel(b, A::Pause(*min), 0x314e38, 20.);
-                c.center(b, format!("{} {}", min, self.tr("min")), 14., WHITE)
+                let font = if width < 62. { 13. } else { 14. };
+                c.center(b, format!("{} {}", min, self.tr("min")), font, WHITE)
             }
+            let action = A::Pause(PAUSE_INDEFINITELY);
+            no_deadline = c.focus.as_ref() == Some(&action)
+                || c.mouse
+                    .is_some_and(|(x, y)| forever.contains(x, y) && self.view.contains(x, y));
+            c.panel(forever, action, 0x314e38, 20.);
+            c.center(forever, "∞", 25., WHITE);
         }
+        c.label(
+            r(x + gap + 35., y + 12., 75., 46.),
+            self.tr(if no_deadline {
+                "noDeadline"
+            } else {
+                "pauseShort"
+            }),
+            if no_deadline { 13. } else { 15. },
+            WHITE,
+        );
         y += 70.;
         for (i, icon, label, action) in [
             (0, "clock", "daily", A::Go(Page::Limit)),

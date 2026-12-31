@@ -136,6 +136,7 @@ svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8;
 #presets { flex-wrap: wrap; }
 .caption { width: 100%; margin-bottom: 4px; color: var(--muted); font-weight: 600; }
 #presets button { flex: 1 1 0; min-width: max-content; padding-inline: 8px; }
+#presets #indefinite { font: 600 22px/1 system-ui, sans-serif; min-width: 44px; }
 #sync { margin-top: 0; }
 #sync[aria-expanded=true] svg { display: none; }
 #pairGuide, #remoteLimit {

@@ -89,8 +89,12 @@
         <div class="limits-group">
           <section class="pause" aria-labelledby="pauseLabel">
             <h2 class="row"><span class="square"><svg aria-hidden="true"><use href="#clockpause"/></svg></span><span id="pauseLabel" data-t="pauseShort"></span></h2>
-            <div id="presets"><button data-pause="5"></button><button data-pause="15"></button><button data-pause="30"></button></div>
+            <div id="presets">
+              <button data-pause="5"></button><button data-pause="15"></button><button data-pause="30"></button>
+              <button data-pause="-1" id="pauseForever" data-label="pauseForever" hidden>∞</button>
+            </div>
             <button data-pause="0" id="resume" class="accent" data-t="resume" hidden></button>
+            <small id="pauseNote" data-t="pauseNote" hidden></small>
           </section>
           <button id="edit" class="row full">
             <span class="square mint"><svg><use href="#clock"/></svg></span>

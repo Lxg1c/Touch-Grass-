@@ -158,11 +158,40 @@ async fn desktop_controls_share_a_temporary_host_across_windows() {
     for minutes in [5, 15, 30] {
         click(&mut ui, A::Pause(minutes));
         settle(&mut ui).await;
-        assert!((minutes * 60 - 1..=minutes * 60).contains(&ui.paused()));
+        assert!((minutes * 60 - 1..=minutes * 60).contains(&ui.pause_left()));
         click(&mut ui, A::Pause(0));
         settle(&mut ui).await;
-        assert_eq!(ui.paused(), 0);
+        assert!(!ui.paused());
     }
+    for w in [640., 960., 1280.] {
+        ui.frame(w, 500.);
+        let presets = ui
+            .hits
+            .iter()
+            .filter(|(_, a)| matches!(a, A::Pause(_)))
+            .map(|(r, _)| *r)
+            .collect::<Vec<_>>();
+        assert_eq!(presets.len(), 4);
+        assert!(presets.iter().all(|r| r.w >= 42. && r.h >= 42.));
+        assert!(presets.windows(2).all(|p| p[0].x + p[0].w < p[1].x));
+        assert!(presets[3].x + presets[3].w < w);
+    }
+    click(&mut ui, A::Pause(PAUSE_INDEFINITELY));
+    settle(&mut ui).await;
+    assert!(ui.paused());
+    assert_eq!(ui.pause_left(), 0);
+    let frame = ui.frame(VIEWPORT.0, VIEWPORT.1);
+    for label in ["∞", ui.tr("untilResume"), ui.tr("resume")] {
+        assert!(
+            frame
+                .iter()
+                .any(|d| matches!(d, Draw::Text(_, text, ..) if text == label))
+        );
+    }
+    click(&mut ui, A::Pause(0));
+    settle(&mut ui).await;
+    assert!(!ui.paused());
+    assert_eq!(ui.state["limit_seconds"], 2700);
 
     click(&mut ui, A::Expand);
     click(&mut ui, A::Service("youtube".into()));
