@@ -26,7 +26,7 @@ These screenshots show the local web panel with sample data. The [native Windows
 
 ## What to install
 
-| Where | Download from [0.8.2 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.2-preview) | Purpose |
+| Where | Download from [0.8.3 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.3-preview) | Purpose |
 | --- | --- | --- |
 | One Windows PC | `TouchGrass-Windows-Setup.zip` | Installs the app and a Start menu shortcut for your Windows account |
 | Portable Windows option | `TouchGrass-Windows-x64.exe` | Runs the app directly, including website controls. |
@@ -201,7 +201,7 @@ In the desktop app, enable website checks under **Websites on this computer**. I
 | --- | --- |
 | Windows app with website checks enabled | On the active YouTube or Instagram page, UI Automation checks visible link targets and bounds locally. Up to 12 opaque panels cover recognized video-sized Shorts or Reels links. The layout stays in place. Missing link data or scrolling can leave cards visible. |
 | Browser extension | Hides recognized Shorts shelves, individual cards, navigation entries and Instagram Reels in the page layout. Turning off the restriction restores them. When comments need to stay accessible, a cover can hide just the player. Unmarked clips can slip through. |
-| Android apps | A [lock on a recognized bottom tab](../android/README.md#shorts-and-reels-tabs) can intercept taps in portrait mode. Touch Grass! can also go Back from a recognized viewer. YouTube feed cards remain visible. Instagram gets the video covers shown below. |
+| Android apps | A [lock on a recognized bottom tab](../android/README.md#shorts-and-reels-tabs) can intercept taps in portrait mode. On Instagram the lock sits in the corner of the Reels icon. The whole tab is blocked. Touch Grass! can also go Back from a recognized viewer. YouTube feed cards remain visible. Instagram gets the video covers shown below. |
 | macOS app or Android browser checks | Dedicated Shorts and Reels pages can be blocked. Feed cards stay in place. |
 
 On Android, Instagram covers follow detected active videos as you scroll, including any author header over the video. The toolbar, Stories and bottom navigation stay clear. Audio and video may continue underneath. Instagram can expose ordinary video posts and Reels in the same way, so either may be covered.

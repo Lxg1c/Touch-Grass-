@@ -7,13 +7,13 @@ English · [Русский](README.ru.md)
 <p align="center"><a href="#block-shorts-and-keep-youtube-open">YouTube without Shorts</a>　·　<a href="#give-youtube-its-own-30-minutes">Custom timers</a>　·　<a href="#pause-on-your-phone-and-resume-on-your-computer">Shared breaks</a></p>
 
 <p align="center">
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.2-preview/TouchGrass-Windows-Setup.zip"><img src="docs/media/windows.svg" width="23%" alt="Download the Windows x64 setup ZIP"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.2-preview/TouchGrass-Android-debug.apk"><img src="docs/media/android.svg" width="23%" alt="Download the APK for Android 8 and newer"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.2-preview/TouchGrass-macOS-arm64.zip"><img src="docs/media/macos.svg" width="23%" alt="Download the macOS ZIP for Apple silicon"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.2-preview/TouchGrass-Extension.zip"><img src="docs/media/chromium.svg" width="23%" alt="Download the extension for Chrome, Edge and compatible browsers"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.3-preview/TouchGrass-Windows-Setup.zip"><img src="docs/media/windows.svg" width="23%" alt="Download the Windows x64 setup ZIP"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.3-preview/TouchGrass-Android-debug.apk"><img src="docs/media/android.svg" width="23%" alt="Download the APK for Android 8 and newer"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.3-preview/TouchGrass-macOS-arm64.zip"><img src="docs/media/macos.svg" width="23%" alt="Download the macOS ZIP for Apple silicon"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.3-preview/TouchGrass-Extension.zip"><img src="docs/media/chromium.svg" width="23%" alt="Download the extension for Chrome, Edge and compatible browsers"></a>
 </p>
 
-<p align="center"><a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.2-preview/TouchGrass-Windows-x64.exe">Windows portable</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.2-preview/TouchGrass-macOS-x64.zip">macOS Intel</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.2-preview/TouchGrass-Firefox.zip">Firefox preview</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.2-preview/SHA256SUMS.txt">SHA-256 checksums</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.2-preview">Release 0.8.2 Preview</a></p>
+<p align="center"><a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.3-preview/TouchGrass-Windows-x64.exe">Windows portable</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.3-preview/TouchGrass-macOS-x64.zip">macOS Intel</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.3-preview/TouchGrass-Firefox.zip">Firefox preview</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.3-preview/SHA256SUMS.txt">SHA-256 checksums</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.3-preview">Release 0.8.3 Preview</a></p>
 
 <p align="center"><a href="docs/guide.md">Full guide</a>　·　<a href="docs/guide.md#quick-start">Installation</a>　·　<a href="docs/guide.md#connect-without-a-cable">Wireless sync</a>　·　<a href="docs/guide.md#counting-and-privacy">Privacy</a>　·　<a href="docs/guide.md#build-from-source">Build from source</a></p>
 
@@ -26,7 +26,7 @@ English · [Русский](README.ru.md)
 | **Android 8+** | Install the APK and [pair over your home network](docs/guide.md#connect-without-a-cable). Under **Settings → Phone protection**, enable **App blocking**, **Background YouTube** or both. |
 | **Chrome or Edge 120+** | Extract the ZIP. In the browser’s extensions page, enable **Developer mode**, choose **Load unpacked** and select the extracted folder. The [extension](extension/README.md) also works offline on its own. |
 
-**Desktop 0.8.2** uses a native Rust interface built with Win32 and GDI+ on Windows and AppKit on macOS. It runs without a browser or WebView. For a break with no end time, update the desktop host and linked clients to 0.8.2.
+**Desktop 0.8.2** uses a native Rust interface built with Win32 and GDI+ on Windows and AppKit on macOS. It runs without a browser or WebView. For indefinite breaks, use 0.8.2 or later on all linked devices. **Android 0.8.3** adds a small lock to the corner of the original Reels icon.
 
 <p align="center"><img src="docs/windows-native.png" width="82%" alt="Touch Grass! on Windows with the daily timer, break controls and linked devices"><br><sub>The native Windows app. The GIFs below show the local web panel and Android with sample data. The desktop app has similar controls.</sub></p>
 

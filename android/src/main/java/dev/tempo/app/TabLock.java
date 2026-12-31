@@ -1,6 +1,7 @@
 package dev.tempo.app;
 
 import android.accessibilityservice.AccessibilityService;
+import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.Handler;
@@ -101,14 +102,25 @@ final class TabLock {
     void show(int owner, Rect rect, String id, Runnable explain) {
         if (owner != window || !rect.equals(location)) clear();
         if (badge == null) {
+            WindowManager.LayoutParams params = ReelCover.layout(rect);
             ImageView image = new ImageView(AppLanguage.wrap(service));
-            image.setImageResource(R.drawable.tab_lock);
             image.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            image.setBackgroundColor(0xff101410);
+            if (AppRules.INSTAGRAM.equals(id)) {
+                // Leave the actual Reels icon and the bar visible. Only the
+                // corner badge is painted, but the whole tab still eats taps.
+                params.format = PixelFormat.TRANSLUCENT;
+                image.setImageResource(R.drawable.reels_lock);
+                float dp = image.getResources().getDisplayMetrics().density;
+                int diameter = image.getDrawable().getIntrinsicWidth();
+                image.setPadding(TabBounds.badgeInset(rect.width(), diameter, 12 * dp),
+                        TabBounds.badgeInset(rect.height(), diameter, 7 * dp), 0, 0);
+            } else {
+                image.setImageResource(R.drawable.tab_lock);
+                image.setBackgroundColor(0xff101410);
+            }
             image.setContentDescription(service.getString(R.string.app_name)
                     + (AppRules.YOUTUBE.equals(id) ? " · Shorts" : " · Reels"));
             image.setOnClickListener(v -> explain.run());
-            WindowManager.LayoutParams params = ReelCover.layout(rect);
             params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
             params.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
             params.setTitle("Touch Grass! Tab");

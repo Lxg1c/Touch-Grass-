@@ -2,7 +2,7 @@
 
 Touch Grass! limits YouTube, Instagram and TikTok on the web. By default, they share one daily hour in this browser profile. **No desktop app, account or server is required.** Install the extension in each profile where you want limits.
 
-The [0.8.2 Preview release](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.2-preview) includes the 0.8.2 extension and Android app. Update the desktop host first to use **∞** for a shared break.
+The [0.8.3 Preview release](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.3-preview) includes the 0.8.2 extension and the 0.8.3 Android app. Update the desktop host first to use **∞** for a shared break.
 
 ## Chrome, Edge and compatible Chromium browsers
 

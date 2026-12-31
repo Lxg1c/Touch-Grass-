@@ -4,6 +4,20 @@ import static org.junit.Assert.*;
 import org.junit.Test;
 
 public class TabBoundsTest {
+    @Test public void reelsBadgeSitsAtTheLowerRightOfTheIconInsideTheTab() {
+        // 215 × 144 px Instagram tab at 3x, with a 19 dp badge.
+        assertEquals(72, TabBounds.badgeInset(215, 57, 36));
+        assertEquals(42, TabBounds.badgeInset(144, 57, 21));
+        for (float dp : new float[]{1, 1.5f, 2, 2.625f, 3, 4}) {
+            int diameter = Math.round(19 * dp);
+            for (int extent : new int[]{diameter - 4, diameter, diameter + 5, Math.round(48 * dp)}) {
+                int inset = TabBounds.badgeInset(extent, diameter, 12 * dp);
+                assertTrue(inset >= 0);
+                assertTrue(extent - inset >= Math.min(extent, diameter));
+            }
+        }
+    }
+
     @Test public void acceptsDirectButtonsOrTheSingleMeasuredYoutubeRow() {
         assertTrue(TabBounds.tabRow(4));
         assertFalse(TabBounds.tabRow(1));
