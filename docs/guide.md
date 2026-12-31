@@ -4,11 +4,11 @@
 
 [Downloads](#what-to-install) · [Quick start](#quick-start) · [Wireless setup](#connect-without-a-cable) · [Rules](#choose-what-counts) · [Check sync](#check-the-shared-limit) · [Privacy](#counting-and-privacy) · [Build from source](#build-from-source)
 
-The Touch Grass! 0.7.0 desktop app can limit websites and installed programs on its own. The extension has an offline timer for one browser profile. Pair Android or link an extension to the desktop app to share your limits.
+Touch Grass! 0.8.0 for Windows and macOS limits websites and installed programs on its own. The desktop interface runs entirely in Rust, using Win32 and GDI+ on Windows and AppKit on macOS. It needs no WebView or browser. The browser extension can also run independently, with an offline timer for one profile. Pair Android or link an extension to share the desktop timer.
 
 | What you want | What to use |
 |---|---|
-| Websites and installed apps | Desktop app → **Websites on this computer → Enable without an extension** |
+| Websites and installed apps | Open **Websites on this computer** and **Apps & sites** in the desktop app. |
 | Websites in one supported browser profile | [Standalone extension](../extension/README.md) |
 | One timer for websites, apps and Android | Desktop app with website limits enabled + paired Android phone |
 | Hide recognized Shorts and Reels in the page layout and limit embedded players | Extension in each supported browser profile. Link it to share the desktop timer. |
@@ -18,15 +18,15 @@ With the default one-hour shared limit, spending 20 minutes on your phone leaves
 > **Upgrading from Android 0.5.0?** If a floating YouTube video keeps sending you Home, dismiss the picture-in-picture player and [follow the recovery steps](../android/README.md#upgrade-from-050).
 
 <p align="center">
-  <img src="dashboard.png" width="68%" alt="Touch Grass! desktop dashboard with a daily countdown and device usage">
+  <img src="dashboard.png" width="68%" alt="Touch Grass! local web panel with a daily countdown and device usage">
   <img src="break.png" width="26%" alt="The same dashboard at phone width during a 15-minute break">
 </p>
 
-The screenshots show the running dashboard with sample usage data. Choose English, Russian, Spanish or German under **Settings → Language**. The timer and quick controls take inspiration from [Smooth](https://github.com/fursonek/smooth).
+These screenshots show the local web panel with sample data. The [native Windows app](windows-native.png) has similar controls. Choose English, Russian, Spanish or German under **Settings → Language**. The timer and quick controls take inspiration from [Smooth](https://github.com/fursonek/smooth).
 
 ## What to install
 
-| Where | Download from [0.7.0 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.7.0-preview) | Purpose |
+| Where | Download from [0.8.0 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.0-preview) | Purpose |
 | --- | --- | --- |
 | One Windows PC | `TouchGrass-Windows-Setup.zip` | Installs the app and a Start menu shortcut for your Windows account |
 | Portable Windows option | `TouchGrass-Windows-x64.exe` | Runs the app directly, including website controls. |
@@ -34,6 +34,8 @@ The screenshots show the running dashboard with sample usage data. Choose Englis
 | Browser only | `TouchGrass-Extension.zip` | Standalone or linked site timer for Chrome and Edge 120+ and compatible Chromium browsers. |
 | Firefox preview | `TouchGrass-Firefox.zip` | Unsigned developer package for Firefox 140+. [Desktop and Android testing instructions](../extension/README.md#firefox-desktop-and-android-preview). |
 | Android 8 or newer | `TouchGrass-Android-debug.apk` | App limits, optional browser checks and YouTube media controls |
+
+**Already using 0.7.0?** Only the desktop app has changed in this release. The Android app and browser extension remain at 0.7.0 and are compatible with desktop 0.8.0.
 
 **Use one host per shared budget.** Keep it running and awake. Independent desktop hosts and standalone extensions have separate timers. At home, [scan a QR code on Android](#connect-without-a-cable) or [connect over USB](#3-add-android-by-usb). For a phone away from home or a second computer’s browser, use [private HTTPS](#private-https).
 
@@ -45,15 +47,15 @@ The desktop builds lack publisher signatures and the Mac archives are not notari
 
 For a standalone browser timer, skip to [the extension setup](#2-optional-browser-extension).
 
-**Windows** — Extract the entire `TouchGrass-Windows-Setup.zip` archive. Double-click `Install.cmd`. Setup installs to `%LOCALAPPDATA%\Programs\TouchGrass`, adds **Touch Grass!** to the Start menu and opens the app in its own WebView2 window. Browser settings stay unchanged.
+**Windows** — Extract the entire `TouchGrass-Windows-Setup.zip` archive. Double-click `Install.cmd`. Setup installs to `%LOCALAPPDATA%\Programs\TouchGrass`, adds **Touch Grass!** to the Start menu and opens the native app window. Browser settings stay unchanged.
 
 Closing the window leaves Touch Grass! running in the Windows notification area. To reopen it, click the grass icon or launch the app again. Check the hidden icons menu if needed. Right-click for **Open dashboard** or **Exit**. The portable EXE has the same tray controls.
 
 Starting at sign-in is optional and off by default. For automatic startup without opening the app window, run `.\Install.cmd -StartAtLogin` from the extracted folder instead of double-clicking. To install without launching now, add `-NoLaunch`. If Windows policy disallows scripts, you can run the portable EXE and use the extension ZIP separately.
 
-**macOS** — Extract the ZIP for your Mac and drag `Touch Grass!.app` to **Applications**. Open it from there. The app uses its own WKWebView window. Press **Cmd+Q** to quit the app and stop the server.
+**macOS** — Extract the ZIP for your Mac and drag `Touch Grass!.app` to **Applications**. Open it from there. Press **Cmd+Q** to quit the app and stop the server.
 
-On both platforms, the app opens without launching a browser. Click the large timer to edit **Daily limit**. Choose your minutes and select **Save limit**. Set up individual rules under **Apps & sites**. For built-in website checks, open **Websites on this computer → Enable without an extension**.
+Click the large timer to edit **Daily limit**. Choose your minutes and select **Save limit**. Set up individual rules under **Apps & sites**. Open **Websites on this computer** to enable the built-in website checks.
 
 ### 2. Optional browser extension
 
@@ -78,17 +80,17 @@ The extension counts focused browsing within selected sites and sections and det
 ### 3. Pair Android over Wi-Fi
 
 1. Install `TouchGrass-Android-debug.apk` on your phone. Connect the phone to your home Wi-Fi. The computer can use Wi-Fi or Ethernet on the same network. Keep it awake with Touch Grass! running.
-2. On the computer, open **Devices → Connect → Android**. Touch Grass! selects the network automatically. If you have several connections and need a different address, expand **Choose another network**. Select **Show QR code** to enable local sync.
+2. In the desktop app, open **Devices → Connect**. Touch Grass! selects the network automatically. If you have several connections, choose the address on your phone’s home network. Select **Show QR code** to enable local sync. In the web panel, these controls are on the **Android** tab.
 3. On first launch, tap **Scan QR code** in Touch Grass! on Android. If the phone is already linked, tap **Devices → Scan QR code** on the main screen to open the scanner directly. Allow camera access when prompted and point the built-in scanner at your computer’s screen.
 4. Look for **Devices linked** and tap **View timer**. The phone shows **Wi-Fi · Synced** when connected. [Enable phone protection](#phone-protection) to apply your rules.
 
-**The code works once and expires in 90 seconds.** Keep it private. To connect another phone, show a fresh code. **Cancel pairing** invalidates an unused code. When switching from USB, keep the cable connected until the new pairing succeeds.
+**The code works once and expires in 90 seconds.** Keep it private. To connect another phone, show a fresh code. Cancel pairing or close the desktop window to invalidate its unused code. When switching from USB, keep the cable connected until the new pairing succeeds.
 
 On an already linked phone, tap the **Computer** row under **Devices** for connection instructions, manual setup and the option to disconnect.
 
 If the phone cannot connect, check that the devices can reach each other on the same home network. Guest Wi-Fi may isolate them. Allow Touch Grass! on private networks only. If the computer’s address changes, choose its current home address and scan a fresh code. For access away from home, use [private HTTPS](#private-https).
 
-To stop Wi-Fi sync for all phones, return to **Devices → Connect → Android** on the computer, select **Turn off** and confirm. To remove just one phone’s saved connection, use **Disconnect this phone** on that phone.
+To stop Wi-Fi sync for all phones, return to **Devices → Connect** in the desktop app and turn off Wi-Fi sync. To remove just one phone’s saved connection, use **Disconnect this phone** on that phone.
 
 <a id="3-add-android-by-usb"></a>
 
@@ -102,7 +104,7 @@ adb install -r TouchGrass-Android-debug.apk
 adb reverse tcp:38765 tcp:38767
 ```
 
-1. On the computer, open **Devices → Connect → Android → USB cable** and select **Start USB pairing**.
+1. In the desktop app, open **Devices → Connect** and start USB pairing. You can also use **Devices → Connect → Android → USB cable → Start USB pairing** in the [local web panel](http://127.0.0.1:38765/).
 2. Within 90 seconds, open **USB cable → Pair via USB** on your phone. The first successful connection closes pairing. If the phone already has a saved connection, select **Disconnect this phone** to see the USB option.
 
 Leave the cable connected for USB sync. Repeat the reverse command after reconnecting. To remove the forwarding rule run `adb reverse --remove tcp:38765`. Disconnect in the app before unplugging if you want to stop enforcing the limit. See [Android setup](../android/README.md).
@@ -118,7 +120,8 @@ Leave the cable connected for USB sync. Repeat the reverse command after reconne
 
 ### Update or remove Touch Grass!
 
-- **Update all devices together** — On Windows, stop the old host and run the new installer or replace the portable EXE. On macOS, press **Cmd+Q** and replace `Touch Grass!.app` in **Applications**. Update the extension files in place, reload the extension in each browser profile and refresh open tabs. [Upgrade Android](../android/README.md#upgrade-from-050) and check **Settings → Phone protection**.
+- **Desktop update** — On Windows, stop the old host and run the new installer or replace the portable EXE. On macOS, press **Cmd+Q** and replace `Touch Grass!.app` in **Applications**.
+- **Older extensions or Android apps** — If you already have 0.7.0, keep it installed. For older versions, replace the extension files in place, reload the extension in each browser profile and refresh open tabs. [Upgrade Android](../android/README.md#upgrade-from-050) and check **Settings → Phone protection**.
 - **Uninstall on Windows** — Remove the extension in each browser and choose **Exit** in the tray. Open **Windows Settings → Apps → Installed apps → Touch Grass! → Uninstall**. Setup preserves your data in `%LOCALAPPDATA%\Tempo`. For the portable version, delete the EXE after exiting.
 
 ## Private HTTPS
@@ -134,12 +137,12 @@ tailscale serve status
 tailscale serve --bg http://127.0.0.1:38766
 ```
 
-Use the resulting HTTPS origin with no path. Restrict access to your own devices. On the host, open **Devices → Connect → Manual setup · HTTPS → Copy secret key**. Transfer the key privately.
+Use the resulting HTTPS origin with no path. Restrict access to your own devices. The secret key is available only in the [local web panel](http://127.0.0.1:38765/) on the host computer. Open it in your browser and choose **Devices → Connect → Manual setup · HTTPS → Copy secret key**. Transfer the key privately.
 
 - **Android** — Open **Manual setup · HTTPS** on the pairing screen, enter the address and key, then tap **Connect a device**. On a linked phone, open **Devices → Computer** to reach the same screen.
 - **Another computer** — Open the extension, choose **Sync with other devices**, enter the address and key and select **Connect**. Check for **Linked**.
 
-**Protect the key.** Anyone with it and access to the API can see device usage, change the budget and pause enforcement. Only use the desktop dashboard on a trusted computer. To rotate the key, stop Touch Grass!, rename `key.json` in the data directory, restart and reconnect every device.
+**Protect the key.** Anyone with it and access to the API can see device usage, change the budget and pause enforcement. Only open the local web panel on a trusted computer. To rotate the key, stop Touch Grass!, rename `key.json` in the data directory, restart and reconnect every device.
 
 ## Choose what counts
 
@@ -177,7 +180,7 @@ Tap the calendar above the timer for the calculation and source. In the [July 20
 Choose **Shared**, **Custom** with a number of minutes, or **Block** for each additional app. Remove an app from the list to lift its restriction.
 
 - **Android** — Check apps under **Other Android apps**. Enable **Touch Grass! · App limits** in Accessibility settings to count foreground use. A whole-app block can return you Home. [Website checks](../android/README.md#browser-rules-on-this-phone) use one local switch per phone.
-- **Windows** — Choose an EXE or enter its exact process name, such as `Discord.exe`. The app uses the filename only. No binary is uploaded. At the limit, Touch Grass! minimizes the selected foreground window.
+- **Windows** — Enter the exact process name, such as `Discord.exe`. In the web panel you can also choose the EXE file. The app uses the filename only. No binary is uploaded. At the limit, Touch Grass! minimizes the selected foreground window.
 - **macOS** — Enter a bundle identifier, for example `com.hnc.Discord`. Find one with `mdls -name kMDItemCFBundleIdentifier -raw /Applications/Discord.app`. Touch Grass! hides the selected foreground application at the limit.
 
 Desktop application choices apply only on the machine running the Rust host. Minimizing or hiding a window preserves unsaved work and may leave background audio running. System tools, browsers and terminals are excluded from the program picker. Use the website control below for browsers.
@@ -186,7 +189,7 @@ Desktop application choices apply only on the machine running the Rust host. Min
 
 ### Websites without an extension
 
-In the desktop app, open **Websites on this computer → Enable without an extension**. In the local web panel, the same switch is under **This browser**. This opt-in applies to supported browsers on this computer. Use the same control to turn it off. The app checks the active document address for YouTube, Instagram and TikTok. A page may briefly appear before the check completes.
+In the desktop app, enable website checks under **Websites on this computer**. In the local web panel, use **This browser → Enable without an extension**. This opt-in applies to supported browsers on this computer. Use the same control to turn it off. The app checks the active document address for YouTube, Instagram and TikTok. A page may briefly appear before the check completes.
 
 - **Windows** — The app uses Windows UI Automation to check the active document in Chrome, Edge, Brave, Opera, Vivaldi, Yandex Browser and Firefox. Support depends on the window and accessible document provided by each version. A panel covers blocked pages while leaving the tabs and address bar usable. Click the panel to open the timer. The app can count and pause background media after matching a Windows media session to a limited page seen in front. Missing, changing or identical titles can cause missed or incorrect matches.
 - **macOS** — Allow Accessibility for the host if requested by macOS, then reload the dashboard. For a supported browser exposing its active document address, such as Safari or Chrome, the app hides the browser at the limit. Other windows of that browser may also hide. Native macOS protection does not control background audio.
@@ -241,7 +244,9 @@ cargo build --release --locked
 cargo run --locked
 ```
 
-The release executable is `target/release/tempo` or `target/release/tempo.exe` on Windows. The host embeds `ui/` at compile time. Run `cargo run -- --headless` to run without the app window or Windows tray, or `cargo run -- --background` on Windows for the tray alone. Load `extension/` directly for development. The Android project bundles the same UI and uses a Java bridge for native media control. Install JDK 17, Gradle 8.9, Android SDK Platform 35 and Build Tools 35.0.0. Set `ANDROID_HOME` to the SDK directory and run the following from the repository root.
+The release executable is `target/release/tempo` or `target/release/tempo.exe` on Windows. The desktop window calls the Rust server handlers directly in the same process. The host also embeds `ui/` for the optional web panel. Run `cargo run -- --headless` to run without the app window or Windows tray, or `cargo run -- --background` on Windows for the tray alone.
+
+Load `extension/` directly for development. The Android project bundles the web UI and uses a Java bridge for native media control. Install JDK 17, Gradle 8.9, Android SDK Platform 35 and Build Tools 35.0.0. Set `ANDROID_HOME` to the SDK directory and run the following from the repository root.
 
 ```sh
 gradle -p android testDebugUnitTest lintDebug assembleDebug

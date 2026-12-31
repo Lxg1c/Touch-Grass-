@@ -1,5 +1,5 @@
 //! A hidden top-level window receives Windows notification-area events.
-//! Keep the tray and the WebView2 dashboard on the same STA thread.
+//! Keep the tray and the native dashboard on the same STA thread.
 mod window;
 
 use std::{
@@ -154,7 +154,7 @@ fn tray_title() -> String {
     format!("Touch Grass! Tray {}", crate::DASHBOARD)
 }
 
-/// All WebView2 access, including opening the limit editor, stays on the STA.
+/// All window access, including opening the limit editor, stays on the STA.
 pub fn reopen(limits: bool) -> bool {
     let hwnd = TRAY.load(Ordering::Acquire) as Handle;
     // SAFETY: this message carries only a boolean, never a borrowed pointer.

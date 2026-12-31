@@ -22,6 +22,7 @@ use std::{
 use subtle::ConstantTimeEq;
 use tokio::sync::Mutex;
 
+pub(crate) mod native;
 pub(crate) mod wifi;
 
 type Shared = Arc<Server>;
@@ -41,7 +42,7 @@ fn random_hex<const N: usize>() -> io::Result<String> {
     Ok(random.iter().map(|b| format!("{b:02x}")).collect())
 }
 
-fn persist(path: &std::path::Path, data: &impl Serialize) -> io::Result<()> {
+pub(crate) fn persist(path: &std::path::Path, data: &impl Serialize) -> io::Result<()> {
     let mut tmp = tempfile::NamedTempFile::new_in(path.parent().unwrap())?;
     tmp.write_all(&serde_json::to_vec(data)?)?;
     tmp.as_file().sync_all()?;

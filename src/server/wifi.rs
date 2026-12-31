@@ -184,6 +184,10 @@ impl Invitation {
     }
 
     fn response(&self) -> io::Result<Json<Value>> {
+        self.render(false)
+    }
+
+    fn render(&self, native: bool) -> io::Result<Json<Value>> {
         let qr = QrCode::new(self.payload()?).map_err(io::Error::other)?;
         let image = qr
             .render::<svg::Color>()
@@ -194,10 +198,29 @@ impl Invitation {
         let start = image
             .find("<svg")
             .ok_or_else(|| io::Error::other("QR rendering failed"))?;
-        Ok(Json(json!({
+        let mut response = json!({
             "address":self.identity.address, "seconds":LIFETIME.as_secs(),
             "invite_id":self.id, "svg":&image[start..]
-        })))
+        });
+        if native {
+            // Same symbol and orientation as the SVG. The desktop renderer
+            // supplies its own four-module quiet zone at the chosen scale.
+            let rows: Vec<String> = (0..qr.width())
+                .map(|y| {
+                    (0..qr.width())
+                        .map(|x| {
+                            if qr[(x, y)] == qrcode::Color::Dark {
+                                '1'
+                            } else {
+                                '0'
+                            }
+                        })
+                        .collect()
+                })
+                .collect();
+            response["modules"] = rows.into();
+        }
+        Ok(Json(response))
     }
 }
 
@@ -259,7 +282,7 @@ impl Wifi {
         }))
     }
 
-    fn cancel(&mut self, id: Option<&str>) {
+    pub(super) fn cancel(&mut self, id: Option<&str>) {
         if self
             .pending
             .as_ref()
@@ -358,6 +381,18 @@ pub(super) async fn configure(
     State(s): State<Shared>,
     Json(change): Json<Change>,
 ) -> Result<Json<Value>, Code> {
+    update(s, change, Invitation::response).await
+}
+
+pub(super) async fn configure_native(s: Shared, change: Change) -> Result<Json<Value>, Code> {
+    update(s, change, |invite| invite.render(true)).await
+}
+
+async fn update(
+    s: Shared,
+    change: Change,
+    render: fn(&Invitation) -> io::Result<Json<Value>>,
+) -> Result<Json<Value>, Code> {
     let mut wifi = s.wifi.lock().await;
     wifi.expire(Instant::now());
     match change {
@@ -382,7 +417,7 @@ pub(super) async fn configure(
             };
             let invite =
                 Invitation::new(identity.clone()).map_err(|_| Code::INTERNAL_SERVER_ERROR)?;
-            let response = invite.response().map_err(|_| Code::INTERNAL_SERVER_ERROR)?;
+            let response = render(&invite).map_err(|_| Code::INTERNAL_SERVER_ERROR)?;
             wifi.start(&s, identity)
                 .await
                 .map_err(|_| Code::SERVICE_UNAVAILABLE)?;
@@ -488,6 +523,31 @@ pub(crate) async fn watch(s: Shared) {
         drop(wifi);
         sleep(delay).await;
     }
+}
+
+#[test]
+fn desktop_qr_matches_the_web_invitation_without_a_quiet_zone() {
+    let id = Identity::generate(Ipv4Addr::new(192, 168, 1, 2)).unwrap();
+    let invite = Invitation::new(Arc::new(id)).unwrap();
+    let web = invite.response().unwrap().0;
+    let mut native = invite.render(true).unwrap().0;
+    let rows: Vec<String> =
+        serde_json::from_value(native.as_object_mut().unwrap().remove("modules").unwrap()).unwrap();
+    assert_eq!(native, web);
+    let qr = QrCode::new(invite.payload().unwrap()).unwrap();
+    assert_eq!(rows.len(), qr.width());
+    assert!(rows.iter().all(|row| row.len() == qr.width()));
+    assert_eq!(
+        rows.concat(),
+        qr.into_colors()
+            .into_iter()
+            .map(|color| if color == qrcode::Color::Dark {
+                '1'
+            } else {
+                '0'
+            })
+            .collect::<String>()
+    );
 }
 
 #[cfg(test)]

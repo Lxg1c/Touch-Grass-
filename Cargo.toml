@@ -1,11 +1,12 @@
 [package]
 name = "tempo"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2024"
 publish = false
 description = "One daily app and video limit across your devices"
 
 [dependencies]
+open = "5"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 chrono = "0.4"
 getrandom = "0.3"
@@ -23,9 +24,7 @@ tempfile = "3"
 subtle = "2"
 
 [target.'cfg(windows)'.dependencies]
-open = "5"
-webview2-com = "0.39.1"
-windows = { version = "0.62", features = ["Media_Control", "Foundation_Collections", "Win32_System_WinRT", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_UI_HiDpi", "Win32_System_LibraryLoader", "Win32_UI_Accessibility", "Win32_System_Com", "Win32_System_Variant", "Win32_System_Threading", "Win32_Foundation", "Win32_System_Ole"] }
+windows = { version = "0.62", features = ["Media_Control", "Foundation_Collections", "Win32_System_WinRT", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Graphics_GdiPlus", "Win32_UI_Controls_Dialogs", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_Graphics_Dwm", "Win32_UI_HiDpi", "Win32_System_LibraryLoader", "Win32_UI_Accessibility", "Win32_System_Com", "Win32_System_Variant", "Win32_System_Threading", "Win32_Foundation", "Win32_System_Ole"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["io-util"] }

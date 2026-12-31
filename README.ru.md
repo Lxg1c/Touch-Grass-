@@ -7,13 +7,13 @@
 <p align="center"><a href="#закройте-shorts-и-оставьте-youtube-доступным">YouTube без Shorts</a>　·　<a href="#выделите-youtube-отдельные-30-минут">Свой таймер</a>　·　<a href="#начните-перерыв-на-телефоне-и-закончите-на-компьютере">Общая пауза</a></p>
 
 <p align="center">
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.7.0-preview/TouchGrass-Windows-Setup.zip"><img src="docs/media/windows.svg" width="23%" alt="Скачать ZIP с установщиком для Windows x64"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.7.0-preview/TouchGrass-Android-debug.apk"><img src="docs/media/android.svg" width="23%" alt="Скачать APK для Android 8 и новее"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.7.0-preview/TouchGrass-macOS-arm64.zip"><img src="docs/media/macos.svg" width="23%" alt="Скачать ZIP для macOS на Apple silicon"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.7.0-preview/TouchGrass-Extension.zip"><img src="docs/media/chromium.svg" width="23%" alt="Скачать расширение для Chrome, Edge и совместимых браузеров"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.0-preview/TouchGrass-Windows-Setup.zip"><img src="docs/media/windows.svg" width="23%" alt="Скачать ZIP с установщиком для Windows x64"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.0-preview/TouchGrass-Android-debug.apk"><img src="docs/media/android.svg" width="23%" alt="Скачать APK для Android 8 и новее"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.0-preview/TouchGrass-macOS-arm64.zip"><img src="docs/media/macos.svg" width="23%" alt="Скачать ZIP для macOS на Apple silicon"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.0-preview/TouchGrass-Extension.zip"><img src="docs/media/chromium.svg" width="23%" alt="Скачать расширение для Chrome, Edge и совместимых браузеров"></a>
 </p>
 
-<p align="center"><a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.7.0-preview/TouchGrass-Windows-x64.exe">Windows без установки</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.7.0-preview/TouchGrass-macOS-x64.zip">macOS Intel</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.7.0-preview/TouchGrass-Firefox.zip">Firefox Preview</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.7.0-preview/SHA256SUMS.txt">SHA-256</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.7.0-preview">Выпуск 0.7.0 Preview</a></p>
+<p align="center"><a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.0-preview/TouchGrass-Windows-x64.exe">Windows без установки</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.0-preview/TouchGrass-macOS-x64.zip">macOS Intel</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.0-preview/TouchGrass-Firefox.zip">Firefox Preview</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.0-preview/SHA256SUMS.txt">SHA-256</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.0-preview">Выпуск 0.8.0 Preview</a></p>
 
 <p align="center"><a href="docs/guide.ru.md">Руководство</a>　·　<a href="docs/guide.ru.md#quick-start">Установка</a>　·　<a href="docs/guide.ru.md#connect-without-a-cable">Без кабеля</a>　·　<a href="docs/guide.ru.md#counting-and-privacy">Приватность</a>　·　<a href="docs/guide.ru.md#build-from-source">Сборка</a></p>
 
@@ -21,18 +21,22 @@
 
 | Где начать | Первые шаги |
 | --- | --- |
-| **Windows** | Полностью распакуйте ZIP с установщиком и запустите `Install.cmd`. Touch Grass! откроется в собственном окне WebView2. Чтобы вернуться к нему, нажмите на значок травы в области уведомлений. |
-| **macOS** | Распакуйте архив для вашего Mac, перенесите `Touch Grass!.app` в «Программы» (Applications) и запустите. У приложения собственное окно WKWebView. Для полного выхода нажмите **Cmd+Q**. |
+| **Windows** | Полностью распакуйте ZIP с установщиком и запустите `Install.cmd`. Чтобы снова открыть окно приложения, нажмите на значок травы в области уведомлений. |
+| **macOS** | Распакуйте архив для вашего Mac, перенесите `Touch Grass!.app` в «Программы» (Applications) и запустите. Для полного выхода нажмите **Cmd+Q**. |
 | **Android 8+** | Установите APK и [подключите телефон по домашней сети](docs/guide.ru.md#connect-without-a-cable). В разделе **Настройки → Защита телефона** выберите **Блокировка приложений**, **YouTube в фоне** или обе службы. |
 | **Chrome или Edge 120+** | Распакуйте ZIP. На странице расширений браузера включите **Режим разработчика**, нажмите **Загрузить распакованное расширение** и выберите папку с файлами. [Расширение](docs/guide.ru.md#extension) может работать самостоятельно, даже без интернета. |
 
-**Android по Wi-Fi.** Подключите телефон и компьютер к одной домашней сети. Компьютер может быть подключён к роутеру кабелем. На компьютере выберите **Устройства → Подключить → Android → Показать QR-код**. На телефоне откройте Touch Grass! и нажмите **Сканировать QR-код**. Код одноразовый и действует 90 секунд.
+**В версии 0.8.0 для компьютера** у Touch Grass! появился нативный интерфейс на Rust. В Windows он использует Win32 и GDI+, в macOS — AppKit. Браузер и WebView для работы окна не нужны. Расширение и приложение для Android версии 0.7.0 совместимы с новым выпуском.
+
+<p align="center"><img src="docs/windows-native.png" width="82%" alt="Окно Touch Grass! в Windows с дневным таймером, кнопками паузы и подключёнными устройствами"><br><sub>Окно приложения в Windows. На анимациях ниже показаны локальная веб-панель и Android с демонстрационными данными. В приложении на компьютере настройки похожи.</sub></p>
+
+**Android по Wi-Fi.** Подключите телефон и компьютер к одной домашней сети. Компьютер может быть подключён к роутеру кабелем. На компьютере выберите **Устройства → Подключить → Показать QR-код**. Если доступно несколько сетей, перед показом кода выберите адрес из сети телефона. На телефоне откройте Touch Grass! и нажмите **Сканировать QR-код**. Код одноразовый и действует 90 секунд.
 
 <p align="center"><img src="docs/media/pair-ru.gif" width="100%" alt="Компьютер показывает код подключения, а телефон сканирует его в Touch Grass!"><br><sub>В примере показан демонстрационный QR-код. Для подключения отсканируйте код со своего компьютера.</sub></p>
 
-**Встроенная проверка сайтов.** В приложении на компьютере выберите **Сайты на компьютере → Включить без расширения**.
+**Встроенная проверка сайтов.** Чтобы включить ограничения без расширения, откройте в приложении раздел **Сайты на компьютере**.
 
-**Общий таймер в расширении.** Запустите приложение на компьютере. В том профиле браузера, где установлено расширение, откройте [локальную веб-панель](http://127.0.0.1:38765/). Выберите **Устройства → Подключить → Этот браузер → Подключить браузер**. Когда в расширении появится статус **Подключено**, нажмите на главный таймер, чтобы открыть настройку лимита в окне приложения.
+**Общий таймер в расширении.** Запустите приложение на компьютере. В расширении выберите **Синхронизация устройств → Подключить браузер**. В открывшейся [локальной веб-панели](http://127.0.0.1:38765/) выберите **Устройства → Подключить → Этот браузер → Подключить браузер**. Когда в расширении появится статус **Подключено**, нажмите на главный таймер, чтобы открыть настройку лимита в окне приложения.
 
 <details>
 <summary><b>Перед установкой или обновлением тестовой версии</b></summary>
@@ -49,7 +53,7 @@
 
 <p align="center"><img src="docs/media/shorts-ru.gif" width="100%" alt="Для YouTube выбран режим «Без лимита», а для Shorts — «Блокировать»"></p>
 
-<p align="center"><sub>Во всех примерах показан настоящий интерфейс с условными данными о расходе времени.</sub></p>
+<p align="center"><sub>В поддерживаемых лентах расширение также скрывает распознанные карточки Shorts и Reels. <a href="docs/guide.ru.md#что-происходит-с-shorts-и-reels-в-ленте">Сравнение платформ</a>.</sub></p>
 
 ## Выделите YouTube отдельные 30 минут
 

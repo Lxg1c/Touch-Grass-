@@ -1,15 +1,14 @@
 //! AppKit lives on the initial thread. The Tokio server can only enqueue
 //! a fixed "open" or "edit the daily limit" action on the main queue.
 
-use std::cell::Cell;
+use crate::native::{Align, Draw, Event, Key, Ui};
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
 use std::ffi::{CStr, c_char, c_void};
 use std::io;
 use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-const HOME: &CStr = c"http://127.0.0.1:38765/?native=1";
-const LIMITS: &CStr = c"http://127.0.0.1:38765/?native=1#limits";
-const STUDY: &CStr = c"https://datareportal.com/reports/digital-2025-july-global-statshot/";
 type Id = *mut c_void;
 const NIL: Id = ptr::null_mut();
 
@@ -20,6 +19,13 @@ type Bool = bool;
 type Bool = i8;
 const YES: Bool = true as Bool;
 const NO: Bool = false as Bool;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Point {
+    x: f64,
+    y: f64,
+}
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -40,23 +46,25 @@ const FRAME: Rect = Rect {
     x: 0.0,
     y: 0.0,
     size: Size {
-        width: 750.0,
-        height: 740.0,
+        width: 1024.0,
+        height: 805.0,
     },
+};
+const MINIMUM: Size = Size {
+    width: 720.0,
+    height: 540.0,
 };
 
 #[link(name = "AppKit", kind = "framework")]
 #[link(name = "Foundation", kind = "framework")]
 unsafe extern "C" {
     static NSAppearanceNameDarkAqua: Id;
-}
-
-#[link(name = "WebKit", kind = "framework")]
-unsafe extern "C" {
-    // Take the address of the class object. A direct reference also keeps
-    // WebKit linked under dead code stripping.
-    #[link_name = "OBJC_CLASS_$_WKWebView"]
-    static WEB_VIEW_CLASS: u8;
+    static NSFontAttributeName: Id;
+    static NSForegroundColorAttributeName: Id;
+    static NSParagraphStyleAttributeName: Id;
+    static NSPasteboardTypeString: Id;
+    static NSRunLoopCommonModes: Id;
+    fn NSRectFill(rect: Rect);
 }
 
 #[link(name = "objc")]
@@ -67,6 +75,8 @@ unsafe extern "C" {
     fn class_addMethod(class: Id, name: Id, imp: *const c_void, types: *const c_char) -> Bool;
     fn sel_registerName(name: *const c_char) -> Id;
     fn objc_msgSend();
+    #[cfg(target_arch = "x86_64")]
+    fn objc_msgSend_stret();
 }
 
 unsafe extern "C" {
@@ -84,7 +94,8 @@ fn sel(name: &CStr) -> Id {
 }
 
 // objc_msgSend must use the exact non-variadic prototype for each selector,
-// especially for NSRect arguments on Apple silicon. No struct returns here.
+// including homogeneous CGFloat aggregates on Apple silicon. See rect_property()
+// for Intel selectors that return structures larger than 16 bytes.
 macro_rules! msg {
     ($result:ty, $receiver:expr, $name:expr $(, $ty:ty => $value:expr)* $(,)?) => {{
         let send: extern "C" fn(Id, Id $(, $ty)*) -> $result =
@@ -109,57 +120,410 @@ fn release(object: Id) {
     msg!((), object, c"release");
 }
 
+fn rect_property(object: Id, name: &CStr) -> Rect {
+    #[cfg(target_arch = "aarch64")]
+    {
+        msg!(Rect, object, name)
+    }
+    #[cfg(target_arch = "x86_64")]
+    {
+        let send: extern "C" fn(Id, Id) -> Rect =
+            unsafe { std::mem::transmute(objc_msgSend_stret as unsafe extern "C" fn()) };
+        send(object, sel(name))
+    }
+}
+
+fn initial_frame(visible: Size) -> Rect {
+    // The visible frame excludes the Dock and menu bar. Allow for the
+    // standard title bar plus a small margin on a compact laptop display.
+    let mut frame = FRAME;
+    frame.size.width = (visible.width - 32.0).clamp(MINIMUM.width, FRAME.size.width);
+    frame.size.height = (visible.height - 64.0).clamp(MINIMUM.height, FRAME.size.height);
+    frame
+}
+
+impl From<crate::native::Rect> for Rect {
+    fn from(rect: crate::native::Rect) -> Self {
+        Self {
+            x: rect.x.into(),
+            y: rect.y.into(),
+            size: Size {
+                width: rect.w.into(),
+                height: rect.h.into(),
+            },
+        }
+    }
+}
+
+fn read_string(value: Id) -> String {
+    if value.is_null() || msg!(usize, value, c"length") > 8192 {
+        return String::new();
+    }
+    let bytes = msg!(*const c_char, value, c"UTF8String");
+    if bytes.is_null() {
+        return String::new();
+    }
+    unsafe { CStr::from_ptr(bytes) }
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn language() -> String {
+    let list = get(class(c"NSLocale"), c"preferredLanguages");
+    read_string(get(list, c"firstObject"))
+}
+
+// The drawing context is flipped by the NSView. All coordinates and font
+// sizes are in points. AppKit handles Retina scaling and subpixel glyphs.
+fn color(rgb: u32) -> Id {
+    let channel = |shift: u32| f64::from((rgb >> shift) & 255) / 255.0;
+    msg!(Id, class(c"NSColor"), c"colorWithSRGBRed:green:blue:alpha:",
+        f64 => channel(16), f64 => channel(8), f64 => channel(0), f64 => 1.0)
+}
+
+fn path(points: &[(f32, f32)]) -> Id {
+    let line = get(class(c"NSBezierPath"), c"bezierPath");
+    for (i, &(x, y)) in points.iter().enumerate() {
+        let next = if i == 0 {
+            c"moveToPoint:"
+        } else {
+            c"lineToPoint:"
+        };
+        msg!((), line, next, Point => Point {x: x.into(), y: y.into()});
+    }
+    line
+}
+
+fn label(mut rect: Rect, text: &str, size: f32, semibold: bool, align: Align, color: Id) {
+    if text.is_empty() || rect.size.width <= 0.0 || rect.size.height <= 0.0 {
+        return;
+    }
+    let raw = get(class(c"NSString"), c"alloc");
+    let value = msg!(Id, raw, c"initWithBytes:length:encoding:",
+        *const u8 => text.as_ptr(), usize => text.len(), usize => 4); // NSUTF8StringEncoding
+    let font = msg!(Id, class(c"NSFont"), c"systemFontOfSize:weight:",
+        f64 => f64::from(size), f64 => if semibold { 0.3 } else { 0.0 });
+    let paragraph = get(class(c"NSMutableParagraphStyle"), c"new");
+    let alignment = match align {
+        Align::Left => 0,
+        Align::Right => 1,
+        Align::Center => 2,
+    };
+    msg!((), paragraph, c"setAlignment:", isize => alignment);
+    msg!((), paragraph, c"setLineBreakMode:", usize => 4); // NSLineBreakByTruncatingTail
+    let attrs = get(class(c"NSMutableDictionary"), c"dictionary");
+    let keys = unsafe {
+        [
+            NSFontAttributeName,
+            NSForegroundColorAttributeName,
+            NSParagraphStyleAttributeName,
+        ]
+    };
+    for (key, attr) in keys.into_iter().zip([font, color, paragraph]) {
+        msg!((), attrs, c"setObject:forKey:", Id => attr, Id => key);
+    }
+    let measured = msg!(Size, value, c"sizeWithAttributes:", Id => attrs);
+    let height = measured.height.ceil();
+    rect.y += (rect.size.height - height) * 0.5;
+    rect.size.height = height;
+    msg!((), value, c"drawInRect:withAttributes:", Rect => rect, Id => attrs);
+    release(paragraph);
+    release(value);
+}
+
+fn paint(commands: Vec<Draw>) {
+    let context = class(c"NSGraphicsContext");
+    let bezier = class(c"NSBezierPath");
+    let mut depth = 0;
+    let mut colors = BTreeMap::new();
+    // Only keep autoreleased colors for the duration of this draw pass.
+    let mut ink = |rgb| *colors.entry(rgb).or_insert_with(|| color(rgb));
+    for command in commands {
+        match command {
+            Draw::Fill(r, radius, rgb) => {
+                if r.w <= 0.0 || r.h <= 0.0 {
+                    continue;
+                }
+                msg!((), ink(rgb), c"setFill");
+                if radius <= 0.0 {
+                    unsafe { NSRectFill(r.into()) };
+                } else {
+                    let radius = f64::from(radius.min(0.5 * r.w.min(r.h)));
+                    let shape = msg!(Id, bezier, c"bezierPathWithRoundedRect:xRadius:yRadius:",
+                        Rect => r.into(), f64 => radius, f64 => radius);
+                    msg!((), shape, c"fill");
+                }
+            }
+            Draw::Line(points, thickness, rgb) => {
+                let line = path(&points);
+                msg!((), ink(rgb), c"setStroke");
+                msg!((), line, c"setLineWidth:", f64 => thickness.into());
+                msg!((), line, c"setLineCapStyle:", usize => 1);
+                msg!((), line, c"setLineJoinStyle:", usize => 1);
+                msg!((), line, c"stroke");
+            }
+            Draw::Polygon(points, rgb) => {
+                if points.len() < 3 {
+                    continue;
+                }
+                let shape = path(&points);
+                msg!((), ink(rgb), c"setFill");
+                msg!((), shape, c"closePath");
+                msg!((), shape, c"fill");
+            }
+            Draw::Text(r, text, size, bold, align, rgb) => {
+                label(r.into(), &text, size, bold, align, ink(rgb));
+            }
+            Draw::Clip(r) => {
+                msg!((), context, c"saveGraphicsState");
+                let clip = msg!(Id, bezier, c"bezierPathWithRect:", Rect => r.into());
+                msg!((), clip, c"addClip");
+                depth += 1;
+            }
+            Draw::EndClip if depth > 0 => {
+                msg!((), context, c"restoreGraphicsState");
+                depth -= 1;
+            }
+            Draw::EndClip => {}
+        }
+    }
+    for _ in 0..depth {
+        msg!((), context, c"restoreGraphicsState");
+    }
+}
+
 #[derive(Clone, Copy)]
 struct Panel {
     app: Id,
     window: Id,
     delegate: Id,
+    canvas: Id,
 }
 
 thread_local! {
     static PANEL: Cell<Option<Panel>> = const { Cell::new(None) };
-    // Borrowed from NSWindow until windowWillClose:. Never sent to worker threads.
     static VIEW: Cell<Id> = const { Cell::new(NIL) };
-    static EDIT_AFTER_LOAD: Cell<bool> = const { Cell::new(false) };
+    static UI: RefCell<Option<Ui>> = const { RefCell::new(None) };
+    static TIMER: Cell<(u32, Id)> = const { Cell::new((0, NIL)) };
+    static INSIDE: Cell<bool> = const { Cell::new(false) };
 }
 static READY: AtomicBool = AtomicBool::new(false);
 
-fn load(view: Id, limits: bool) {
-    let address = string(if limits { LIMITS } else { HOME });
-    let url = msg!(Id, class(c"NSURL"), c"URLWithString:", Id => address);
-    let request = msg!(Id, class(c"NSURLRequest"), c"requestWithURL:", Id => url);
-    msg!(Id, view, c"loadRequest:", Id => request);
+fn stop_timer() {
+    let (_, timer) = TIMER.replace((0, NIL));
+    if !timer.is_null() {
+        msg!((), timer, c"invalidate");
+    }
 }
 
-fn edit_limit(view: Id) {
-    // The dashboard also consumes this fragment after its first state reply.
-    let script = string(c"document.querySelector('dialog[open]')?.close();location.hash='limits'");
-    msg!((), view, c"evaluateJavaScript:completionHandler:", Id => script, Id => NIL);
+fn timer_delay(interval: u32, hidden: bool) -> Option<u32> {
+    // Let pending edits and their replies finish even if the user immediately
+    // minimizes or hides the window. Suspend idle polling until it reappears.
+    if hidden && interval >= 1000 {
+        return None;
+    }
+    Some(interval.max(if hidden { 160 } else { 1 }))
+}
+
+fn schedule(view: Id, interval: u32) {
+    let window = get(view, c"window");
+    let hidden =
+        msg!(Bool, window, c"isMiniaturized") == YES || msg!(Bool, window, c"isVisible") == NO;
+    let Some(interval) = timer_delay(interval, hidden) else {
+        stop_timer();
+        return;
+    };
+    if TIMER.get().0 == interval {
+        return;
+    }
+    stop_timer();
+    let timer = msg!(Id, class(c"NSTimer"), c"timerWithTimeInterval:target:selector:userInfo:repeats:",
+        f64 => f64::from(interval) / 1000.0, Id => view, Id => sel(c"tick:"), Id => NIL, Bool => YES);
+    let main = get(class(c"NSRunLoop"), c"mainRunLoop");
+    // The run loop retains this timer until invalidate, including during tracking.
+    msg!((), main, c"addTimer:forMode:", Id => timer, Id => unsafe { NSRunLoopCommonModes });
+    TIMER.set((interval, timer));
+}
+
+fn cursor(hand: bool) {
+    let kind = if hand {
+        c"pointingHandCursor"
+    } else {
+        c"arrowCursor"
+    };
+    let cursor = get(class(c"NSCursor"), kind);
+    if get(class(c"NSCursor"), c"currentCursor") != cursor {
+        msg!((), cursor, c"set");
+    }
+}
+
+// Release the Rust borrow before calling AppKit. A draw pass can change the
+// next deadline too, e.g. when a transition ends or a request starts.
+fn update<T>(view: Id, f: impl FnOnce(&mut Ui) -> T) -> Option<T> {
+    if view.is_null() || view != VIEW.get() {
+        return None;
+    }
+    let (result, ms, hand) = UI.with(|cell| {
+        let mut slot = cell.try_borrow_mut().ok()?;
+        let ui = slot.as_mut()?;
+        Some((f(ui), ui.interval_ms(), ui.pointer()))
+    })?;
+    if view == VIEW.get() {
+        schedule(view, ms);
+        if INSIDE.get() && msg!(Bool, get(view, c"window"), c"isKeyWindow") == YES {
+            cursor(hand);
+        }
+    }
+    Some(result)
+}
+
+fn event(view: Id, event: Event) {
+    if update(view, |ui| ui.event(event)) == Some(true) && view == VIEW.get() {
+        msg!((), view, c"setNeedsDisplay:", Bool => YES);
+    }
+}
+
+extern "C" fn tick(view: Id, _: Id, timer: Id) {
+    if view != VIEW.get() || timer != TIMER.get().1 {
+        return;
+    }
+    event(view, Event::Tick);
+}
+
+extern "C" fn draw(view: Id, _: Id, _: Rect) {
+    let area = rect_property(view, c"bounds");
+    if let Some(commands) = update(view, |ui| {
+        ui.frame(area.size.width as f32, area.size.height as f32)
+    }) {
+        // Painting creates short-lived paths and attributed strings. Keep them
+        // scoped to this frame even in long-running nested event loops.
+        let pool = get(class(c"NSAutoreleasePool"), c"new");
+        paint(commands);
+        msg!((), pool, c"drain");
+    }
+}
+
+extern "C" fn yes(_: Id, _: Id) -> Bool {
+    YES
+}
+
+extern "C" fn mouse(view: Id, selector: Id, input: Id) {
+    if view != VIEW.get() {
+        return;
+    }
+    let location = msg!(Point, input, c"locationInWindow");
+    let point = msg!(Point, view, c"convertPoint:fromView:", Point => location, Id => NIL);
+    let (x, y) = (point.x as f32, point.y as f32);
+    let action = if selector == sel(c"mouseDown:") {
+        Event::Down(x, y)
+    } else if selector == sel(c"mouseUp:") {
+        Event::Up(x, y)
+    } else {
+        Event::Move(x, y)
+    };
+    let size = rect_property(view, c"bounds").size;
+    let inside = point.x >= 0.0 && point.x < size.width && point.y >= 0.0 && point.y < size.height;
+    if INSIDE.replace(inside) && !inside {
+        cursor(false);
+    }
+    event(view, action);
+}
+
+extern "C" fn mouse_exited(view: Id, _: Id, _: Id) {
+    if view != VIEW.get() {
+        return;
+    }
+    if INSIDE.replace(false) {
+        cursor(false);
+    }
+    event(view, Event::Leave);
+}
+
+fn scroll_amount(delta: f64, precise: bool) -> f32 {
+    // AppKit deltas describe movement of the content. The UI expects movement
+    // of the viewport, and its coarse scrolling unit is 64 logical pixels.
+    -delta as f32 * if precise { 1.0 } else { 64.0 }
+}
+
+extern "C" fn scroll(view: Id, _: Id, input: Id) {
+    let delta = msg!(f64, input, c"scrollingDeltaY");
+    let precise = msg!(Bool, input, c"hasPreciseScrollingDeltas") == YES;
+    if delta != 0.0 {
+        event(view, Event::Scroll(scroll_amount(delta, precise)));
+    }
+}
+
+fn key(code: u16, shift: bool) -> Option<Key> {
+    Some(match code {
+        0x35 => Key::Escape,
+        0x24 | 0x4c => Key::Enter,
+        0x30 if shift => Key::BackTab,
+        0x30 => Key::Tab,
+        0x33 => Key::Backspace,
+        0x75 => Key::Delete,
+        0x7e => Key::Up,
+        0x7d => Key::Down,
+        0x7b => Key::Left,
+        0x7c => Key::Right,
+        0x73 => Key::Home,
+        0x77 => Key::End,
+        0x31 => Key::Space,
+        _ => return None,
+    })
+}
+
+extern "C" fn key_down(view: Id, _: Id, input: Id) {
+    let code = msg!(u16, input, c"keyCode");
+    let flags = msg!(usize, input, c"modifierFlags");
+    // Command shortcuts go through the menu and the responder chain.
+    if flags & ((1 << 20) | (1 << 18)) != 0 {
+        return;
+    }
+    if let Some(key) = key(code, flags & (1 << 17) != 0) {
+        event(view, Event::Key(key));
+    } else {
+        let mut text = read_string(get(input, c"characters"));
+        text.retain(|c| !c.is_control() && !('\u{f700}'..='\u{f8ff}').contains(&c));
+        if !text.is_empty() {
+            event(view, Event::Text(text));
+        }
+    }
+}
+
+extern "C" fn select_all(view: Id, _: Id, _: Id) {
+    event(view, Event::Key(Key::SelectAll));
+}
+
+extern "C" fn paste(view: Id, _: Id, _: Id) {
+    // This is the only clipboard read. It runs only for the Paste action.
+    let board = get(class(c"NSPasteboard"), c"generalPasteboard");
+    let value = msg!(Id, board, c"stringForType:", Id => unsafe { NSPasteboardTypeString });
+    let text = read_string(value);
+    if !text.is_empty() {
+        event(view, Event::Text(text));
+    }
 }
 
 impl Panel {
     fn attach_view(self, limits: bool) -> bool {
-        let config = get(class(c"WKWebViewConfiguration"), c"new");
-        let preferences = get(config, c"preferences");
-        msg!((), preferences, c"setJavaScriptCanOpenWindowsAutomatically:", Bool => NO);
-        let allocated = get((&raw const WEB_VIEW_CLASS).cast_mut().cast(), c"alloc");
-        let view =
-            msg!(Id, allocated, c"initWithFrame:configuration:", Rect => FRAME, Id => config);
-        release(config);
+        let frame = rect_property(self.window, c"contentLayoutRect");
+        let view = msg!(Id, get(self.canvas, c"alloc"), c"initWithFrame:", Rect => frame);
         if view.is_null() {
             return false;
         }
-        set(view, c"setNavigationDelegate:", self.delegate);
-        set(view, c"setUIDelegate:", self.delegate);
-        set(
-            view,
-            c"setUnderPageBackgroundColor:",
-            get(class(c"NSColor"), c"windowBackgroundColor"),
-        );
-        set(self.window, c"setContentView:", view);
-        release(view); // The window now owns the web view.
+        let tracking = msg!(Id, get(class(c"NSTrackingArea"), c"alloc"),
+            c"initWithRect:options:owner:userInfo:",
+            Rect => frame, usize => 0x01 | 0x02 | 0x20 | 0x200, Id => view, Id => NIL);
+        // Enter, leave and move while key, tracking the live visible rect after resizing.
+        set(view, c"addTrackingArea:", tracking);
+        release(tracking);
+        let ui = Ui::new(&language(), limits);
+        let interval = ui.interval_ms();
+        UI.set(Some(ui));
         VIEW.set(view);
-        load(view, limits);
+        set(self.window, c"setContentView:", view);
+        release(view); // NSWindow now owns the view.
+        schedule(view, interval);
         true
     }
 
@@ -170,30 +534,27 @@ impl Panel {
                 return;
             }
         } else if limits {
-            if msg!(Bool, view, c"isLoading") == YES {
-                EDIT_AFTER_LOAD.set(true);
-            } else {
-                edit_limit(view);
-            }
+            event(view, Event::Limits);
+        } else {
+            event(view, Event::Tick);
         }
         if msg!(Bool, self.window, c"isMiniaturized") == YES {
             set(self.window, c"deminiaturize:", NIL);
         }
         set(self.window, c"makeKeyAndOrderFront:", NIL);
+        msg!(Bool, self.window, c"makeFirstResponder:", Id => VIEW.get());
         msg!((), self.app, c"activateIgnoringOtherApps:", Bool => YES);
     }
 
     fn detach_view(self) {
-        EDIT_AFTER_LOAD.set(false);
-        let view = VIEW.replace(NIL);
-        if view.is_null() {
+        if VIEW.replace(NIL).is_null() {
             return;
         }
-        set(view, c"setNavigationDelegate:", NIL);
-        set(view, c"setUIDelegate:", NIL);
-        msg!((), view, c"stopLoading");
+        INSIDE.set(false);
+        stop_timer();
         msg!(Bool, self.window, c"makeFirstResponder:", Id => NIL);
         set(self.window, c"setContentView:", NIL);
+        let _ = UI.take();
     }
 }
 
@@ -236,137 +597,111 @@ extern "C" fn keep_running(_: Id, _: Id, _: Id) -> Bool {
     NO
 }
 
+extern "C" fn resume(_: Id, _: Id, _: Id) {
+    event(VIEW.get(), Event::Tick);
+}
+
 extern "C" fn will_close(_: Id, _: Id, _: Id) {
     if let Some(panel) = PANEL.get() {
         panel.detach_view();
     }
 }
 
-extern "C" fn did_finish(_: Id, _: Id, view: Id, _: Id) {
-    if view == VIEW.get() && EDIT_AFTER_LOAD.replace(false) {
-        edit_limit(view);
+extern "C" fn will_terminate(_: Id, _: Id, _: Id) {
+    // -terminate: can exit without returning from -run or closing each window.
+    READY.store(false, Ordering::Release);
+    if let Some(panel) = PANEL.take() {
+        panel.detach_view();
     }
 }
 
-extern "C" fn content_terminated(_: Id, _: Id, view: Id) {
-    if view == VIEW.get() {
-        load(view, false);
+fn allocate(parent: &CStr, name: &CStr) -> io::Result<Id> {
+    let class = unsafe { objc_allocateClassPair(class(parent), name.as_ptr(), 0) };
+    if class.is_null() {
+        return Err(io::Error::other("Could not allocate an AppKit class"));
     }
+    Ok(class)
 }
 
-// Prefix of Apple's block ABI. WebKit supplies a non-null block and requires
-// exactly one decision. Invoke it synchronously without retaining the block.
-#[repr(C)]
-struct Decision {
-    isa: Id,
-    flags: i32,
-    reserved: i32,
-    invoke: unsafe extern "C" fn(*mut Decision, isize),
-}
-
-fn decide(handler: *mut Decision, allow: bool) {
-    // Both WKNavigationActionPolicy and WKNavigationResponsePolicy use
-    // NSInteger with Cancel = 0 and Allow = 1.
-    unsafe { ((*handler).invoke)(handler, isize::from(allow)) }
-}
-
-fn equals(value: Id, expected: &CStr) -> bool {
-    msg!(Bool, value, c"isEqualToString:", Id => string(expected)) == YES
-}
-
-fn dashboard(url: Id) -> bool {
-    let address = get(url, c"absoluteString");
-    equals(address, HOME) || equals(address, LIMITS)
-}
-
-fn open_study(action: Id) {
-    let url = get(get(action, c"request"), c"URL");
-    if msg!(isize, action, c"navigationType") == 0 // WKNavigationTypeLinkActivated
-        && msg!(Bool, get(action, c"sourceFrame"), c"isMainFrame") == YES
-        && equals(get(url, c"absoluteString"), STUDY)
-    {
-        let workspace = get(class(c"NSWorkspace"), c"sharedWorkspace");
-        msg!(Bool, workspace, c"openURL:", Id => url);
+fn method(class: Id, name: &CStr, imp: *const c_void, signature: &CStr) -> io::Result<()> {
+    if unsafe { class_addMethod(class, sel(name), imp, signature.as_ptr()) } == NO {
+        return Err(io::Error::other("Could not register an AppKit callback"));
     }
+    Ok(())
 }
 
-extern "C" fn navigation(_: Id, _: Id, view: Id, action: Id, handler: *mut Decision) {
-    let request = get(action, c"request");
-    let target = get(action, c"targetFrame");
-    let allow = view == VIEW.get()
-        && msg!(Bool, target, c"isMainFrame") == YES
-        && equals(get(request, c"HTTPMethod"), c"GET")
-        && dashboard(get(request, c"URL"));
-    if !allow && view == VIEW.get() {
-        open_study(action);
+fn make_canvas() -> io::Result<Id> {
+    let view = allocate(c"NSView", c"TouchGrassCanvas")?;
+    let boolean = if cfg!(target_arch = "aarch64") {
+        c"B@:"
+    } else {
+        c"c@:"
+    };
+    for name in [c"isFlipped", c"isOpaque", c"acceptsFirstResponder"] {
+        method(view, name, yes as _, boolean)?;
     }
-    decide(handler, allow);
-}
-
-extern "C" fn response(_: Id, _: Id, view: Id, response: Id, handler: *mut Decision) {
-    // Re-check the final URL in case a navigation was redirected.
-    let allow = view == VIEW.get()
-        && msg!(Bool, response, c"isForMainFrame") == YES
-        && dashboard(get(get(response, c"response"), c"URL"));
-    decide(handler, allow);
-}
-
-extern "C" fn new_window(_: Id, _: Id, view: Id, _: Id, action: Id, _: Id) -> Id {
-    if view == VIEW.get() {
-        open_study(action);
+    method(
+        view,
+        c"drawRect:",
+        draw as _,
+        c"v@:{CGRect={CGPoint=dd}{CGSize=dd}}",
+    )?;
+    for name in [
+        c"mouseDown:",
+        c"mouseUp:",
+        c"mouseMoved:",
+        c"mouseDragged:",
+        c"mouseEntered:",
+    ] {
+        method(view, name, mouse as _, c"v@:@")?;
     }
-    NIL
+    method(view, c"mouseExited:", mouse_exited as _, c"v@:@")?;
+    method(view, c"scrollWheel:", scroll as _, c"v@:@")?;
+    method(view, c"keyDown:", key_down as _, c"v@:@")?;
+    method(view, c"selectAll:", select_all as _, c"v@:@")?;
+    method(view, c"paste:", paste as _, c"v@:@")?;
+    method(view, c"tick:", tick as _, c"v@:@")?;
+    unsafe { objc_registerClassPair(view) };
+    Ok(view)
 }
 
 fn make_delegate() -> io::Result<Id> {
-    let class = unsafe {
-        objc_allocateClassPair(class(c"NSObject"), c"TouchGrassWindowDelegate".as_ptr(), 0)
-    };
-    if class.is_null() {
-        return Err(io::Error::other("Could not register the AppKit delegate"));
-    }
-    let method = |name: &CStr, imp: *const c_void, signature: &CStr| {
-        if unsafe { class_addMethod(class, sel(name), imp, signature.as_ptr()) } == NO {
-            return Err(io::Error::other("Could not register a window callback"));
-        }
-        Ok(())
-    };
+    let class = allocate(c"NSObject", c"TouchGrassWindowDelegate")?;
     let arm = cfg!(target_arch = "aarch64");
-    method(c"applicationDidFinishLaunching:", show_panel as _, c"v@:@")?;
     method(
+        class,
+        c"applicationDidFinishLaunching:",
+        show_panel as _,
+        c"v@:@",
+    )?;
+    method(
+        class,
         c"applicationShouldHandleReopen:hasVisibleWindows:",
         dock_reopen as _,
         if arm { c"B@:@B" } else { c"c@:@c" },
     )?;
     method(
+        class,
         c"applicationShouldTerminateAfterLastWindowClosed:",
         keep_running as _,
         if arm { c"B@:@" } else { c"c@:@" },
     )?;
-    method(c"windowWillClose:", will_close as _, c"v@:@")?;
-    method(c"showPanel:", show_panel as _, c"v@:@")?;
-    method(c"showLimits:", show_limits as _, c"v@:@")?;
+    method(class, c"windowWillClose:", will_close as _, c"v@:@")?;
     method(
-        c"webView:decidePolicyForNavigationAction:decisionHandler:",
-        navigation as _,
-        c"v@:@@@?",
-    )?;
-    method(
-        c"webView:decidePolicyForNavigationResponse:decisionHandler:",
-        response as _,
-        c"v@:@@@?",
-    )?;
-    method(
-        c"webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:",
-        new_window as _,
-        c"@@:@@@@",
-    )?;
-    method(c"webView:didFinishNavigation:", did_finish as _, c"v@:@@")?;
-    method(
-        c"webViewWebContentProcessDidTerminate:",
-        content_terminated as _,
+        class,
+        c"applicationWillTerminate:",
+        will_terminate as _,
         c"v@:@",
     )?;
+    for name in [
+        c"windowDidBecomeKey:",
+        c"windowDidDeminiaturize:",
+        c"applicationDidUnhide:",
+    ] {
+        method(class, name, resume as _, c"v@:@")?;
+    }
+    method(class, c"showPanel:", show_panel as _, c"v@:@")?;
+    method(class, c"showLimits:", show_limits as _, c"v@:@")?;
     unsafe { objc_registerClassPair(class) };
     let delegate = get(class, c"new");
     if delegate.is_null() {
@@ -404,28 +739,99 @@ fn separator(menu: Id) {
 }
 
 fn install_menus(panel: Panel) {
+    let language = language();
+    let local = |en, ru, es, de| match language.split('-').next() {
+        Some("ru") => ru,
+        Some("es") => es,
+        Some("de") => de,
+        _ => en,
+    };
     let bar = get(class(c"NSMenu"), c"new");
     let app = submenu(bar, c"Touch Grass!");
-    let show = command(app, c"Show Dashboard", c"showPanel:", c"1");
-    let limits = command(app, c"Daily Limit…", c"showLimits:", c",");
+    let show = command(
+        app,
+        local(
+            c"Show Dashboard",
+            c"Открыть панель",
+            c"Mostrar panel",
+            c"Übersicht anzeigen",
+        ),
+        c"showPanel:",
+        c"1",
+    );
+    let limits = command(
+        app,
+        local(
+            c"Daily Limit…",
+            c"Лимит на день…",
+            c"Límite diario…",
+            c"Tageslimit…",
+        ),
+        c"showLimits:",
+        c",",
+    );
     set(show, c"setTarget:", panel.delegate);
     set(limits, c"setTarget:", panel.delegate);
     separator(app);
-    command(app, c"Hide Touch Grass!", c"hide:", c"h");
-    command(app, c"Quit Touch Grass!", c"terminate:", c"q");
-    let edit = submenu(bar, c"Edit");
-    command(edit, c"Undo", c"undo:", c"z");
-    let redo = command(edit, c"Redo", c"redo:", c"z");
-    msg!((), redo, c"setKeyEquivalentModifierMask:", usize => (1 << 20) | (1 << 17));
-    separator(edit);
-    command(edit, c"Cut", c"cut:", c"x");
-    command(edit, c"Copy", c"copy:", c"c");
-    command(edit, c"Paste", c"paste:", c"v");
-    command(edit, c"Select All", c"selectAll:", c"a");
-    let window = submenu(bar, c"Window");
-    command(window, c"Minimize", c"performMiniaturize:", c"m");
-    command(window, c"Zoom", c"performZoom:", c"");
-    command(window, c"Close", c"performClose:", c"w");
+    command(
+        app,
+        local(
+            c"Hide Touch Grass!",
+            c"Скрыть Touch Grass!",
+            c"Ocultar Touch Grass!",
+            c"Touch Grass! ausblenden",
+        ),
+        c"hide:",
+        c"h",
+    );
+    command(
+        app,
+        local(
+            c"Quit Touch Grass!",
+            c"Завершить Touch Grass!",
+            c"Salir de Touch Grass!",
+            c"Touch Grass! beenden",
+        ),
+        c"terminate:",
+        c"q",
+    );
+    let edit = submenu(bar, local(c"Edit", c"Правка", c"Edición", c"Bearbeiten"));
+    command(
+        edit,
+        local(c"Paste", c"Вставить", c"Pegar", c"Einsetzen"),
+        c"paste:",
+        c"v",
+    );
+    command(
+        edit,
+        local(
+            c"Select All",
+            c"Выбрать всё",
+            c"Seleccionar todo",
+            c"Alles auswählen",
+        ),
+        c"selectAll:",
+        c"a",
+    );
+    let window = submenu(bar, local(c"Window", c"Окно", c"Ventana", c"Fenster"));
+    command(
+        window,
+        local(c"Minimize", c"Свернуть", c"Minimizar", c"Im Dock ablegen"),
+        c"performMiniaturize:",
+        c"m",
+    );
+    command(
+        window,
+        local(c"Zoom", c"Изменить масштаб", c"Zoom", c"Zoomen"),
+        c"performZoom:",
+        c"",
+    );
+    command(
+        window,
+        local(c"Close", c"Закрыть", c"Cerrar", c"Schließen"),
+        c"performClose:",
+        c"w",
+    );
     set(panel.app, c"setMainMenu:", bar);
     set(panel.app, c"setWindowsMenu:", window);
     release(bar);
@@ -436,11 +842,18 @@ fn run_app() -> io::Result<()> {
     if app.is_null() || msg!(Bool, app, c"setActivationPolicy:", isize => 0) == NO {
         return Err(io::Error::other("Could not activate Touch Grass!"));
     }
+    let canvas = make_canvas()?;
     let delegate = make_delegate()?;
+    let screen = get(class(c"NSScreen"), c"mainScreen");
+    let frame = if screen.is_null() {
+        FRAME
+    } else {
+        initial_frame(rect_property(screen, c"visibleFrame").size)
+    };
     let allocated = get(class(c"NSWindow"), c"alloc");
     let window = msg!(
         Id, allocated, c"initWithContentRect:styleMask:backing:defer:",
-        Rect => FRAME, usize => 15, usize => 2, Bool => NO,
+        Rect => frame, usize => 15, usize => 2, Bool => NO,
     );
     if window.is_null() {
         release(delegate);
@@ -450,19 +863,21 @@ fn run_app() -> io::Result<()> {
         app,
         window,
         delegate,
+        canvas,
     };
     let appearance = msg!(Id, class(c"NSAppearance"), c"appearanceNamed:", Id => unsafe { NSAppearanceNameDarkAqua });
     set(window, c"setAppearance:", appearance);
     set(window, c"setTitle:", string(c"Touch Grass!"));
-    msg!((), window, c"setContentMinSize:", Size => Size { width: 380.0, height: 480.0 });
+    msg!((), window, c"setContentMinSize:", Size => MINIMUM);
     msg!((), window, c"setReleasedWhenClosed:", Bool => NO);
+    msg!((), window, c"setAcceptsMouseMovedEvents:", Bool => YES);
     msg!((), window, c"setRestorable:", Bool => NO);
     msg!((), window, c"center");
-    msg!(Bool, window, c"setFrameAutosaveName:", Id => string(c"TouchGrassDashboard"));
+    msg!(Bool, window, c"setFrameAutosaveName:", Id => string(c"TouchGrassNativeDashboard"));
     if !panel.attach_view(false) {
         release(window);
         release(delegate);
-        return Err(io::Error::other("Could not create the dashboard WebView"));
+        return Err(io::Error::other("Could not create the dashboard view"));
     }
     PANEL.set(Some(panel));
     set(window, c"setDelegate:", delegate);
@@ -495,24 +910,49 @@ mod tests {
     use super::*;
 
     #[test]
-    fn navigation_matches_the_two_native_urls_only() {
-        // Exercise Foundation URL normalization on both macOS CI runners
-        // without creating an application, a window or a network request.
-        let pool = get(class(c"NSAutoreleasePool"), c"new");
-        let url = |value| msg!(Id, class(c"NSURL"), c"URLWithString:", Id => string(value));
-        assert!(dashboard(url(HOME)));
-        assert!(dashboard(url(LIMITS)));
-        for address in [
-            STUDY,
-            c"http://127.0.0.1:38765/api/bootstrap",
-            c"http://127.0.0.1:38766/?native=1",
-            c"http://127.0.0.1:38765/?native=1&extra=1",
-            c"http://127.0.0.1:38765@other.example/?native=1",
-            c"file:///tmp/index.html",
-            c"about:blank",
-        ] {
-            assert!(!dashboard(url(address)));
+    fn hidden_window_finishes_edits_then_suspends_idle_polling() {
+        assert_eq!(timer_delay(16, false), Some(16));
+        assert_eq!(timer_delay(16, true), Some(160));
+        assert_eq!(timer_delay(160, true), Some(160));
+        assert_eq!(timer_delay(45, true), Some(160));
+        assert_eq!(timer_delay(1000, true), None);
+        assert_eq!(timer_delay(1000, false), Some(1000));
+    }
+
+    #[test]
+    fn initial_window_fits_small_displays_and_has_a_maximum() {
+        for (height, expected) in [(640.0, 576.0), (1110.0, 805.0), (500.0, 540.0)] {
+            let frame = initial_frame(Size {
+                width: 1280.0,
+                height,
+            });
+            assert_eq!(frame.size.height, expected);
+            assert_eq!(frame.size.width, 1024.0);
         }
-        msg!((), pool, c"drain");
+    }
+
+    #[test]
+    fn native_input_uses_logical_points_and_appkit_key_codes() {
+        assert_eq!(scroll_amount(-1.0, false), 64.0);
+        assert_eq!(scroll_amount(2.5, true), -2.5);
+        assert_eq!(key(0x30, false), Some(Key::Tab));
+        assert_eq!(key(0x30, true), Some(Key::BackTab));
+        assert_eq!(key(0x4c, false), Some(Key::Enter));
+        assert_eq!(key(0x31, false), Some(Key::Space));
+        assert_eq!(key(0x00, false), None);
+    }
+
+    #[test]
+    fn canvas_coordinates_keep_fractional_points() {
+        let rect: Rect = crate::native::Rect {
+            x: 1.25,
+            y: -7.5,
+            w: 240.0,
+            h: 48.5,
+        }
+        .into();
+        assert_eq!((rect.x, rect.y), (1.25, -7.5));
+        assert_eq!((rect.size.width, rect.size.height), (240.0, 48.5));
+        assert_eq!(std::mem::size_of::<Rect>(), 32);
     }
 }

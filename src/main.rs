@@ -2,6 +2,8 @@
 
 mod budget;
 mod desktop;
+#[cfg(any(windows, target_os = "macos"))]
+mod native;
 mod server;
 #[cfg(windows)]
 mod site_cover;
@@ -115,6 +117,10 @@ async fn run(headless: bool, background: bool) -> io::Result<()> {
     let shared = server::Server::load(data_dir()?)?;
     let upstream = TcpListener::bind("127.0.0.1:38766").await?;
     let usb = TcpListener::bind("127.0.0.1:38767").await?;
+    #[cfg(any(windows, target_os = "macos"))]
+    if !headless {
+        server::native::init(shared.clone());
+    }
     #[cfg(windows)]
     let tray = (!headless).then(windows_tray::start).transpose()?;
     if headless || !cfg!(any(windows, target_os = "macos")) {

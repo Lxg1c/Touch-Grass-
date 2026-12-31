@@ -2,6 +2,8 @@
 
 Touch Grass! limits YouTube, Instagram and TikTok on the web. By default, they share one daily hour in this browser profile. **No desktop app, account or server is required.** Install the extension in each profile where you want limits.
 
+The [0.8.0 Preview release](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.0-preview) includes the compatible 0.7.0 extension and Android app. If you already have this extension version, you can keep it installed.
+
 ## Chrome, Edge and compatible Chromium browsers
 
 1. Extract `TouchGrass-Extension.zip` to a permanent folder. If using the source checkout, use the `extension` folder.
@@ -30,12 +32,12 @@ To package the Firefox preview from source, copy the extension’s runtime files
 To link a browser on the same computer without a QR code, use the profile where you installed the extension.
 
 1. Start the [desktop app](../docs/guide.md#quick-start). In extension settings, select **Sync with other devices** → **Link this browser** to open the [local web panel](http://127.0.0.1:38765/) in this profile.
-2. In that browser tab choose **Devices** → **Connect** → **This browser** → **Link this browser**. The desktop app’s own window has **Websites on this computer** for built-in checks. Browser linking takes place in the tab.
+2. In that browser tab choose **Devices** → **Connect** → **This browser** → **Link this browser**. The 0.8.0 desktop app uses a native Rust window with **Websites on this computer** for built-in checks. Link the extension in the browser tab so the correct profile gets access.
 3. Return to extension settings and check for **Linked** at the top. While connected, the host controls limits and rules.
 
 Selecting the large dial opens the daily limit editor in the desktop app. No browser tab opens automatically. Choose **Edit limit in browser** for the [local web editor](http://127.0.0.1:38765/#limits) at `/#limits`, including when the host runs without a window or is an older version.
 
-For a remote server, enter its HTTPS address and key in extension settings and select **Connect**. Change the limit on the connected computer. Keep the host reachable for sync.
+For a [remote server](../docs/guide.md#private-https), open the [local web panel](http://127.0.0.1:38765/) on the host computer. Only that panel offers **Devices → Connect → Manual setup · HTTPS → Copy secret key**. Transfer the key privately. In the extension, enter the server’s HTTPS address and key, then select **Connect**. Change the limit on the connected computer. Keep the host reachable for sync.
 
 To return to the standalone timer, click **Disconnect this browser**. Your saved local rules and remaining time for the day return. Local usage is kept separate and is never uploaded or merged.
 
