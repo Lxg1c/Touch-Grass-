@@ -2,7 +2,7 @@
 
 Touch Grass! limits YouTube, Instagram and TikTok on the web. By default, they share one daily hour in this browser profile. **No desktop app, account or server is required.** Install the extension in each profile where you want limits.
 
-The [0.8.3 Preview release](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.3-preview) includes the 0.8.2 extension and the 0.8.3 Android app. Update the desktop host first to use **∞** for a shared break.
+The [0.9.0 Preview release](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.0-preview) includes the 0.8.2 extension and 0.9.0 desktop and Android apps. [Android’s offline sync](../docs/guide.md#android-offline) applies to the phone app. The extension keeps its existing standalone and linked modes.
 
 ## Chrome, Edge and compatible Chromium browsers
 
@@ -32,7 +32,7 @@ To package the Firefox preview from source, copy the extension’s runtime files
 To link a browser on the same computer without a QR code, use the profile where you installed the extension.
 
 1. Start the [desktop app](../docs/guide.md#quick-start). In extension settings, select **Sync with other devices** → **Link this browser** to open the [local web panel](http://127.0.0.1:38765/) in this profile.
-2. In that browser tab choose **Devices** → **Connect** → **This browser** → **Link this browser**. The 0.8.2 desktop app uses a native Rust window with **Websites on this computer** for built-in checks. Link the extension in the browser tab so the correct profile gets access.
+2. In that browser tab choose **Devices** → **Connect** → **This browser** → **Link this browser**. The desktop app uses a native Rust window with **Websites on this computer** for built-in checks. Link the extension in the browser tab so the correct profile gets access.
 3. Return to extension settings and check for **Linked** at the top. While connected, the host controls limits and rules.
 
 Selecting the large dial opens the daily limit editor in the desktop app. No browser tab opens automatically. Choose **Edit limit in browser** for the [local web editor](http://127.0.0.1:38765/#limits) at `/#limits`, including when the host runs without a window or is an older version.

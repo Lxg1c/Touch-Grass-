@@ -2,18 +2,18 @@
 
 <p align="center"><img src="docs/media/banner-ru.png" width="100%" alt="Touch Grass! Таймер для приложений и сайтов на компьютере и телефоне."></p>
 
-<p align="center"><b>Один дневной лимит для компьютеров и телефона на Android</b><br>Выделите час на YouTube. Посмотрите 20 минут на телефоне, и у вас останется 40 минут на всех устройствах вместе.</p>
+<p align="center"><b>Дневной таймер на Android и компьютере. Синхронизация по желанию.</b><br>Выделите час на YouTube. Посмотрите 20 минут на телефоне, и после синхронизации на всех устройствах останется 40 минут.</p>
 
 <p align="center"><a href="#закройте-shorts-и-оставьте-youtube-доступным">YouTube без Shorts</a>　·　<a href="#выделите-youtube-отдельные-30-минут">Свой таймер</a>　·　<a href="#начните-перерыв-на-телефоне-и-закончите-на-компьютере">Общая пауза</a></p>
 
 <p align="center">
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.3-preview/TouchGrass-Windows-Setup.zip"><img src="docs/media/windows.svg" width="23%" alt="Скачать ZIP с установщиком для Windows x64"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.3-preview/TouchGrass-Android-debug.apk"><img src="docs/media/android.svg" width="23%" alt="Скачать APK для Android 8 и новее"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.3-preview/TouchGrass-macOS-arm64.zip"><img src="docs/media/macos.svg" width="23%" alt="Скачать ZIP для macOS на Apple silicon"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.3-preview/TouchGrass-Extension.zip"><img src="docs/media/chromium.svg" width="23%" alt="Скачать расширение для Chrome, Edge и совместимых браузеров"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-Windows-Setup.zip"><img src="docs/media/windows.svg" width="23%" alt="Скачать ZIP с установщиком для Windows x64"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-Android-debug.apk"><img src="docs/media/android.svg" width="23%" alt="Скачать APK для Android 8 и новее"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-macOS-arm64.zip"><img src="docs/media/macos.svg" width="23%" alt="Скачать ZIP для macOS на Apple silicon"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-Extension.zip"><img src="docs/media/chromium.svg" width="23%" alt="Скачать расширение для Chrome, Edge и совместимых браузеров"></a>
 </p>
 
-<p align="center"><a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.3-preview/TouchGrass-Windows-x64.exe">Windows без установки</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.3-preview/TouchGrass-macOS-x64.zip">macOS Intel</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.3-preview/TouchGrass-Firefox.zip">Firefox Preview</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.3-preview/SHA256SUMS.txt">SHA-256</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.3-preview">Выпуск 0.8.3 Preview</a></p>
+<p align="center"><a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-Windows-x64.exe">Windows без установки</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-macOS-x64.zip">macOS Intel</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-Firefox.zip">Firefox Preview</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/SHA256SUMS.txt">SHA-256</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.0-preview">Выпуск 0.9.0 Preview</a></p>
 
 <p align="center"><a href="docs/guide.ru.md">Руководство</a>　·　<a href="docs/guide.ru.md#quick-start">Установка</a>　·　<a href="docs/guide.ru.md#connect-without-a-cable">Без кабеля</a>　·　<a href="docs/guide.ru.md#counting-and-privacy">Приватность</a>　·　<a href="docs/guide.ru.md#build-from-source">Сборка</a></p>
 
@@ -23,10 +23,14 @@
 | --- | --- |
 | **Windows** | Полностью распакуйте ZIP с установщиком и запустите `Install.cmd`. Чтобы снова открыть окно приложения, нажмите на значок травы в области уведомлений. |
 | **macOS** | Распакуйте архив для вашего Mac, перенесите `Touch Grass!.app` в «Программы» (Applications) и запустите. Для полного выхода нажмите **Cmd+Q**. |
-| **Android 8+** | Установите APK и [подключите телефон по домашней сети](docs/guide.ru.md#connect-without-a-cable). В разделе **Настройки → Защита телефона** выберите **Блокировка приложений**, **YouTube в фоне** или обе службы. |
+| **Android 8+** | Установите APK. В разделе **Настройки → Защита телефона** включите **Блокировку приложений**, **YouTube в фоне** или обе службы. Чтобы изменить лимит, нажмите на таймер. Компьютер и аккаунт не нужны. |
 | **Chrome или Edge 120+** | Распакуйте ZIP. На странице расширений браузера включите **Режим разработчика**, нажмите **Загрузить распакованное расширение** и выберите папку с файлами. [Расширение](docs/guide.ru.md#extension) может работать самостоятельно, даже без интернета. |
 
-**Touch Grass! 0.8.2 для компьютера** использует нативный интерфейс на Rust. В Windows он использует Win32 и GDI+, в macOS — AppKit. Браузер и WebView для работы окна не нужны. Для бессрочной паузы на всех устройствах нужна версия 0.8.2 или новее. В **Android 0.8.3** маленький замок появился в углу значка Reels.
+**Версия 0.9.0 для Android работает автономно.** При первой установке на YouTube, Instagram и TikTok даётся один час в день на все три приложения. Если компьютер уснул, телефон продолжит отсчёт с последнего синхронизированного остатка. Можно менять правила, задавать отдельные лимиты и включать паузу.
+
+**Для общего лимита обновите оба приложения до версии 0.9.0 или новее.** При первом подключении телефон примет настройки компьютера и добавит в общий расход время, уже потраченное сегодня на телефоне. После перерыва в связи каждое устройство передаст свой расход без повторного списания. Пока связи нет, оба устройства могут потратить одни и те же оставшиеся минуты. [Как работает синхронизация](docs/guide.ru.md#android-offline).
+
+**На компьютере** нативный интерфейс написан на Rust с использованием Win32 и GDI+ в Windows и AppKit в macOS. Браузер и WebView для работы окна не нужны.
 
 <p align="center"><img src="docs/windows-native.png" width="82%" alt="Окно Touch Grass! в Windows с дневным таймером, кнопками паузы и подключёнными устройствами"><br><sub>Окно приложения в Windows. На анимациях ниже показаны локальная веб-панель и Android с демонстрационными данными. В приложении на компьютере настройки похожи.</sub></p>
 
@@ -41,7 +45,7 @@
 <details>
 <summary><b>Перед установкой или обновлением тестовой версии</b></summary>
 
-Сверьте контрольные суммы SHA-256 с файлом из того же выпуска. У сборок для компьютера нет подписи издателя. Сборки для Mac не прошли нотариальную проверку Apple. APK подписан временным отладочным ключом. Если Android потребует удалить старую версию, подключите телефон заново. [Тестовая версия для Firefox](docs/guide.ru.md#extension) без подписи предназначена для разработчиков.
+Сверьте контрольные суммы SHA-256 с файлом из того же выпуска. У сборок для компьютера нет подписи издателя. Сборки для Mac не прошли нотариальную проверку Apple. APK подписан временным отладочным ключом. По возможности установите обновление поверх старой версии. При удалении приложения телефон потеряет локальный таймер, несинхронизированные изменения и подключение. [Тестовая версия для Firefox](docs/guide.ru.md#extension) без подписи предназначена для разработчиков.
 
 [Как обновить приложение](docs/guide.ru.md#обновление-и-удаление) · [Разрешения и восстановление работы Android](android/README.md#permission-troubleshooting)
 
@@ -67,7 +71,7 @@
 
 ## Начните перерыв на телефоне и закончите на компьютере
 
-В строке **Пауза** выберите **5 мин**, **15 мин**, **30 мин** или **∞**. Последняя кнопка приостанавливает общий и отдельные таймеры на всех подключённых устройствах, пока вы не нажмёте **Вернуть лимит** на любом из них. Бессрочная пауза сохраняется после перезапуска и в полночь. Приложения и разделы с режимом **Блокировать** остаются закрытыми во время перерыва.
+В строке **Пауза** выберите **5 мин**, **15 мин**, **30 мин** или **∞**. Последняя кнопка приостанавливает общий и отдельные таймеры, пока вы не нажмёте **Вернуть лимит**. Бессрочная пауза сохраняется после перезапуска и в полночь. Другие устройства получат изменения при синхронизации. Приложения и разделы с режимом **Блокировать** остаются закрытыми во время перерыва.
 
 <p align="center"><img src="docs/media/sync-ru.gif" width="100%" alt="Пауза на телефоне Android и досрочное завершение перерыва с компьютера"></p>
 

@@ -211,7 +211,7 @@
         <label id="insightSetting"><span class="grow" data-t="showInsight"></span><input id="showInsight" type="checkbox" role="switch"></label>
         <button type="button" class="row full" id="setupAndroid" hidden><span class="grow"><b data-t="setupAndroid"></b><small id="guardInfo"></small></span><svg><use href="#next"/></svg></button>
         <button class="row full" id="goDevices"><span class="grow" data-t="connect"></span><svg><use href="#next"/></svg></button>
-        <p data-t="privacy"></p>
+        <p id="privacy" data-t="privacy"></p>
       </div>
       <div id="protection" hidden>
         <section>
@@ -246,7 +246,7 @@
         <div id="phonePair">
           <div id="linked" class="row" hidden>
             <span class="square"><svg aria-hidden="true"><use href="#computer"/></svg></span>
-            <span class="grow"><b id="linkState"></b><small id="endpoint"></small></span>
+            <span class="grow"><b id="linkState"></b><small id="endpoint"></small><small id="syncAdvice" hidden></small></span>
             <button class="danger" id="disconnect" data-t="disconnect"></button>
           </div>
           <section class="pairCard" id="welcomePair">
@@ -282,7 +282,7 @@
           </section>
           <section id="pairSuccess" class="pairCard" role="status" hidden>
             <span class="okMark"><svg aria-hidden="true"><use href="#okIcon"/></svg></span>
-            <h3 data-t="paired"></h3><p data-t="syncDone"></p>
+            <h3 data-t="paired"></h3><p id="syncResult" data-t="syncDone"></p>
             <button class="full accent" id="donePair" data-t="seeTimer"></button>
           </section>
           <div id="wifiActive" class="row" hidden>

@@ -2,29 +2,49 @@
 
 [English guide](../docs/guide.md) · [Руководство на русском](../docs/guide.ru.md) · [Подключение по QR-коду](../docs/guide.ru.md#connect-without-a-cable)
 
-The Android companion shares its interface with the local web panel. The desktop app has its own native Rust window. Two optional services check foreground apps and background YouTube playback. The Rust host manages daily budgets, app rules, resets and temporary breaks. Open **Settings → Phone protection** to check whether each service is running. Choose English, Russian, Spanish or German under **Settings → Language**.
+**Android 0.9.0 (build 24)** works on its own from the first launch. Your phone keeps its own rules, usage and breaks. Connect a computer only if you want to share a daily budget. The Android app bundles its interface locally. No account is required.
 
-**Android 0.8.3** keeps Instagram’s Reels icon visible and adds a small lock in its corner when blocked. The ∞ pause button works with desktop 0.8.2 or later. [Pair over home Wi-Fi](#pair-over-home-wi-fi) with the scanner in Touch Grass! or keep using [USB](#install-and-pair-over-usb) or [private HTTPS](#manual-https). Tap the main timer to edit the shared daily limit. Select **Save limit** to apply it. App and website rules still save automatically.
+## Start on your phone
+
+1. Install the [APK for Android 8 or newer](https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-Android-debug.apk). Open Touch Grass! Choose English, Russian, Spanish or German under **Settings → Language**.
+2. YouTube, Instagram and TikTok share one hour per day by default. Tap the main timer to edit the daily limit, then tap **Save limit**. Set up [individual rules](#choose-what-counts) under **Apps & sites**. They save automatically.
+3. Open **Settings → Phone protection**. Enable [App blocking](#phone-protection) to limit foreground apps, **Background YouTube** to count and pause supported playback, or both. Check that the services you enabled show **Running**.
 
 Expand **Apps & sites** and tap a service to see its modes. YouTube, Instagram and TikTok controls appear while the installed app list loads in the background. The circular icons show apps with active rules. A single [browser switch](#browser-rules-on-this-phone) controls site checks on this phone. Upgrading preserves your previous browser permissions.
 
 Selected app icons are read on this phone and stay local. Tap the calendar above the timer for the [source of the annual estimate](../docs/guide.md#about-the-30-days-figure). Tapping the source link opens the report in your browser.
 
+## What happens when the computer is offline?
+
+| Situation | What happens on Android |
+|---|---|
+| Never paired | The phone uses its own settings and counts time locally. |
+| First sync | The phone adopts the computer’s settings. The computer includes the phone’s usage for today in the shared totals. |
+| Computer asleep, cable unplugged or network unavailable | The phone starts from the last synced balances. App blocks, separate timers and breaks still work. You can edit the settings offline. |
+| Connection returns | The phone syncs automatically. The host adds only usage it has not already counted for today and receives pending changes. A timed break keeps its original end time. |
+| You select **Disconnect this phone** | Sharing stops. Your settings, remaining time and protection stay on the phone. To disable protection, turn off the corresponding Android services. |
+
+Two devices can each spend part of the same balance while disconnected, so you can go over the shared limit. Each device resets its counters at local midnight. Use the same date and time zone on both devices. A new day starts with a fresh allowance, even if yesterday’s usage never synced.
+
+Offline changes to **Apps & sites** send the phone’s rule list to the computer. This can overwrite other edits to the list. Until the next sync, choose one device for editing app rules.
+
+For sync, update the desktop app and Android to **0.9.0 or later**. Choose [home Wi-Fi](#pair-over-home-wi-fi), [USB](#install-and-pair-over-usb) or [private HTTPS](#manual-https). Earlier Android builds stored app rules only. After upgrading, the shared timer defaults to one hour until the first successful sync. Open the app on your phone while the computer is awake and confirm **Synced** under **Devices** before going offline.
+
 ## Upgrade from 0.5.0
 
 Version 0.5.0 could mistake a floating YouTube picture-in-picture (PiP) player for the foreground app and repeatedly send you Home while you tried to use another app. **If this is happening, close the floating video first.** Tap the player and use its close button. If necessary, set both **App** and **Shorts** to **No limit** under YouTube on the updated computer, or turn off **Touch Grass! · App limits** in Android Accessibility settings.
 
-1. Update the desktop host and download the Android 0.8.3 APK from [0.8.3 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.3-preview).
-2. Install the APK over the old version to keep your connection. If this computer already has USB debugging access, you can run `adb install -r TouchGrass-Android-debug.apk` even if you cannot keep the dashboard open. If Android rejects a different signing key, uninstalling the old build removes the saved pairing. Pair again after installing.
+1. Update the desktop host and download the Android 0.9.0 APK from [0.9.0 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.0-preview).
+2. Install the APK over the old version to keep your connection. If this computer already has USB debugging access, you can run `adb install -r TouchGrass-Android-debug.apk` even if you cannot keep the dashboard open. If Android rejects a different signing key, remember that uninstalling removes the saved pairing and local data.
 3. Open Touch Grass! once. Check **Settings → Phone protection**, re-enable the features you want and confirm **Running**. For **Stopped**, follow the [recovery instructions](#phone-protection). Restore any rules you changed on the host.
 
 Touch Grass! [checks the window before navigating](#window-checks-and-picture-in-picture) and skips the PiP player itself.
 
 ## Pair over home Wi-Fi
 
-1. Install the [Android 8+ APK](https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.8.3-preview/TouchGrass-Android-debug.apk) and start the [desktop app](../docs/guide.md#quick-start). Connect the phone to your home Wi-Fi. The computer can use Wi-Fi or Ethernet on the same network. Keep it awake with Touch Grass! running.
+1. Install the [Android 8+ APK](https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-Android-debug.apk) and start the [desktop app](../docs/guide.md#quick-start). Connect the phone to your home Wi-Fi. The computer can use Wi-Fi or Ethernet on the same network. Keep it awake with Touch Grass! running.
 2. In the desktop app, open **Devices → Connect**. Touch Grass! selects the network automatically. If several addresses appear, select the one on your phone’s home network. Click **Show QR code** to enable local sync. In the [local web panel](http://127.0.0.1:38765/), look for these controls on the **Android** tab.
-3. On first launch, tap **Scan QR code** in Touch Grass! on Android. On a paired phone, **Devices → Scan QR code** opens the scanner directly. Allow camera access when prompted. Point the built-in scanner at the code on your computer. Each code works once and expires in **90 seconds**. Keep it private.
+3. In Touch Grass! on Android, tap **Scan QR code** next to **Devices**. Allow camera access when prompted. Point the built-in scanner at the code on your computer. Each code works once and expires in **90 seconds**. Keep it private.
 4. Look for **Devices linked** and tap **View timer**. On the phone, check for **Wi-Fi · Synced** under **Devices**. Set up [Phone protection](#phone-protection) to enforce your rules.
 
 Tap the **Computer** row under **Devices** to open connection instructions or disconnect. If switching from USB, keep the cable connected until pairing succeeds. The existing connection stays in place until the app verifies the new host.
@@ -37,7 +57,7 @@ Tap the **Computer** row under **Devices** to open connection instructions or di
 
 1. Start Touch Grass! on the computer and leave it running.
 2. Connect an Android 8.0 or newer device with USB debugging enabled. Authorize your computer on the phone.
-3. Download `TouchGrass-Android-debug.apk` from [0.8.3 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.3-preview). Use [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) from the folder containing the APK to install it and forward the host port.
+3. Download `TouchGrass-Android-debug.apk` from [0.9.0 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.0-preview). Use [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) from the folder containing the APK to install it and forward the host port.
 
    ```sh
    adb devices
@@ -46,7 +66,7 @@ Tap the **Computer** row under **Devices** to open connection instructions or di
    adb shell am start -n dev.tempo.app/.MainActivity
    ```
 
-4. In the desktop app, open **Devices → Connect** and start USB pairing. You can also use **Devices → Connect → Android → USB cable → Start USB pairing** in the local web panel. Within 90 seconds, tap **USB cable → Pair via USB** on the phone. If the phone is already linked, first choose **Devices → Computer → Disconnect this phone** to see the USB option.
+4. In the desktop app, open **Devices → Connect** and start USB pairing. You can also use **Devices → Connect → Android → USB cable → Start USB pairing** in the local web panel. Within 90 seconds, tap **Settings → Connect a device → USB cable → Pair via USB** on the phone. If the phone is already linked, first choose **Devices → Computer → Disconnect this phone** to see the USB option.
 5. In the phone dashboard, choose **Apps & sites** to select apps and feeds. Changes save automatically. Open **Settings → Phone protection** to enable the features you need. Each permission is optional and can be revoked at any time.
 6. With time remaining, open a full-size app set to **Daily timer**, return to the dashboard and check the usage counter.
 
@@ -56,7 +76,7 @@ USB forwarding works while connected. Repeat `adb reverse tcp:38765 tcp:38767` a
 
 For a phone away from home, [configure private HTTPS](../docs/guide.md#private-https) on your computer. To copy the key, open the [local web panel](http://127.0.0.1:38765/) on that computer and select **Devices → Connect → Manual setup · HTTPS → Copy secret key**. This option is only available in the web panel. Transfer the key privately. Anyone who has it and can reach the host can change your limits.
 
-On Android, expand **Manual setup · HTTPS** on the pairing screen. Enter the HTTPS address without a path and the key, then tap **Connect a device**. If the phone is already linked, open the pairing screen from **Devices → Computer**. The app rejects redirects and cleartext LAN endpoints.
+On Android, open **Settings → Connect a device → Manual setup · HTTPS**. Enter the HTTPS address without a path and the key, then tap **Connect a device**. If the phone is already linked, open the pairing screen from **Devices → Computer**. The app rejects redirects and cleartext LAN endpoints.
 
 ## Choose what counts
 
@@ -74,7 +94,7 @@ When either field uses **Daily timer**, choose **Shared** to use the common budg
 
 For example, set YouTube's **App** to **No limit** and **Shorts** to **Block** to keep regular videos and music unrestricted. To allow just 20 minutes of Shorts while leaving regular videos unlimited, change **Shorts** to **Daily timer**, choose **Custom** and enter 20 minutes.
 
-The green **Pause** row above **Daily limit** pauses both shared and custom timers for 5, 15 or 30 minutes across linked devices. Tap **∞** to pause until you tap **Resume limit**. This option survives midnight and app restarts. **Block** rules stay in effect. Transitions follow Android's animation settings.
+The green **Pause** row above **Daily limit** pauses both shared and custom timers for 5, 15 or 30 minutes. Tap **∞** to pause until you tap **Resume limit**. This option survives midnight and app restarts. Other devices receive changes when they sync. **Block** rules stay in effect. Transitions follow Android's animation settings.
 
 ### Other Android apps
 
@@ -86,7 +106,7 @@ You can select up to 64 additional apps across all three modes. Searching preser
 
 ### Browser rules on this phone
 
-Enable **Settings → Phone protection → App blocking**, then turn on **Apps & sites → Apply rules in browsers**. The switch is off on new installations. It uses the existing Accessibility permission and takes effect immediately on this phone. Service rules sync automatically.
+Enable **Settings → Phone protection → App blocking**, then turn on **Apps & sites → Apply rules in browsers**. The switch is off on new installations. It uses the existing Accessibility permission and takes effect immediately on this phone. Linked devices share service rules, while this switch stays local.
 
 **An amber switch with a dash** means you previously enabled just one group, either standard Chrome or the other browsers. Leave it untouched to keep your selection. Tap once to turn all browser checks off. Tap again to enable checks in all supported browsers.
 
@@ -128,11 +148,11 @@ Open **Settings → Phone protection** in Touch Grass! or tap the dashboard warn
 
 | Status | What to do |
 | --- | --- |
-| **Running** | The Android service is connected. Return to the dashboard and check host sync separately. |
+| **Running** | The Android service is connected. It can apply local rules even when the computer is offline. |
 | **Off** | The permission is disabled. Choose **Enable** for the feature you want and review the system prompt. |
 | **Stopped** | Android shows permission granted but the service is disconnected. Tap **Restore blocking**, switch the corresponding permission off and back on, then return to the dashboard. |
 
-For **App blocking**, open Android Accessibility settings and select **Touch Grass! · App limits**. If Android stops binding the notification listener while its permission is still granted, the app can also try to connect to media sessions while app blocking is running. It uses the same authorized component and stops monitoring when you revoke access or disconnect. For **Background YouTube**, select **Touch Grass!** under notification access. On Android 11 and newer, the notification shortcut opens the app-specific page where supported.
+For **App blocking**, open Android Accessibility settings and select **Touch Grass! · App limits**. If Android stops binding the notification listener while its permission is still granted, the app can also try to connect to media sessions while app blocking is running. It uses the same authorized component and stops monitoring when you revoke notification access. For **Background YouTube**, select **Touch Grass!** under notification access. On Android 11 and newer, the notification shortcut opens the app-specific page where supported.
 
 The [accessibility service](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService) checks the active package while the screen is unlocked. It can count time in a whole app, including its menus, or recognize just the Shorts or Reels viewer. Recent apps, Settings, phone and emergency handlers, launchers, keyboards, platform-signed apps and Touch Grass! are excluded. The picker lists eligible apps in your current Android profile.
 
@@ -168,7 +188,7 @@ On HyperOS, **Clear all** in Recents can stop the service while Android still sh
 1. Open Touch Grass!, then open **Recents**. Press and hold the app card and tap the **padlock** to keep it out of **Clear all** where supported.
 2. In Touch Grass!, open **Settings → Phone protection → App info**. Select **Power → No restrictions**. To undo this, choose **Battery saver** on the same screen.
 3. Optionally, in the phone's system settings, open **Apps → Permissions → Background autostart** and allow **Touch Grass!** if that option exists.
-4. If **App blocking** says **Stopped**, tap **Restore blocking**. In Android **Accessibility → Downloaded apps**, turn **Touch Grass! · App limits** off and on again. Return to the dashboard and confirm that **Phone protection** shows **Running**. If the dashboard is offline, check the host and the connection shown under **Devices → Computer**. For Wi-Fi, check the selected network or scan a new code. For USB, check port forwarding. For manual HTTPS, check the server address.
+4. If **App blocking** says **Stopped**, tap **Restore blocking**. In Android **Accessibility → Downloaded apps**, turn **Touch Grass! · App limits** off and on again. Return to the dashboard and confirm that **Phone protection** shows **Running**. An **Offline** connection status only concerns sync.
 5. Open a limited app twice, then check it again after leaving the dashboard for a few minutes.
 
 Allowing background activity can increase battery use. Available controls and labels vary across models and HyperOS versions.
@@ -177,12 +197,12 @@ On HyperOS, **Notifications** in App info controls messages the app posts. The b
 
 ## Privacy and limitations
 
-- Touch Grass! sends a random installation ID, the phone model, a shared activity flag and the IDs of active custom timers. These IDs are service names or selected Android package IDs. Foreground use and playback on the same timer count once. Different timers can run together. The host receives updates on changes and about every two seconds during use. The phone checks for changed rules about every 15 seconds while idle with the unlocked screen or an excluded YouTube player active.
-- Opening the app picker reads launchable app labels locally. Selecting an app shares its Android package ID with the host. The full installed-app list stays on the phone.
+- Without pairing, the phone manages limits and usage locally. A paired phone sends a random installation ID, model, date, activity, shared and individual usage totals for the day, and pending rule, limit or break changes. Timer IDs are service names or selected Android package IDs. Foreground use and playback on the same timer count once. Different timers can run together.
+- Opening the app picker reads launchable app labels locally. When paired, the phone shares the Android package IDs of selected apps with the host. The full installed-app list stays on the phone.
 - App blocking checks package names, window focus, [visible Android view IDs](https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo#findAccessibilityNodeInfosByViewId(java.lang.String)) and bounds. It compares navigation button descriptions in YouTube's `pivot_bar` or its nested row locally. These descriptions stay out of storage and sync requests.
 - With **Apply rules in browsers** enabled and a service rule active, the app checks the displayed address locally in authorized browsers. This can include unrelated sites. It skips focused address fields, keeps only the category for the current check and never saves or sends the address. It does not inspect browsing history, page contents, typed input or notification text.
 - App updates, alternate clients, inaccessible views, split screen and battery restrictions can prevent detection. With a viewer-only rule, an unknown viewer stays available.
-- After the first successful rules sync, an unreachable host triggers the same restrictions as an expired budget. Recover the connection and reopen the app. Disconnect the pairing in Touch Grass! to suspend enforcement or disable the services in Android Settings. A work profile or device policy can restrict either permission.
+- A work profile or device policy can restrict either Android permission. Check [Phone protection](#phone-protection) if you have time left and rules stop working.
 - Only the built-in QR scanner requests camera access. Frames are processed on the phone. The QR code contains the computer's private address, a certificate fingerprint and a one-time invitation. Android verifies the certificate before sending the invitation and receives the connection key separately. Only the result of the scan reaches the dashboard.
 - Showing a code starts an HTTPS listener on TCP port `38768` at the selected private IPv4 address (RFC 1918). It accepts only private IPv4 clients. Restrict firewall access to your trusted home network. After a successful pairing the host can restore that address on restart. Turning off Wi-Fi sync removes the host's Wi-Fi configuration and leaves its shared API key unchanged.
 - The device stores its token in app-private preferences excluded from Android backup and transfer. The bundled WebView has no network access. Native code handles the Wi-Fi invitation, the fixed local USB pairing endpoint and requests to the configured host.
@@ -195,7 +215,7 @@ Install JDK 17, Gradle 8.9, Android SDK Platform 35 and Build Tools 35.0.0. Set 
 gradle -p android testDebugUnitTest lintDebug assembleDebug
 ```
 
-The APK is at `android/build/outputs/apk/debug/android-debug.apk`. Rebuild after changing files under `ui/`. Use the same signing key for upgrades. Debug APKs signed on different machines may require uninstalling the previous build and pairing again.
+The APK is at `android/build/outputs/apk/debug/android-debug.apk`. Rebuild after changing files under `ui/`. Use the same signing key for upgrades. Uninstalling to switch keys erases local usage, unsynced changes and pairing.
 
 The JVM tests exercise origin validation, bridge permissions, app rules, window and viewer checks and heartbeat timing. For a device check, use a short daily limit and try each permission separately.
 
@@ -206,4 +226,6 @@ The JVM tests exercise origin validation, bridge permissions, app rules, window 
 5. Under Instagram, set **App** to **No limit** and **Reels** to **Block**. Scroll a video into the home feed slowly. Check the top edge and author header, then scroll past it. Verify the toolbar, Stories and adjacent tabs remain usable. Try the full-screen viewer separately.
 6. Leave browsers unchecked under **Other Android apps**. Under YouTube, set **App** to **No limit** and **Shorts** to **Block**. Enable **Apply rules in browsers** and open a Shorts link with the path visible. Check that the app tries Back and that ordinary watch pages stay available. Repeat in a second supported browser, then disable browser checks and try again.
 7. Select two additional apps, one on **Shared** and one on **Block**. Take a break and check that only the second app stays blocked. Uncheck it and verify it opens.
-8. Give an app a one-minute **Custom** timer. Wait a moment for the new value to sync. Use it alone and check that the shared balance stays unchanged. Confirm that reaching the custom limit blocks only that app and a break temporarily lifts the limit.
+8. Give an app a one-minute **Custom** timer. Use it alone and check that the shared balance stays unchanged. Confirm that reaching the custom limit blocks only that app and a break temporarily lifts the limit.
+9. On a fresh installation, skip pairing. Confirm the one-hour timer appears. Change the limit, use a selected app briefly and reopen Touch Grass! to check that the setting and remaining time persist.
+10. On a linked phone, let sync finish and quit the desktop app. Use a selected app for 20 seconds, start a five-minute break, then open the desktop app again. Verify both devices agree on the new balance and the remaining break. Reconnect once more without using a selected app to check that the usage stays unchanged.

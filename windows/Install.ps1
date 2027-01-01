@@ -38,7 +38,7 @@ function Set-TouchGrassShortcut([string]$Path, [string]$Arguments) {
 }
 
 # The app and its icon are self-contained. No browser extension is installed.
-$version = '0.8.2'
+$version = '0.9.0'
 $payload = @{}
 foreach ($file in @($exeName, 'Uninstall.ps1', 'TouchGrass.ico')) {
     $payload[$file] = [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot $file))

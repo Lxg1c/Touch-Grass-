@@ -66,7 +66,7 @@ final class AppPicker {
     // Resolve only apps already selected for an individual timer on this phone.
     @SuppressWarnings("deprecation")
     static String selectedLabel(Context context, Pairing pairing, String id) {
-        if (!AppRules.selectable(id) || pairing.current() == null) return "";
+        if (!AppRules.selectable(id)) return "";
         try {
             JSONObject rules = new JSONObject(pairing.prefs.getString(Pairing.RULES, ""));
             if (!contains(rules.optJSONArray("apps"), id)
@@ -85,7 +85,6 @@ final class AppPicker {
         if (!AppRules.selectable(id)) return "";
         Bitmap bitmap = null;
         try {
-            if (pairing.current() == null) return "";
             String cached = pairing.prefs.getString(Pairing.RULES, "");
             JSONObject rules = new JSONObject(cached);
             JSONArray timed = rules.getJSONArray("apps");

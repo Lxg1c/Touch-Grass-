@@ -99,6 +99,8 @@ const labels = {
   closePicker:["Close","Закрыть","Cerrar","Schließen"],
   basis:["The timer resets at midnight on your computer. Each active device spends time. Changing the limit keeps today’s usage.","В полночь по времени компьютера отсчёт начнётся заново. Время списывается за каждое активное устройство. При смене лимита расход за день сохраняется.","El tiempo se reinicia a medianoche en el ordenador. Cada dispositivo activo consume tiempo. Cambiar el límite conserva el uso de hoy.","Der Timer startet um Mitternacht am Computer neu. Jedes aktive Gerät verbraucht Zeit. Änderungen behalten den heutigen Verbrauch bei."],
   privacy:["Your computer stores device names, time used and selected app IDs. Your browsing history and messages stay private.","На компьютере хранятся имена устройств, расход времени и выбранные приложения. История просмотров и сообщения не передаются.","El ordenador guarda nombres, tiempo e identificadores de las apps elegidas. No recibe tu historial ni mensajes.","Der Computer speichert Gerätenamen, Nutzungszeit und gewählte App-IDs. Verlauf und Nachrichten bleiben privat."],
+  phoneBasis:["Usage resets at midnight on this phone. Each active device spends time. Changing the limit keeps today’s usage.","Отсчёт начинается заново в полночь по времени телефона. Время списывается за каждое активное устройство. При смене лимита расход за день сохраняется.","El tiempo se reinicia a medianoche según la hora del móvil. Cada dispositivo activo consume tiempo. Cambiar el límite conserva el uso de hoy.","Der Timer startet um Mitternacht nach der Uhrzeit des Handys neu. Jedes aktive Gerät verbraucht Zeit. Änderungen behalten den heutigen Verbrauch bei."],
+  phonePrivacy:["Your phone saves your limits and usage. Sync shares device names, usage and selected app IDs with the computer. Your browsing history and messages stay private.","Телефон хранит лимиты и расход времени. При синхронизации компьютер получает имена устройств, расход времени и идентификаторы выбранных приложений. История просмотров и сообщения не передаются.","El móvil guarda los límites y el uso. Al sincronizar, comparte con el ordenador los nombres de dispositivos, el uso y los identificadores de las apps elegidas. El historial y los mensajes siguen siendo privados.","Dein Handy speichert Limits und Nutzungszeit. Beim Abgleich erhält der Computer Gerätenamen, Nutzungszeit und ausgewählte App-IDs. Verlauf und Nachrichten bleiben privat."],
   browser:["This browser","Этот браузер","Este navegador","Dieser Browser"],
   computerSites:["Websites on this computer","Сайты на компьютере","Sitios de este ordenador","Websites auf diesem Computer"],
   browserPairing:["For a shared timer, open the extension in your browser and choose the option to link this computer. You can also open 127.0.0.1:38765 in that browser and select This browser → Link this browser.","Для общего таймера откройте расширение в нужном браузере и выберите подключение к компьютеру. Или откройте в том же браузере 127.0.0.1:38765 и нажмите «Этот браузер» → «Подключить браузер».","Para compartir el tiempo, abre la extensión en tu navegador y elige conectar el ordenador. También puedes abrir 127.0.0.1:38765 en ese navegador y elegir Este navegador → Vincular navegador.","Öffne die Erweiterung im gewünschten Browser und verbinde sie mit dem Computer. Oder öffne dort 127.0.0.1:38765 und wähle Dieser Browser → Browser verbinden."],
@@ -113,7 +115,7 @@ const labels = {
   remote:["Use a private HTTPS address for port 38766 and this secret key. Anyone with the key can change your limit.","Используйте личный HTTPS-адрес для порта 38766 и секретный ключ. Владелец ключа сможет менять лимит.","Usa una dirección privada HTTPS del puerto 38766 y esta clave. Quien tenga la clave puede cambiar el límite.","Nutze eine private HTTPS-Adresse für Port 38766 und diesen Schlüssel. Wer ihn besitzt, kann dein Limit ändern."],
   copy:["Copy secret key","Скопировать секретный ключ","Copiar clave secreta","Schlüssel kopieren"],
   copied:["Key copied","Ключ скопирован","Clave copiada","Schlüssel kopiert"],
-  cable:["Connect to your computer and start USB pairing there. Keep the cable connected.","Подключите кабель и начните подключение по USB на компьютере. Кабель должен оставаться подключённым.","Conecta el cable e inicia el enlace USB en el ordenador. Mantén el cable conectado.","Schließe dein Handy an und starte die USB-Kopplung am Computer. Lass das Kabel angeschlossen."],
+  cable:["Connect the cable and start USB pairing on the computer. USB sync only runs while the cable is connected.","Подключите кабель и начните подключение по USB на компьютере. Синхронизация по USB работает, пока подключён кабель.","Conecta el cable e inicia el enlace USB en el ordenador. La sincronización por USB solo funciona con el cable conectado.","Schließe das Kabel an und starte die USB-Kopplung am Computer. Der USB-Abgleich funktioniert nur mit angeschlossenem Kabel."],
   usb:["Pair via USB","Подключить по USB","Vincular por USB","Per USB koppeln"],
   disconnect:["Disconnect this phone","Отключить телефон","Desconectar este móvil","Handy trennen"],
   origin:["Host address","Адрес сервера","Dirección del servidor","Serveradresse"],
@@ -130,6 +132,7 @@ const labels = {
   pairError:["Start pairing on the computer and check the cable.","Начните подключение на компьютере и проверьте кабель.","Inicia el enlace en el ordenador y comprueba el cable.","Starte die Kopplung am Computer und prüfe das Kabel."],
   noAuth:["Check the secret key.","Проверьте секретный ключ.","Comprueba la clave secreta.","Prüfe den Schlüssel."],
   error:["Cannot reach the host. Check your connection.","Нет связи с компьютером. Проверьте подключение.","No se puede conectar al ordenador.","Keine Verbindung zum Computer."],
+  localError:["Could not read the timer on this phone.","Не удалось загрузить таймер на телефоне.","No se pudo leer el temporizador del móvil.","Der Timer auf diesem Handy konnte nicht geladen werden."],
   min:["min","мин","min","Min."],
   hour:["h","ч","h","Std."],
   second:["s","с","s","Sek."],
@@ -173,6 +176,10 @@ const t = name => labels[name][locales.indexOf(language)];
 function applyLanguage() {
   document.documentElement.lang = language;
   if(desktopWindow)document.querySelectorAll('[data-t="browser"]').forEach(el=>el.dataset.t='computerSites');
+  if(android){
+    $('limitBasis').dataset.t='phoneBasis';
+    $('privacy').dataset.t='phonePrivacy';
+  }
   document.querySelectorAll('[data-t]').forEach(node => node.textContent = t(node.dataset.t));
   document.querySelectorAll('[data-label]').forEach(node => {
     node.title = t(node.dataset.label);
@@ -261,6 +268,9 @@ for(let i=0; i<60; i++) {
 let key, state, timer, lastError, lastFetch=0, seq=0, latest=0, page='';
 const pending = new Map();
 const phone = () => android && JSON.parse(android.status());
+// A local snapshot always succeeds even if no computer has ever been linked.
+const synced = (info,s) => !!info?.connected && !!s && !s.local_only && info.online!==false && !info.updateHost;
+const needsPairing = info => info && !info.standalone && !info.connected;
 function toast(message) {
   clearTimeout(timer);
   const note=$('toast');
@@ -340,7 +350,7 @@ function setMode(always) {
 let drawerScroll=0, rulesRequest=0;
 function show(next='', tab='phone') {
   const info = phone();
-  if (info && !info.connected && next==='') next='pairing';
+  if (needsPairing(info) && next==='') next='pairing';
   const previous=page, drawer=$('rulesDrawer'), panel=$('panel');
   const wasOpen=page==='rules', expanded=next==='rules';
   if(wasOpen && !expanded)flushRules();
@@ -375,14 +385,14 @@ function show(next='', tab='phone') {
   $('panelTitle').textContent = next ? t({prefs:'settings',limits:'daily',pairing:'connect',rules:'manage',protection:'setupAndroid'}[next]) : '';
   $('settings').hidden = next==='prefs';
   $('setupAndroid').hidden = !info;
-  $('close').hidden = !!info && !info.connected && next==='pairing';
+  $('close').hidden = needsPairing(info) && next==='pairing';
   if (next==='limits') {
     $('minutes').value = Math.max(1,Math.ceil(state.limit_seconds/60));
     setMode(!!state.rules?.always);
   }
   if (next==='rules') displayBrowserGuard(info);
   if(info) {
-    if(!info.connected) status('', t('unpaired'));
+    if(needsPairing(info)) status('', t('unpaired'));
     protection(info);
   } else displayBrowser();
   if(next==='pairing')pairUI.open(info,tab);
@@ -401,7 +411,7 @@ $('study').onclick=e=>{
 window.tempoBack=()=>{
   if ($('rulePicker').open) { $('rulePicker').close(); return true; }
   if (!page && insightOpen) { toggleInsight(); return true; }
-  if (!page || (page==='pairing' && !phone()?.connected)) return false;
+  if (!page || (page==='pairing' && needsPairing(phone()))) return false;
   show();
   return true;
 };
@@ -417,8 +427,9 @@ function duration(s) {
   if(s<60 || (s<3600 && s%60)) out.push((s%60)+' '+t('second'));
   return out.join(' ');
 }
-function renderDevices(s, info) {
-  const cards = s.devices.slice().sort((a,b)=>b.used_seconds-a.used_seconds || b.last_seen-a.last_seen);
+function renderDevices(s, info, online) {
+  const cards = s.devices.filter(d=>!info || info.connected || d.device_id===info.deviceId)
+    .sort((a,b)=>b.used_seconds-a.used_seconds || b.last_seen-a.last_seen);
   if (info && !cards.some(d=>d.device_id===info.deviceId)) {
     cards.push({device_id:info.deviceId, name:'Android', used_seconds:0, last_seen:s.now});
   }
@@ -426,11 +437,13 @@ function renderDevices(s, info) {
   $('devices').replaceChildren(...cards.map(d=>{
     const row=document.createElement('div');
     const mobile=/android|phone/i.test(d.name);
-    row.className='device row'+(d.active?' playing':'');
+    const stale=info && !online && d.device_id!==info.deviceId;
+    const active=d.active && !stale;
+    row.className='device row'+(active?' playing':'');
     row.innerHTML='<span class="square"><svg><use href="#'+(mobile?'phone':'computer')+'"/></svg></span>'+
       '<span class="grow"><b></b><small><i></i><span></span></small></span><span></span>';
     row.querySelector('b').textContent=info && d.device_id===info.deviceId ? t('thisPhone') : d.name;
-    const desc=d.active ? t('playing') : (s.now-d.last_seen<30 ? t('idle') :
+    const desc=active ? t('playing') : (!stale && s.now-d.last_seen<30 ? t('idle') :
       t('seen')+' '+new Date(d.last_seen*1000).toLocaleString(language,{day:'numeric', month:'short',hour:'2-digit',minute:'2-digit'}));
     row.querySelector('small span').textContent=desc;
     row.lastElementChild.textContent=duration(d.used_seconds);
@@ -449,7 +462,9 @@ function render(s) {
   const infinite=indefinite || (always && !pause);
   const mode=pause?'paused':s.blocked?'blocked':'online';
   const separate=Object.keys(s.app_timers||{}).length || Object.keys(desktopConfig?.app_limits||{}).length;
-  status(mode, t(mode==='online'?'synced':always && !pause?'alwaysState':s.blocked && separate && !pause?'sharedDone':mode));
+  const online=!info || synced(info,s);
+  if(mode==='online' && !online)status('local',t(info.connected?'standalone':'onPhone'));
+  else status(mode,t(mode==='online'?'synced':always && !pause?'alwaysState':s.blocked && separate && !pause?'sharedDone':mode));
   $('date').textContent = new Date(s.day+'T12:00:00').toLocaleDateString(language,{weekday:'short',month:'short',day:'numeric'});
   $('home').className=mode;
   $('remainingLabel').textContent=t(indefinite?'paused':pause?'pauseLeft':always?'always':s.blocked || separate?'timeShared':'remaining');
@@ -478,8 +493,8 @@ function render(s) {
   renderTimers(s);
   if(page==='rules') renderRuleHints();
   $('edit').disabled=$('editDial').disabled=false;
-  renderDevices(s,info);
-  if(info)pairUI.connection(info,true);
+  renderDevices(s,info,online);
+  if(info)pairUI.connection(info,online);
 }
 window.tempoReply=(id,code,data)=>{
   const reply=pending.get(id);
@@ -512,7 +527,7 @@ async function request(path,body) {
   return data;
 }
 async function refresh(path='state',body) {
-  if(android && !phone().connected) return false;
+  if(needsPairing(phone()))return false;
   const id=++latest;
   try {
     const data=await request(path,body);
@@ -523,9 +538,12 @@ async function refresh(path='state',body) {
     return true;
   } catch(e) {
     if(id===latest) {
-      status('',t('offline'));
-      if(android)pairUI.connection(phone(),false);
-      const label=e.message==='noAuth'?'noAuth':'error';
+      const info=phone();
+      const label=info?.standalone?(body?'notSaved':'localError'):e.message==='noAuth'?'noAuth':'error';
+      if(!info?.standalone){
+        status('',t('offline'));
+        if(info)pairUI.connection(info,false);
+      }
       if(lastError!==label || body) toast(t(label));
       lastError=label;
     }
@@ -1215,9 +1233,12 @@ async function save(origin,token) {
   const err=android.setup(origin,token);
   if(err) return toast(t('badPair'));
   $('token').value='';
+  clearConnection();
   show();
   if(await refresh()) {
-    if(!phone().guardRunning) show('protection');
+    const info=phone();
+    if(!info.guardRunning) show('protection');
+    else if(!synced(info,state))toast(t(info.updateHost?'updateHost':'offlineLimits'));
     else toast(t('paired'));
   } else show('pairing');
 }
@@ -1241,7 +1262,8 @@ function clearConnection(){
 $('disconnect').onclick=()=>{
   android.disconnect();
   clearConnection();
-  show('pairing');
+  show();
+  poll();
 };
 const pairUI=initPairing();
 window.addEventListener('focus',poll);

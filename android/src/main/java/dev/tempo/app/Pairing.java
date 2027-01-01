@@ -12,6 +12,8 @@ final class Pairing {
     private static final String PIN = "wifiPin";
     static final String ORIGIN = "origin";
     static final String RULES = "rules";
+    static final String BINDING = "binding";
+    static final String LEDGER = "ledger";
     static final String CHROME_GUARD = "chromeGuard";
     static final String OTHER_BROWSERS_GUARD = "otherBrowsersGuard";
     final SharedPreferences prefs;
@@ -49,11 +51,11 @@ final class Pairing {
     void save(Endpoint endpoint) {
         if (!endpoint.sameAs(current())) {
             prefs.edit().putString(ORIGIN, endpoint.origin).putString(TOKEN, endpoint.token)
-                    .putString(PIN, endpoint.pin).remove(RULES).apply();
+                    .putString(PIN, endpoint.pin).putString(BINDING, UUID.randomUUID().toString()).apply();
         }
     }
 
     void forget() {
-        prefs.edit().remove(ORIGIN).remove(TOKEN).remove(PIN).remove(RULES).apply();
+        prefs.edit().remove(ORIGIN).remove(TOKEN).remove(PIN).remove(BINDING).apply();
     }
 }

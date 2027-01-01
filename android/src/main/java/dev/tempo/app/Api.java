@@ -1,8 +1,5 @@
 package dev.tempo.app;
 
-import android.os.Build;
-
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -94,19 +91,6 @@ final class Api {
             return Result.error(0, "Cannot reach the host. Check the connection.");
         } finally {
             if (conn != null) conn.disconnect();
-        }
-    }
-
-    static Result pulse(Endpoint endpoint, String deviceId, AppRules.Usage usage) {
-        try {
-            JSONObject body = new JSONObject()
-                    .put("device_id", deviceId)
-                    .put("name", "Android · " + Build.MODEL)
-                    .put("active", usage.shared());
-            if (!usage.apps().isEmpty()) body.put("active_apps", new JSONArray(usage.apps()));
-            return request(endpoint, "POST", "/api/pulse", body.toString());
-        } catch (JSONException invalidDevice) {
-            return Result.error(0, "Cannot describe this device.");
         }
     }
 }

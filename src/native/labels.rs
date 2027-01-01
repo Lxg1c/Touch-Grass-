@@ -38,10 +38,10 @@ pub(super) fn get(lang: usize, key: &str) -> &'static str {
             "Anderes Netz wählen",
         ],
         "localOnly" => [
-            "Showing a code enables local sync. Keep this computer awake while you use the timer.",
-            "Показ кода включит синхронизацию в локальной сети. Для работы таймера оставьте компьютер включённым.",
-            "Mostrar el código activa la sincronización local. Mantén el ordenador encendido y sin suspensión.",
-            "Die Codeanzeige aktiviert den lokalen Abgleich. Der Computer muss wach bleiben.",
+            "Showing a code enables local sync. The phone keeps time when this computer sleeps.",
+            "Показ кода включит синхронизацию в локальной сети. Телефон считает время и без связи с ПК.",
+            "Mostrar el código activa la sincronización local. El móvil sigue contando sin conexión.",
+            "Der Code aktiviert den lokalen Abgleich. Das Handy zählt auch offline weiter.",
         ],
         "showQR" => [
             "Show QR code",

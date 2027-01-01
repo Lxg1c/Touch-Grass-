@@ -8,7 +8,6 @@ import android.content.pm.PackageManager;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
-import android.os.SystemClock;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
@@ -116,13 +115,12 @@ public final class ScanActivity extends Activity {
         findViewById(R.id.connect_progress).setVisibility(View.VISIBLE);
         ((TextView) findViewById(R.id.scan_help)).setText(R.string.scan_connecting);
         worker.execute(() -> {
-            long started = SystemClock.elapsedRealtimeNanos();
             WifiPairing result = WifiPairing.connect(qr, Api::exchange);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (result.endpoint != null) {
                     new Pairing(this).save(result.endpoint);
-                    UsageMonitor.get(this).receive(result.endpoint, result.state, started);
+                    UsageMonitor.get(this).refreshPairing();
                 }
                 done(result.status);
             });

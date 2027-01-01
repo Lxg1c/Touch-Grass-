@@ -2,6 +2,9 @@ use chrono::{DateTime, Local, Timelike};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+mod sync;
+pub use sync::{SyncRequest, SyncSnapshot};
+
 // A pulse every 2s renews this lease. A killed client costs at most 5s more.
 const LEASE_MS: i64 = 5_000;
 const DESKTOP_PREFIX: &str = "desktop:";
@@ -64,18 +67,24 @@ impl Rules {
                 .app_limits
                 .iter()
                 .all(|(key, limit)| (60..=86_400).contains(limit) && self.can_time(key))
-            && self.apps.iter().chain(&self.blocked_apps).all(|package| {
-                package.len() <= 200
-                    && package.contains('.')
-                    && package != "dev.tempo.app"
-                    && package.split('.').all(|segment| {
-                        !segment.is_empty()
-                            && segment
-                                .bytes()
-                                .all(|c| c.is_ascii_alphanumeric() || c == b'_')
-                    })
-            })
+            && self
+                .apps
+                .iter()
+                .chain(&self.blocked_apps)
+                .all(|id| valid_package(id))
     }
+}
+
+fn valid_package(package: &str) -> bool {
+    package.len() <= 200
+        && package.contains('.')
+        && package != "dev.tempo.app"
+        && package.split('.').all(|segment| {
+            !segment.is_empty()
+                && segment
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || c == b'_')
+        })
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -83,6 +92,11 @@ pub struct Device {
     pub name: String,
     used_ms: i64,
     seen_ms: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sync: Option<sync::Cursor>,
+    // Both protocols display an activity lease. Only legacy pulses bill it.
+    #[serde(skip)]
+    metered_by_client: bool,
     #[serde(skip)]
     playing: bool,
     #[serde(skip)]
@@ -122,6 +136,26 @@ pub struct Pulse {
     pub active: bool,
     #[serde(default)]
     pub active_apps: Vec<String>,
+}
+
+impl Pulse {
+    pub fn valid_client(&self) -> bool {
+        !self.device_id.is_empty()
+            && self.device_id != "desktop-local"
+            && self.device_id.len() <= 96
+            && self
+                .device_id
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+            && !self.name.trim().is_empty()
+            && self.name.len() <= 128
+            && !self.name.chars().any(|c| c.is_control())
+            && self.active_apps.len() <= 67
+            && self
+                .active_apps
+                .iter()
+                .all(|key| key.len() <= 200 && !key.contains(':'))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -215,6 +249,9 @@ impl Budget {
             self.app_used_ms.clear();
             self.devices.retain(|_, d| {
                 d.used_ms = 0;
+                if let Some(cursor) = &mut d.sync {
+                    cursor.reset_usage();
+                }
                 d.seen_ms > ms - 30 * 86_400_000
             });
         }
@@ -236,7 +273,11 @@ impl Budget {
                 continue;
             }
             let end = d.seen_ms + LEASE_MS;
-            let elapsed = (ms.min(end) - start).max(0);
+            let elapsed = if d.metered_by_client {
+                0
+            } else {
+                (ms.min(end) - start).max(0)
+            };
             // A rule can be removed between heartbeats. Drop that lease, but
             // never discard previous usage or reduce it when lowering a limit.
             d.active_apps.retain(|key| {
@@ -289,6 +330,7 @@ impl Budget {
         input.active_apps.sort_unstable();
         input.active_apps.dedup();
         let device = self.devices.entry(input.device_id).or_default();
+        device.metered_by_client = false;
         device.playing = input.active;
         device.active_apps = input.active_apps;
         device.name = input.name;

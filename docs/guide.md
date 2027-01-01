@@ -4,16 +4,17 @@
 
 [Downloads](#what-to-install) · [Quick start](#quick-start) · [Wireless setup](#connect-without-a-cable) · [Rules](#choose-what-counts) · [Check sync](#check-the-shared-limit) · [Privacy](#counting-and-privacy) · [Build from source](#build-from-source)
 
-Touch Grass! 0.8.2 for Windows and macOS limits websites and installed programs on its own. The desktop interface runs entirely in Rust, using Win32 and GDI+ on Windows and AppKit on macOS. It needs no WebView or browser. The browser extension can also run independently, with an offline timer for one profile. Pair Android or link an extension to share the desktop timer.
+Touch Grass! works independently on Android, Windows and macOS. The desktop interface runs entirely in Rust, using Win32 and GDI+ on Windows and AppKit on macOS. It needs no WebView or browser. The browser extension can also run independently, with an offline timer for one profile. Pair Android or link an extension to share the desktop timer.
 
 | What you want | What to use |
 |---|---|
+| App limits on a phone without a computer | [Android app on its own](#android-offline) |
 | Websites and installed apps | Open **Websites on this computer** and **Apps & sites** in the desktop app. |
 | Websites in one supported browser profile | [Standalone extension](../extension/README.md) |
 | One timer for websites, apps and Android | Desktop app with website limits enabled + paired Android phone |
 | Hide recognized Shorts and Reels in the page layout and limit embedded players | Extension in each supported browser profile. Link it to share the desktop timer. |
 
-With the default one-hour shared limit, spending 20 minutes on your phone leaves 40 minutes for all linked devices. You can keep regular YouTube videos on that timer, block Shorts even during breaks and leave the rest of Instagram available while blocking Reels.
+With the default one-hour shared limit, spending 20 minutes on your phone leaves 40 minutes for all linked devices after sync. You can keep regular YouTube videos on that timer, block Shorts even during breaks and leave the rest of Instagram available while blocking Reels.
 
 > **Upgrading from Android 0.5.0?** If a floating YouTube video keeps sending you Home, dismiss the picture-in-picture player and [follow the recovery steps](../android/README.md#upgrade-from-050).
 
@@ -26,7 +27,7 @@ These screenshots show the local web panel with sample data. The [native Windows
 
 ## What to install
 
-| Where | Download from [0.8.3 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.8.3-preview) | Purpose |
+| Where | Download from [0.9.0 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.0-preview) | Purpose |
 | --- | --- | --- |
 | One Windows PC | `TouchGrass-Windows-Setup.zip` | Installs the app and a Start menu shortcut for your Windows account |
 | Portable Windows option | `TouchGrass-Windows-x64.exe` | Runs the app directly, including website controls. |
@@ -35,13 +36,27 @@ These screenshots show the local web panel with sample data. The [native Windows
 | Firefox preview | `TouchGrass-Firefox.zip` | Unsigned developer package for Firefox 140+. [Desktop and Android testing instructions](../extension/README.md#firefox-desktop-and-android-preview). |
 | Android 8 or newer | `TouchGrass-Android-debug.apk` | App limits, optional browser checks and YouTube media controls |
 
-**Upgrading from 0.7.0 or 0.8.1?** Update the desktop host first, then Android and the extension. Older clients enforce timed rules but cannot display or end a manual break directly.
+**Updating a linked phone?** Install version 0.9.0 or later on the computer first, then update Android. Older Android builds saved app rules only. Until the first successful sync after upgrading, the phone starts with a one-hour shared allowance. Open Touch Grass! and check for **Synced** under **Devices** before leaving home. This release includes the existing 0.8.2 extension.
 
-**Use one host per shared budget.** Keep it running and awake. Independent desktop hosts and standalone extensions have separate timers. At home, [scan a QR code on Android](#connect-without-a-cable) or [connect over USB](#3-add-android-by-usb). For a phone away from home or a second computer’s browser, use [private HTTPS](#private-https).
+**Use one host per shared budget.** Keep it running and awake for live sync. Independent desktop hosts and standalone extensions have separate timers. At home, [scan a QR code on Android](#connect-without-a-cable) or [connect over USB](#3-add-android-by-usb). For live sync away from home or a second computer’s browser, use [private HTTPS](#private-https).
 
-The desktop builds lack publisher signatures and the Mac archives are not notarized. The Android APK uses a temporary debug certificate. A different build may require uninstalling the previous APK first, which removes its saved connection. Verify downloads against `SHA256SUMS.txt` from the same release.
+The desktop builds lack publisher signatures and the Mac archives are not notarized. The Android APK uses a temporary debug certificate. If the certificate differs, Android can refuse an in-place update. Uninstalling erases the phone’s local timer, unsynced changes and saved connection. Verify downloads against `SHA256SUMS.txt` from the same release.
 
 ## Quick start
+
+<a id="android-offline"></a>
+
+### Android without a computer
+
+1. Install `TouchGrass-Android-debug.apk` and open Touch Grass! No account or pairing is required. YouTube, Instagram and TikTok share one hour per day by default.
+2. Tap the dial to change the daily limit. Under **Apps & sites**, choose which apps to time or block. Enable [Phone protection](#phone-protection) for the features you want.
+3. Use your phone offline or [link a computer](#connect-without-a-cable) later. On first sync, the phone adopts the computer’s settings and adds today’s phone usage to the shared totals.
+
+**If the computer goes offline**, the phone continues from the last synced balances. You can still edit rules, use custom timers and pause or resume a limit. The phone saves changes locally and syncs automatically when the computer is reachable again. Choosing **Disconnect this phone** explicitly ends sync and keeps the local settings and balances.
+
+If you edit **Apps & sites** on both devices while offline, the phone’s pending rule list can replace changes made on the computer. To avoid conflicts, edit app rules on one device until the next sync.
+
+**Example.** You have 40 minutes left when you leave home. You spend 15 minutes on your phone and someone uses 10 minutes on the computer. Your phone shows 25 minutes until it reconnects, then both devices show 15 minutes. Retrying sync does not charge those minutes again. While disconnected, devices can collectively exceed the limit. Each device resets at its own local midnight. Keep both clocks and time zones aligned so today’s usage belongs to the same day.
 
 ### 1. Start the host
 
@@ -81,7 +96,7 @@ The extension counts focused browsing within selected sites and sections and det
 
 1. Install `TouchGrass-Android-debug.apk` on your phone. Connect the phone to your home Wi-Fi. The computer can use Wi-Fi or Ethernet on the same network. Keep it awake with Touch Grass! running.
 2. In the desktop app, open **Devices → Connect**. Touch Grass! selects the network automatically. If you have several connections, choose the address on your phone’s home network. Select **Show QR code** to enable local sync. In the web panel, these controls are on the **Android** tab.
-3. On first launch, tap **Scan QR code** in Touch Grass! on Android. If the phone is already linked, tap **Devices → Scan QR code** on the main screen to open the scanner directly. Allow camera access when prompted and point the built-in scanner at your computer’s screen.
+3. In Touch Grass! on Android, tap **Scan QR code** next to **Devices**. Allow camera access when prompted and point the built-in scanner at your computer’s screen.
 4. Look for **Devices linked** and tap **View timer**. The phone shows **Wi-Fi · Synced** when connected. [Enable phone protection](#phone-protection) to apply your rules.
 
 **The code works once and expires in 90 seconds.** Keep it private. To connect another phone, show a fresh code. Cancel pairing or close the desktop window to invalidate its unused code. When switching from USB, keep the cable connected until the new pairing succeeds.
@@ -105,16 +120,16 @@ adb reverse tcp:38765 tcp:38767
 ```
 
 1. In the desktop app, open **Devices → Connect** and start USB pairing. You can also use **Devices → Connect → Android → USB cable → Start USB pairing** in the [local web panel](http://127.0.0.1:38765/).
-2. Within 90 seconds, open **USB cable → Pair via USB** on your phone. The first successful connection closes pairing. If the phone already has a saved connection, select **Disconnect this phone** to see the USB option.
+2. Within 90 seconds, open **Settings → Connect a device → USB cable → Pair via USB** on your phone. The first successful connection closes pairing. If the phone already has a saved connection, select **Disconnect this phone** to see the USB option.
 
-Leave the cable connected for USB sync. Repeat the reverse command after reconnecting. To remove the forwarding rule run `adb reverse --remove tcp:38765`. Disconnect in the app before unplugging if you want to stop enforcing the limit. See [Android setup](../android/README.md).
+Unplugging the cable pauses USB sync. The phone continues enforcing limits locally. Repeat the reverse command after reconnecting. To remove the forwarding rule run `adb reverse --remove tcp:38765`. To stop phone protection, turn off the corresponding Android services. See [Android setup](../android/README.md).
 
 ### Phone protection
 
 1. In the phone dashboard, open **Settings → Phone protection**. Each service shows **Running**, **Off** or **Stopped**. Follow the instructions shown for the features you need. You can enable either service independently.
 2. For app and short-video rules, enable **Touch Grass! · App limits** in Android Accessibility settings. This permission lets the service inspect windows, display overlays and navigate. It checks app and view identifiers, screen bounds and, for the Shorts button, accessibility labels in YouTube's navigation bar. These checks run locally. [Read about privacy and detection limits](../android/README.md#privacy-and-limitations).
 3. For background YouTube playback, grant **Notification access** to **Touch Grass!**. Android requires it to observe and pause other apps' [media sessions](https://developer.android.com/reference/android/media/session/MediaSessionManager). The app ignores notification contents. See [permission troubleshooting](../android/README.md#permission-troubleshooting) if a switch is unavailable.
-4. Under YouTube, set **App** to **Daily timer** and choose **Shared**. Play a regular video with time remaining and check **Devices** on the host. With both services enabled, the phone still counts as a single device.
+4. Under YouTube, set **App** to **Daily timer** and choose **Shared**. Play a regular video with time remaining and check the phone’s timer. With both services enabled, the phone still counts as a single device.
 
 **On Xiaomi / HyperOS** — Clearing Recents can stop app limits while Accessibility still looks enabled. Lock Touch Grass! in Recents using the padlock and review the [HyperOS instructions](../android/README.md#xiaomi-and-hyperos) if checks stop.
 
@@ -139,14 +154,14 @@ tailscale serve --bg http://127.0.0.1:38766
 
 Use the resulting HTTPS origin with no path. Restrict access to your own devices. The secret key is available only in the [local web panel](http://127.0.0.1:38765/) on the host computer. Open it in your browser and choose **Devices → Connect → Manual setup · HTTPS → Copy secret key**. Transfer the key privately.
 
-- **Android** — Open **Manual setup · HTTPS** on the pairing screen, enter the address and key, then tap **Connect a device**. On a linked phone, open **Devices → Computer** to reach the same screen.
+- **Android** — Open **Settings → Connect a device → Manual setup · HTTPS**, enter the address and key, then tap **Connect a device**. On a linked phone, open **Devices → Computer** to reach the same screen.
 - **Another computer** — Open the extension, choose **Sync with other devices**, enter the address and key and select **Connect**. Check for **Linked**.
 
 **Protect the key.** Anyone with it and access to the API can see device usage, change the budget and pause enforcement. Only open the local web panel on a trusted computer. To rotate the key, stop Touch Grass!, rename `key.json` in the data directory, restart and reconnect every device.
 
 ## Choose what counts
 
-Tap the main timer on Android or click it on the computer to open **Daily limit**. Choose **Daily timer** for 1–1,440 minutes per day or **∞ Always block** to block everything assigned to the shared timer immediately, including after midnight. Select **Save limit**. Changing settings keeps today's usage. The counters reset at midnight in the host's local time zone.
+Tap the main timer on Android or click it on the computer to open **Daily limit**. Choose **Daily timer** for 1–1,440 minutes per day or **∞ Always block** to block everything assigned to the shared timer immediately, including after midnight. Select **Save limit**. Changing settings keeps today's usage. Counters reset at local midnight.
 
 **Pause** is the green row above **Daily limit**. Tap **5 min**, **15 min** or **30 min** to pause both shared and custom timers across linked devices. For a break without a deadline, tap **∞** in that row. The dial turns amber and shows ∞ until you select **Resume limit** on a linked device. The break survives a restart and midnight. The daily allowance still resets at midnight. Permanent blocks for individual apps, Shorts and Reels stay in effect.
 
@@ -160,7 +175,7 @@ Expand **Apps & sites** on your phone or computer. The circular icons show activ
 
 When either field uses **Daily timer**, choose a timer below it. **Shared** draws from the common daily budget. **Custom** gives this service its own 1–1,440 minutes a day across linked devices. It leaves the shared balance unchanged and works independently of **∞ Always block**.
 
-**App and website rules save automatically.** Mode changes apply immediately. Custom minutes apply half a second after you stop typing or when you leave the field. If you see **Changes not saved**, check the connection and select **Retry**. For the shared daily limit, select **Save limit**.
+**App and website rules save automatically.** Mode changes apply immediately. Custom minutes apply half a second after you stop typing or when you leave the field. If you see **Changes not saved**, select **Retry**. For the shared daily limit, select **Save limit**.
 
 **To block only Shorts**, set YouTube's **App** to **No limit** and **Shorts** to **Block**. To give regular videos and music an hour of their own, keep **Shorts** on **Block**, set **App** to **Daily timer** and choose **Custom** with 60 minutes.
 
@@ -225,9 +240,9 @@ The Android and browser cards above use the Russian interface. The browser card 
 - Wi-Fi sync starts when you select **Show QR code**. The host listens for HTTPS on TCP port `38768` only at the selected private IPv4 address (RFC 1918) and accepts connections from private IPv4 addresses. Limit firewall access to your trusted home network. The local dashboard and USB pairing remain on the computer.
 - The QR code contains the computer’s address, a certificate fingerprint and a one-time invitation. Android checks the certificate before sending the invitation and receives the connection key separately. Only the built-in scanner uses the camera. It processes frames on the phone.
 - After successful pairing, the host saves the selected address, certificate and private key in `wifi.json` in its data directory. It can resume sync on the same address after a restart. **Turn off** removes that configuration for all phones. The shared API key stays the same.
-- The Rust process owns the clock, serializes updates and saves the day, usage and pause state atomically. Two devices playing on the same timer for one minute consume two minutes. On one Android phone, foreground use and background music on the same timer count once. Different timers can run together. Each client renews its playing status roughly every two seconds.
-- A disconnected client stops consuming time after at most five seconds. Linked clients pause supported players if the server is unreachable. A brief start is possible before the next check. Players never resume automatically.
-- The host saves device IDs, labels, last contact, today's totals and selected app identifiers. Android and linked extensions report shared activity as a yes/no flag and identify active custom timers by service or selected Android package ID. Paired clients can retrieve selected Android package IDs and the remaining time on those timers. Desktop program names and their timers stay on the computer. The full installed-app list stays on the phone. Inactive device entries expire after 30 days.
+- Android keeps its own counters. The Rust host saves the shared day, usage and pause state atomically. Two devices playing on the same timer for one minute consume two minutes. On one Android phone, foreground use and background music on the same timer count once. Different timers can run together.
+- Android keeps counting [while offline](#android-offline). A linked browser extension still needs a reachable host. Its last activity report expires within five seconds and it blocks pages covered by the last known rules until you reconnect or unlink it.
+- The host saves device IDs, labels, last contact, today's totals and selected app identifiers. A paired phone sends activity, daily shared and custom usage counters, and settings changes. Timer identifiers are service names or selected Android package IDs. Paired clients can retrieve selected Android package IDs and the remaining time on those timers. Desktop program names and their timers stay on the computer. The full installed-app list stays on the phone. Inactive device entries expire after 30 days.
 - Website checks run locally. Windows can inspect the active document URL, visible feed links and media titles. It keeps temporary title fingerprints in memory for matching. Android browser checks use the displayed address. The extension checks page elements and players in its own profile. Addresses and titles stay out of saved usage data and sync requests.
 - Windows stores data in `%LOCALAPPDATA%\Tempo`, macOS in `~/Library/Application Support/Tempo`. Set `TEMPO_HOME` to choose another folder. Treat this folder as private.
 - Protection is voluntary. Each extension installation covers its own profile. On Android a browser that shows only the domain may support a site timer without identifying individual Shorts or Reels. Background YouTube needs a controllable media session. Battery restrictions can prevent detection. No iOS client is included.

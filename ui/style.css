@@ -49,6 +49,7 @@ button:disabled{opacity:.52;cursor:default}
 }
 i{display:inline-block;background:currentColor;height:7px;width:7px;flex:none;border-radius:50%}
 .status.online{color:var(--mint);background:#1d2c20}
+.status.local{color:var(--green);background:#1c2d27}
 .status.paused{color:var(--amber);background:#33291c}
 .status.blocked{color:var(--red);background:#361f22}
 

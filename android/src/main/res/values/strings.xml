@@ -7,9 +7,8 @@
     <string name="app_name" translatable="false">Touch Grass!</string>
     <string name="open_settings">Enable notification access for Touch Grass! in Settings.</string>
     <string name="limit_reached">Daily limit reached. Open Touch Grass! for a temporary break.</string>
-    <string name="offline">Touch Grass! · Cannot reach the host. Check your connection.</string>
     <string name="guard_label">Touch Grass! · App limits</string>
-    <string name="guard_description">Touch Grass! checks the active app and recognizes Shorts and Reels by view ID. It sends a usage timer to your host and exits restricted screens at the limit or if the host becomes unreachable. It does not read messages or typed text. You can turn it off here at any time.</string>
+    <string name="guard_description">Touch Grass! checks the active app, detects Shorts and Reels by view ID and closes restricted screens. Timers work on this phone. If you pair a computer, the app syncs usage and rules. It does not read messages or typed text. You can turn it off here at any time.</string>
     <string name="open_accessibility">Open Accessibility in Settings and select Touch Grass!</string>
     <string name="setup_battery_help">If the timer stops in the background, check the battery setting. On HyperOS, open App info → Power → No restrictions. Android cannot report this separate setting.</string>
 </resources>

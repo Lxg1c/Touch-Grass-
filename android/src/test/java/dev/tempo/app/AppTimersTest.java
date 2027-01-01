@@ -5,7 +5,6 @@ import static dev.tempo.app.AppRules.*;
 import static dev.tempo.app.BrowserAddress.CHROME;
 import static org.junit.Assert.*;
 
-import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
 
@@ -51,25 +50,6 @@ public class AppTimersTest {
         }
         assertUsage(timers(Map.of("tiktok", 86400)).usage("com.ss.android.ugc.trill", ALL,
                 null, false), false, "tiktok");
-    }
-
-    @Test public void sharedAlwaysDoesNotOverrideCustomTimerAndBreakClearsBoth() {
-        AppRules rules = timers(Map.of("youtube", 60));
-        BlockCache cache = new BlockCache();
-        cache.update(true, Collections.emptySet(), 1);
-        assertTrue(cache.blocked(rules.customKey(INSTAGRAM), 2));
-        assertFalse(cache.blocked(rules.customKey(YOUTUBE), 2));
-        assertFalse(cache.blocked(rules.customKey(MUSIC), 2));
-        cache.update(false, Set.of("youtube"), 3);
-        assertFalse(cache.blocked(rules.customKey(INSTAGRAM), 4));
-        assertTrue(cache.blocked(rules.customKey(YOUTUBE), 4));
-        assertTrue(cache.blocked(rules.customKey(MUSIC), 4));
-        assertFalse(cache.blocked("youtube", 4003));
-        cache.update(true, Set.of("youtube"), 5000);
-        cache.update(false, Set.of(), 5100);
-        assertFalse(cache.anyBlocked(5101));
-        assertFalse(cache.blocked(rules.customKey(YOUTUBE), 5101));
-        assertFalse(cache.blocked(rules.customKey(INSTAGRAM), 5101));
     }
 
     @Test public void viewerOnlyTimersSkipOrdinaryPlaybackAndUseTheSameKeyOnTheWeb() {

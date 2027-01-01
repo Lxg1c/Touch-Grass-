@@ -11,7 +11,12 @@ const pairingLabels = {
   openPC:['On your computer open Touch Grass! → Devices → Connect → Android.','На компьютере откройте Touch Grass! → Устройства → Подключить → Android.','En el ordenador abre Touch Grass! → Dispositivos → Conectar → Android.','Am Computer öffne Touch Grass! → Geräte → Verbinden → Android.'],
   scanPC:['Click “Show QR code” there. Scan it with the button below.','Нажмите там «Показать QR-код». Отсканируйте его кнопкой ниже.','Pulsa «Mostrar código QR» allí. Escanéalo con el botón de abajo.','Klicke dort auf „QR-Code anzeigen“. Scanne ihn mit der Taste unten.'],
   networkAdapter:['Choose another network','Выбрать другую сеть','Elegir otra red','Anderes Netz wählen'],
-  localOnly:['Showing a code enables local sync. Keep this computer awake while you use the timer.','Показ кода включит синхронизацию в локальной сети. Для работы таймера оставьте компьютер включённым.','Mostrar el código activa la sincronización local. Mantén el ordenador encendido y sin suspensión.','Die Codeanzeige aktiviert den lokalen Abgleich. Der Computer muss wach bleiben.'],
+  localOnly:['Showing the code enables sync on this network. The phone keeps tracking time even when the computer sleeps.','Показ кода включит синхронизацию в локальной сети. Телефон продолжит считать время, даже если компьютер уснёт.','Mostrar el código activa la sincronización en esta red. El móvil sigue contando el tiempo aunque el ordenador esté en reposo.','Mit dem Code aktivierst du den Abgleich im lokalen Netz. Das Handy zählt auch weiter, wenn der Computer im Ruhezustand ist.'],
+  optionalSync:['You can use the timer on this phone alone. Link a computer to share your daily limit.','Таймер работает и без компьютера. Подключите его, чтобы пользоваться общим лимитом.','El temporizador funciona sin ordenador. Vincula uno para compartir el límite diario.','Der Timer funktioniert auch ohne Computer. Verbinde einen Computer, um das Tageslimit zu teilen.'],
+  onPhone:['On this phone','На телефоне','En el móvil','Lokal'],
+  standalone:['Offline','Автономно','Sin conexión','Offline'],
+  offlineLimits:['Your limits stay active on this phone. Sync resumes automatically when the computer is reachable.','Лимиты действуют на телефоне. Когда компьютер снова будет доступен, синхронизация возобновится автоматически.','Los límites siguen activos en el móvil. La sincronización se reanudará al recuperar la conexión con el ordenador.','Die Limits gelten auf dem Handy weiter. Der Abgleich startet automatisch, sobald der Computer erreichbar ist.'],
+  updateHost:['Update Touch Grass! on the computer to sync.','Для синхронизации обновите Touch Grass! на компьютере.','Actualiza Touch Grass! en el ordenador para sincronizar.','Aktualisiere Touch Grass! auf dem Computer, um die Daten abzugleichen.'],
   showQR:['Show QR code','Показать QR-код','Mostrar código QR','QR-Code anzeigen'],
   scanQR:['Scan QR code','Сканировать QR-код','Escanear código QR','QR-Code scannen'],
   scanHere:['Scan with Touch Grass!','Сканируйте в Touch Grass!','Escanea con Touch Grass!','Mit Touch Grass! scannen'],
@@ -20,7 +25,7 @@ const pairingLabels = {
   dontShare:['Keep this code private. It grants access to your limits.','Не делитесь кодом. Он даёт доступ к вашим лимитам.','No compartas el código. Da acceso a tus límites.','Gib den Code nicht weiter. Er erlaubt Zugriff auf deine Limits.'],
   cancelQR:['Cancel pairing','Отменить подключение','Cancelar conexión','Verbindung abbrechen'],
   paired:['Devices linked','Устройства подключены','Dispositivos conectados','Geräte verbunden'],
-  syncDone:['Limits and breaks now apply to both devices.','Теперь лимиты и паузы действуют на обоих устройствах.','Los límites y las pausas se aplican a ambos dispositivos.','Limits und Pausen gelten jetzt auf beiden Geräten.'],
+  syncDone:['Limits and breaks sync automatically when the devices are connected.','Лимиты и паузы синхронизируются автоматически, когда устройства на связи.','Los límites y las pausas se sincronizan automáticamente cuando los dispositivos están conectados.','Limits und Pausen werden automatisch abgeglichen, wenn die Geräte verbunden sind.'],
   seeTimer:['View timer','К таймеру','Ver temporizador','Zum Timer'],
   wifiOn:['Wi-Fi sync is on','Синхронизация по Wi-Fi включена','Sincronización Wi-Fi activa','WLAN-Abgleich aktiv'],
   stopWifi:['Turn off','Выключить','Desactivar','Ausschalten'],
@@ -46,13 +51,17 @@ function initPairing(){
     || (info.origin===local?'USB':'HTTPS');
 
   function connection(info,online){
+    $('syncStatus').hidden=!info?.connected;
     if(!info?.connected)return;
-    $('syncStatus').hidden=false;
+    const hint=info.updateHost?'updateHost':'offlineLimits';
     $('syncStatus').classList.toggle('live',online);
-    $('syncTransport').textContent=transport(info)+' · '+t(online?'synced':'offline');
+    $('syncTransport').textContent=transport(info)+' · '+t(online?'synced':info.updateHost?'updateHost':'offline');
     $('linked').classList.toggle('live',online);
     $('linkState').textContent=t('computer')+' · '+transport(info);
     $('endpoint').textContent=t(online?'synced':'offline')+(info.origin?' · '+info.origin.replace(/^https?:\/\//,''):'');
+    $('syncAdvice').hidden=online || !info.standalone;
+    $('syncAdvice').textContent=t(hint);
+    $('syncResult').textContent=t(online || !info.standalone?'syncDone':hint);
   }
   function feedback(label,retry=false){
     $('pairError').hidden=!label;
@@ -137,12 +146,13 @@ function initPairing(){
     $('wifiActive').hidden=true;
     $('pairStep2').textContent=t(info?'openPC':'openPhone');
     $('pairStep3').textContent=t(info?'scanPC':'showOnPhone');
-    $('switchHint').hidden=!info?.connected;
+    $('switchHint').hidden=!info?.connected && !info?.standalone;
+    $('switchHint').textContent=t(info?.connected?'switchHint':'optionalSync');
     if(!info)return switchTab(tab==='browser');
     $('browserPair').hidden=true;
     $('phonePair').hidden=false;
     $('scanQR').disabled=typeof android.scanPairing!=='function';
-    if(info.connected)connection(info,!!state && !lastError);
+    connection(info,synced(info,state) && !lastError);
     card('welcomePair');
   }
   async function finishCode(n,label){

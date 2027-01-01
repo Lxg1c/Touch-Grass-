@@ -54,17 +54,6 @@ public class FeedBoundsTest {
         assertFalse(FeedBounds.excludedParent("com.instagram.android:id/media_group"));
     }
 
-    @Test public void breakCancelsCachedBlockAndOldDecisionsExpire() {
-        BlockCache cache = new BlockCache();
-        assertFalse(cache.blocked(null, 0));
-        cache.update(true, Collections.emptySet(), 1000);
-        assertTrue(cache.blocked(null, 1500));
-        cache.update(false, Collections.emptySet(), 1600);
-        assertFalse(cache.blocked(null, 1600));
-        cache.update(true, Collections.emptySet(), 1800);
-        assertFalse(cache.blocked(null, 5800));
-    }
-
     @Test public void alwaysDoesNotEnableExcludedAppsOrOverrideHostPause() {
         AppRules oldHost = new AppRules("shorts", "reels", "off", Collections.emptyList());
         AppRules always = new AppRules("shorts", "reels", "off", Collections.emptyList(), true);

@@ -6,11 +6,11 @@ const {pathToFileURL}=require('node:url');
 const root=pathToFileURL(path.resolve('ui/index.html')).href;
 const error=[];
 const shots=process.env.TG_SCREENSHOTS;
-async function setup(b,phone,locale,width,height,connected=false) {
+async function setup(b,phone,locale,width,height,connected=false,standalone=false) {
   const page=await b.newPage({viewport:{width,height},locale,reducedMotion:'reduce',hasTouch:phone});
   page.setDefaultTimeout(4000);
   page.on('pageerror',e=>{error.push(e);console.error(e.message)});
-  await page.addInitScript(({phone,connected})=>{
+  await page.addInitScript(({phone,connected,standalone})=>{
     const model=window.model={
       now:5,day:'2026-07-12',devices:[],used_seconds:1200,remaining_seconds:2400,limit_seconds:3600,
       rules:{youtube:'all',block_shorts:true,instagram:'off',block_reels:true,tiktok:'all',apps:[]},
@@ -31,16 +31,27 @@ async function setup(b,phone,locale,width,height,connected=false) {
       }
       if(path==='/api/pair')return {seconds:90};
       if(path==='/api/rules')model.rules=body;
-      if(path==='/api/limit')model.limit_seconds=body.limit_seconds;
+      if(path==='/api/limit'){
+        model.limit_seconds=body.limit_seconds;
+        model.remaining_seconds=Math.max(0,model.limit_seconds-model.used_seconds);
+      }
+      if(path==='/api/pause')model.paused_until=body.minutes>0?model.now+body.minutes*60:null;
       return structuredClone(model);
     }
     if(phone) {
       const info=window.info={connected,transport:'usb',origin:'http://127.0.0.1:38765',deviceId:'phone',accessibility:true,
         guardRunning:true,permission:true,mediaRunning:true};
+      if(standalone){
+        Object.assign(info,{standalone:true,online:false,accessibility:false,guardRunning:false});
+        model.local_only=true;
+        model.devices.push({device_id:'pc',name:'Computer',used_seconds:300,last_seen:model.now,active:true});
+      }
       window.TempoAndroid={status:()=>JSON.stringify(info),scanPairing:()=>window.scanning=true,
+        disconnect:()=>{info.connected=info.online=info.updateHost=false;model.local_only=true;},
+        openAccessibility:()=>window.openedGuard=true,
         animationsEnabled:()=>false,request:(id,m,path,body)=>queueMicrotask(()=>window.tempoReply(id,200,reply(path,JSON.parse(body||'null'))))};
     }else window.fetch=async(path,options)=>Response.json(reply(path,JSON.parse(options?.body||'null')));
-  },{phone,connected});
+  },{phone,connected,standalone});
   await page.goto(root);
   return page;
 }
@@ -48,10 +59,85 @@ const check=async(p,name)=>{
   if(shots)await p.screenshot({path:path.join(shots,name+'.png'),fullPage:true});
   assert.equal(await p.evaluate(()=>document.body.scrollWidth<=innerWidth),true,name+' overflow');
 };
+async function standalonePhone(b,lang){
+  const p=await setup(b,true,lang,320,720,false,true);
+  const label=()=>p.innerText('#stateLabel');
+  await p.waitForSelector('#editDial:enabled');
+  const local=await label();
+  assert.equal(await p.innerText('#remaining'),'40:00');
+  assert(await p.isVisible('#status.local'));
+  assert(!await p.isVisible('#syncStatus'));
+  assert(!await p.isVisible('#pairing'));
+  assert.equal(await p.locator('#devices .device').count(),1);
+  await check(p,'standalone-'+lang);
+  await p.tap('#health');
+  await p.tap('#guardAction');
+  assert(await p.evaluate(()=>window.openedGuard));
+  await p.evaluate(()=>{window.info.guardRunning=true;return window.refresh()});
+  await p.tap('#close');
+  await p.tap('#editDial');
+  await p.fill('#minutes','45');
+  await p.tap('#limits button[type=submit]');
+  assert.equal(await p.innerText('#remaining'),'25:00');
+  await p.tap('#manage');
+  await p.tap('#tiktokPicker');
+  await p.tap('#ruleChoices [data-choice=always]');
+  await p.waitForSelector('#rules[data-save=idle]');
+  assert.equal(await p.evaluate(()=>window.model.rules.tiktok),'always');
+  await p.tap('#manage');
+  await p.tap('#settings');
+  await p.tap('#goDevices');
+  assert(await p.isVisible('#switchHint'));
+  assert(await p.isVisible('#close'));
+  assert(await p.evaluate(()=>window.tempoBack()));
+  await p.tap('#connect');
+  assert(await p.evaluate(()=>window.scanning));
+  await p.evaluate(()=>{window.info.connected=true;window.info.transport='wifi';return window.tempoScanResult('ok')});
+  await p.waitForSelector('#pairSuccess');
+  const pending=await p.innerText('#syncResult');
+  await p.tap('#donePair');
+  const offline=await label();
+  assert.notEqual(offline,local);
+  assert(await p.isVisible('#status.local'));
+  assert(await p.isVisible('#syncStatus:not(.live)'));
+  assert.equal(await p.locator('#devices .playing').count(),0);
+  await p.tap('#syncStatus');
+  assert.equal(await p.innerText('#syncAdvice'),pending);
+  assert(!await p.isVisible('#linked.live'));
+  await p.evaluate(()=>{window.info.updateHost=true;return window.refresh()});
+  assert.match(await p.innerText('#syncAdvice'),/Touch Grass!/);
+  await check(p,'host-update-'+lang);
+  await p.tap('#close');
+  await p.evaluate(()=>{window.info.updateHost=false;window.info.online=true;return window.refresh()});
+  assert.equal(await label(),offline,'local snapshot takes precedence over a stale connection flag');
+  await p.evaluate(()=>{window.model.local_only=false;return window.refresh()});
+  const synced=await label();
+  assert.notEqual(synced,local);
+  assert.notEqual(synced,offline);
+  assert(await p.isVisible('#status.online'));
+  assert(await p.isVisible('#syncStatus.live'));
+  assert.equal(await p.locator('#devices .playing').count(),1);
+  await p.evaluate(()=>{window.info.online=false;return window.refresh()});
+  assert.equal(await label(),offline);
+  await p.tap('[data-pause="5"]');
+  assert.equal(await p.innerText('#remaining'),'05:00');
+  assert.notEqual(await label(),offline);
+  await p.tap('#resume');
+  await p.tap('#syncStatus');
+  await p.tap('#disconnect');
+  await p.waitForSelector('#editDial:enabled');
+  assert.equal(await label(),local);
+  assert(!await p.isVisible('#syncStatus'));
+  assert.equal(await p.innerText('#remaining'),'25:00');
+  assert.equal(await p.locator('#devices .device').count(),1);
+  await p.close();
+  console.log('PASS',lang,'standalone controls, optional pairing, offline edits, reconnect and unpair');
+}
 (async()=>{
   const b=await chromium.launch({channel:'chromium',headless:true});
   try{
     for(const lang of ['ru','en','de','es']){
+      await standalonePhone(b,lang);
       const p=await setup(b,true,lang,lang==='ru'?375:320,800);
       await p.waitForSelector('#scanQR:enabled');
       await check(p,'initial-'+lang);

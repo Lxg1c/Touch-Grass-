@@ -9,7 +9,6 @@ import android.graphics.Bitmap;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.SystemClock;
 import android.service.notification.NotificationListenerService;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
@@ -97,7 +96,7 @@ public final class MainActivity extends Activity {
         monitor.refreshPairing();
         // A system cleaner can stop a listener while leaving its grant intact.
         // Android may reconnect only the already authorized media listener.
-        if (pairing.current() != null && !monitor.mediaConnected()
+        if (!monitor.mediaConnected()
                 && SystemAccess.hasListenerAccess(this)) {
             try {
                 NotificationListenerService.requestRebind(new ComponentName(this, PlaybackListener.class));
@@ -225,6 +224,9 @@ public final class MainActivity extends Activity {
             status.put("permission", SystemAccess.hasListenerAccess(MainActivity.this));
             status.put("accessibility", SystemAccess.hasGuardAccess(MainActivity.this));
             UsageMonitor monitor = UsageMonitor.get(MainActivity.this);
+            status.put("standalone", true);
+            status.put("online", monitor.online());
+            status.put("updateHost", monitor.updateHost());
             status.put("guardRunning", monitor.guardConnected());
             BrowserConsent consent = pairing.browserConsent();
             status.put("browserGuard", consent.enabled());
@@ -343,19 +345,12 @@ public final class MainActivity extends Activity {
                 reply(id, Api.Result.error(400, "Invalid request."));
                 return;
             }
-            Endpoint endpoint = pairing.current();
-            requests.execute(() -> {
-                if (endpoint != null && !endpoint.sameAs(pairing.current())) {
-                    reply(id, Api.Result.error(409, "Pairing changed."));
-                    return;
-                }
-                long started = SystemClock.elapsedRealtimeNanos();
-                Api.Result result = Api.request(endpoint, method, path, body == null ? "" : body);
-                if (!"/api/usb".equals(path)) {
-                    runOnUiThread(() -> UsageMonitor.get(MainActivity.this).receive(endpoint, result, started));
-                }
-                reply(id, result);
-            });
+            if ("/api/usb".equals(path)) {
+                requests.execute(() -> reply(id, Api.request(null, method, path, "")));
+                return;
+            }
+            // Share the guard's serialized ledger. No dashboard action waits for the PC.
+            runOnUiThread(() -> reply(id, UsageMonitor.get(MainActivity.this).request(path, body)));
         }
     }
 }

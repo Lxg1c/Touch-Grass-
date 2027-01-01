@@ -1,4 +1,6 @@
-use crate::budget::{Budget, MAX_DEVICES, PAUSE_INDEFINITELY, Pulse, Rules, Snapshot};
+use crate::budget::{
+    Budget, MAX_DEVICES, PAUSE_INDEFINITELY, Pulse, Rules, Snapshot, SyncRequest, SyncSnapshot,
+};
 use crate::{desktop, sites};
 use axum::{
     Json, Router,
@@ -84,10 +86,21 @@ impl Server {
         &self,
         edit: impl FnOnce(&mut Budget) -> Result<(), Code>,
     ) -> Result<Json<Snapshot>, Code> {
+        self.transaction(|updated| {
+            edit(updated)?;
+            Ok(updated.snapshot())
+        })
+        .await
+    }
+
+    async fn transaction<T>(
+        &self,
+        edit: impl FnOnce(&mut Budget) -> Result<T, Code>,
+    ) -> Result<Json<T>, Code> {
         let mut current = self.budget.lock().await;
         let mut updated = current.clone();
         updated.advance(Local::now());
-        edit(&mut updated)?;
+        let response = edit(&mut updated)?;
         // Don't rewrite the file on idle dashboard polls.
         if serde_json::to_vec(&updated).unwrap() != serde_json::to_vec(&*current).unwrap() {
             persist(&self.path, &updated).map_err(|error| {
@@ -96,7 +109,7 @@ impl Server {
             })?;
         }
         *current = updated;
-        Ok(Json(current.snapshot()))
+        Ok(Json(response))
     }
 }
 
@@ -244,21 +257,7 @@ async fn limit(State(s): State<Shared>, Json(p): Json<Limit>) -> Result<Json<Sna
 }
 
 async fn pulse(State(s): State<Shared>, Json(p): Json<Pulse>) -> Result<Json<Snapshot>, Code> {
-    if p.device_id.is_empty()
-        || p.device_id == "desktop-local"
-        || p.active_apps.len() > 67
-        || p.active_apps
-            .iter()
-            .any(|key| key.len() > 200 || key.contains(':'))
-        || p.device_id.len() > 96
-        || p.name.trim().is_empty()
-        || p.name.len() > 128
-        || !p
-            .device_id
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
-        || p.name.chars().any(|c| c.is_control())
-    {
+    if !p.valid_client() {
         return Err(Code::BAD_REQUEST);
     }
     s.apply(|b| {
@@ -267,6 +266,19 @@ async fn pulse(State(s): State<Shared>, Json(p): Json<Pulse>) -> Result<Json<Sna
         }
         b.pulse(p);
         Ok(())
+    })
+    .await
+}
+
+async fn sync(
+    State(s): State<Shared>,
+    Json(p): Json<SyncRequest>,
+) -> Result<Json<SyncSnapshot>, Code> {
+    s.transaction(|b| {
+        if b.devices.len() >= MAX_DEVICES && !b.devices.contains_key(&p.pulse.device_id) {
+            return Err(Code::CONFLICT);
+        }
+        b.sync(p).ok_or(Code::BAD_REQUEST)
     })
     .await
 }
@@ -522,6 +534,10 @@ fn api(s: &Shared) -> Router<Shared> {
             post(rules).layer(DefaultBodyLimit::max(32768)),
         )
         .route("/api/pulse", post(pulse))
+        .route(
+            "/api/sync",
+            post(sync).layer(DefaultBodyLimit::max(96 * 1024)),
+        )
         .route_layer(middleware::from_fn_with_state(s.clone(), authorized))
         .layer(DefaultBodyLimit::max(4096))
 }

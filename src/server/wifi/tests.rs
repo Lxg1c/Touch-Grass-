@@ -247,6 +247,55 @@ async fn only_authorized_desktop_can_manage_wifi_and_only_wifi_can_claim() {
 }
 
 #[tokio::test]
+async fn authenticated_sync_survives_a_lost_reply_and_reconnect_over_another_transport() {
+    let (dir, s) = server();
+    let day = chrono::Local::now().date_naive().to_string();
+    let mut body = json!({
+        "device_id":"test-phone", "name":"Android", "day":day, "active":true,
+        "used_ms":3015, "app_used_ms":{"youtube":1234},
+        "edits":{"revision":37,"limit_seconds":120,"rules":{
+            "youtube":"all","instagram":"off","tiktok":"off","apps":[],"app_limits":{"youtube":60}
+        }}
+    });
+    // Exercise the larger authenticated sync payload limit on both transports.
+    for i in 0..50 {
+        body["app_used_ms"][format!("com.{}{}", "a".repeat(90), i)] = json!(1);
+    }
+    let req = |token: Option<&str>| request("/api/sync", Some(body.clone()), token);
+    let wifi = routes(s.clone());
+    assert_eq!(
+        wifi.clone().oneshot(req(None)).await.unwrap().status(),
+        Code::UNAUTHORIZED
+    );
+    assert_eq!(
+        wifi.oneshot(req(Some(&s.token))).await.unwrap().status(),
+        Code::OK
+    );
+    // A desktop edit after the original commit wins over a retried revision.
+    let _ = super::super::limit(
+        State(s.clone()),
+        Json(super::super::Limit {
+            limit_seconds: 900,
+            always: None,
+        }),
+    )
+    .await
+    .unwrap();
+    let restarted = Server::load(dir.path().into()).unwrap();
+    let response = usb(restarted).oneshot(req(Some(&s.token))).await.unwrap();
+    assert_eq!(response.status(), Code::OK);
+    let data: Value =
+        serde_json::from_slice(&to_bytes(response.into_body(), 65536).await.unwrap()).unwrap();
+    assert_eq!(data["sync_revision"], 37);
+    assert_eq!(data["limit_seconds"], 900);
+    assert_eq!(data["used_ms"], 3015);
+    assert_eq!(data["sync_used_ms"], 3015);
+    assert_eq!(data["sync_app_used_ms"]["youtube"], 1234);
+    assert_eq!(data["app_used_ms"], json!({"youtube":1234}));
+    assert_eq!(data["app_timers"]["youtube"]["used_seconds"], 1);
+}
+
+#[tokio::test]
 async fn a_code_cannot_be_claimed_twice_or_by_a_browser_page() {
     let (_dir, s) = server();
     let offer = Invitation::new(identity()).unwrap();

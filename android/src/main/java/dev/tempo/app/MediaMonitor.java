@@ -18,7 +18,7 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 /**
- * One main-thread subscription for the paired phone. Either service can keep
+ * One main-thread subscription for the phone. Either service can keep
  * the process alive. Only the user's notification listener grant authorizes
  * media access, even if Android stopped binding that listener after an update.
  */
