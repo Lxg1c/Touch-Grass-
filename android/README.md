@@ -2,11 +2,11 @@
 
 [English guide](../docs/guide.md) · [Руководство на русском](../docs/guide.ru.md) · [Подключение по QR-коду](../docs/guide.ru.md#connect-without-a-cable)
 
-**Android 0.9.1 (build 25)** works on its own from the first launch. Your phone keeps its own rules, usage and breaks. Connect a computer only if you want to share a daily budget. The Android app bundles its interface locally. No account is required.
+**Android 0.9.2 (build 26)** works on its own from the first launch. Your phone keeps its own rules, usage and breaks. Connect a computer only if you want to share a daily budget. The Android app bundles its interface locally. No account is required.
 
 ## Start on your phone
 
-1. Install the [APK for Android 8 or newer](https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Android-debug.apk). Open Touch Grass! Choose English, Russian, Spanish or German under **Settings → Language**.
+1. Install the [APK for Android 8 or newer](https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.2-preview/TouchGrass-Android-debug.apk). Open Touch Grass! Choose English, Russian, Spanish or German under **Settings → Language**.
 2. YouTube, Instagram and TikTok share one hour per day by default. Tap the main timer to edit the daily limit, then tap **Save limit**. Set up [individual rules](#choose-what-counts) under **Apps & sites**. They save automatically.
 3. Open **Settings → Phone protection**. Enable [App blocking](#phone-protection) to limit foreground apps, **Background YouTube** to count and pause supported playback, or both. Check that the services you enabled show **Running**.
 
@@ -32,7 +32,7 @@ For sync, update the desktop app and Android to **0.9.0 or later**. Choose [home
 
 ## App updates
 
-Install [0.9.1 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.1-preview) manually once to get the updater. Use the APK from the versioned preview release. A test build signed with a different key cannot update your existing installation.
+Install [0.9.2 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.2-preview) manually once to get the updater. Use the APK from the versioned preview release. A test build signed with a different key cannot update your existing installation.
 
 1. Open **Settings → Updates**. By default, the app checks GitHub for new versions when you open it, at most once every 24 hours. Turn off **Check GitHub at launch, once a day** to disable automatic checks. You can always tap **Check for updates**.
 2. When a new release appears, tap **Download** next to its version. Touch Grass! checks the package ID, expected version, higher version code and signing certificate against the installed app. A failed check leaves your current installation intact.
@@ -45,7 +45,7 @@ If Android rejects the package, look for a build signed with the same key. Unins
 
 Version 0.5.0 could mistake a floating YouTube picture-in-picture (PiP) player for the foreground app and repeatedly send you Home while you tried to use another app. **If this is happening, close the floating video first.** Tap the player and use its close button. If necessary, set both **App** and **Shorts** to **No limit** under YouTube on the updated computer, or turn off **Touch Grass! · App limits** in Android Accessibility settings.
 
-1. Update the desktop host and download the Android 0.9.1 APK from [0.9.1 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.1-preview).
+1. Update the desktop host and download the Android 0.9.2 APK from [0.9.2 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.2-preview).
 2. Install the APK over the old version to keep your connection. If this computer already has USB debugging access, you can run `adb install -r TouchGrass-Android-debug.apk` even if you cannot keep the dashboard open. If Android rejects a different signing key, remember that uninstalling removes the saved pairing and local data.
 3. Open Touch Grass! once. Check **Settings → Phone protection**, re-enable the features you want and confirm **Running**. For **Stopped**, follow the [recovery instructions](#phone-protection). Restore any rules you changed on the host.
 
@@ -53,7 +53,7 @@ Touch Grass! [checks the window before navigating](#window-checks-and-picture-in
 
 ## Pair over home Wi-Fi
 
-1. Install the [Android 8+ APK](https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Android-debug.apk) and start the [desktop app](../docs/guide.md#quick-start). Connect the phone to your home Wi-Fi. The computer can use Wi-Fi or Ethernet on the same network. Keep it awake with Touch Grass! running.
+1. Install the [Android 8+ APK](https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.2-preview/TouchGrass-Android-debug.apk) and start the [desktop app](../docs/guide.md#quick-start). Connect the phone to your home Wi-Fi. The computer can use Wi-Fi or Ethernet on the same network. Keep it awake with Touch Grass! running.
 2. In the desktop app, open **Devices → Connect**. Touch Grass! selects the network automatically. If several addresses appear, select the one on your phone’s home network. Click **Show QR code** to enable local sync. In the [local web panel](http://127.0.0.1:38765/), look for these controls on the **Android** tab.
 3. In Touch Grass! on Android, tap **Scan QR code** next to **Devices**. Allow camera access when prompted. Point the built-in scanner at the code on your computer. Each code works once and expires in **90 seconds**. Keep it private.
 4. Look for **Devices linked** and tap **View timer**. On the phone, check for **Wi-Fi · Synced** under **Devices**. Set up [Phone protection](#phone-protection) to enforce your rules.
@@ -68,7 +68,7 @@ Tap the **Computer** row under **Devices** to open connection instructions or di
 
 1. Start Touch Grass! on the computer and leave it running.
 2. Connect an Android 8.0 or newer device with USB debugging enabled. Authorize your computer on the phone.
-3. Download `TouchGrass-Android-debug.apk` from [0.9.1 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.1-preview). Use [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) from the folder containing the APK to install it and forward the host port.
+3. Download `TouchGrass-Android-debug.apk` from [0.9.2 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.2-preview). Use [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) from the folder containing the APK to install it and forward the host port.
 
    ```sh
    adb devices

@@ -36,7 +36,7 @@ Touch Grass! работает самостоятельно на Android, Windows
 | macOS | `TouchGrass-macOS-arm64.zip` для Apple Silicon или `TouchGrass-macOS-x64.zip` для Intel | `Touch Grass!.app` с локальным сервером |
 | Chrome и Edge версии 120 и новее, совместимые браузеры на Chromium | `TouchGrass-Extension.zip` | Расширение с автономным таймером или синхронизацией |
 | Firefox 140 и новее | `TouchGrass-Firefox.zip` | Тестовое расширение без подписи для [компьютера и Android](../extension/README.md#firefox-desktop-and-android-preview) |
-| Android 8 и новее | `TouchGrass-Android-debug.apk` | Контроль приложений, проверка сайтов по желанию и фоновый YouTube |
+| Android 8 и новее | [`TouchGrass-Android-debug.apk` · 0.9.2](https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.2-preview/TouchGrass-Android-debug.apk) | Контроль приложений, проверка сайтов по желанию и фоновый YouTube |
 
 **Телефон уже подключён?** Для синхронизации после работы без связи нужна версия 0.9.0 или новее на обоих устройствах. [Обновление из приложения](#обновление-и-удаление) появилось в версии 0.9.1 для Windows и Android. Сначала обновите компьютер, затем телефон. Версии для Android до 0.9.0 сохраняли только правила приложений. При переходе с этих версий до первой синхронизации общий лимит на телефоне составит один час. Перед выходом из дома проверьте статус **На связи** в разделе **Устройства**.
 

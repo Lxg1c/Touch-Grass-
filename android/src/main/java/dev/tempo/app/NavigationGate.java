@@ -9,6 +9,7 @@ final class NavigationGate {
     private long nextAction;
     private int dismissedWindow = -1;
     private int departureWindow = -1;
+    private long watchUntil;
 
     /** One snapshot, evaluated independently of previous visits and window order. */
     static final class WindowCheck {
@@ -65,12 +66,22 @@ final class NavigationGate {
         if (!viewer) sentBack = false;
     }
 
-    void homeSent(int window) {
-        if (sentHome) dismissedWindow = window;
+    void homeSent(int window, long now) {
+        if (!sentHome) return;
+        dismissedWindow = window;
+        watchUntil = now + 1200;
     }
 
     boolean waitingForDeparture() {
         return sentHome && dismissedWindow >= 0;
+    }
+
+    // During the Home animation an outgoing activity can still own the
+    // accessibility root. Its IPC can stall until after the next launch.
+    // Observe only window metadata for a short time. This never rearms on
+    // a timeout, a missing window, or the dismissed window itself.
+    boolean watchingHome(long now) {
+        return waitingForDeparture() && now < watchUntil;
     }
 
     // A launcher may expose a focused application window but no accessible

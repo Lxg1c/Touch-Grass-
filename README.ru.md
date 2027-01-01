@@ -8,12 +8,12 @@
 
 <p align="center">
   <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Windows-Setup.zip"><img src="docs/media/windows.svg" width="23%" alt="Скачать ZIP с установщиком для Windows x64"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Android-debug.apk"><img src="docs/media/android.svg" width="23%" alt="Скачать APK для Android 8 и новее"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.2-preview/TouchGrass-Android-debug.apk"><img src="docs/media/android.svg" width="23%" alt="Скачать APK для Android 8 и новее"></a>
   <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-macOS-arm64.zip"><img src="docs/media/macos.svg" width="23%" alt="Скачать ZIP для macOS на Apple silicon"></a>
   <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Extension.zip"><img src="docs/media/chromium.svg" width="23%" alt="Скачать расширение для Chrome, Edge и совместимых браузеров"></a>
 </p>
 
-<p align="center"><a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Windows-x64.exe">Windows без установки</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-macOS-x64.zip">macOS Intel</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Firefox.zip">Firefox Preview</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/SHA256SUMS.txt">SHA-256</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.1-preview">Выпуск 0.9.1 Preview</a></p>
+<p align="center"><a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Windows-x64.exe">Windows без установки</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-macOS-x64.zip">macOS Intel</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Firefox.zip">Firefox Preview</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/SHA256SUMS.txt">SHA-256 для ПК</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.1-preview">Для ПК 0.9.1</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.2-preview">Android 0.9.2</a></p>
 
 <p align="center"><a href="docs/guide.ru.md">Руководство</a>　·　<a href="docs/guide.ru.md#quick-start">Установка</a>　·　<a href="docs/guide.ru.md#connect-without-a-cable">Без кабеля</a>　·　<a href="docs/guide.ru.md#counting-and-privacy">Приватность</a>　·　<a href="docs/guide.ru.md#build-from-source">Сборка</a></p>
 

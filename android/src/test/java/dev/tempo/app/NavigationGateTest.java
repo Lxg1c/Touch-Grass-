@@ -118,7 +118,7 @@ public class NavigationGateTest {
         NavigationGate gate = new NavigationGate();
         gate.observe(AppRules.YOUTUBE, false);
         assertTrue(gate.claim(AppRules.YOUTUBE, ALL, 0));
-        gate.homeSent(100);
+        gate.homeSent(100, 0);
         for (int id : new int[]{100, 100, -1, 202, -1, 202, 203, 100}) {
             gate.observeDeparture(id);
             assertTrue(gate.waitingForDeparture());
@@ -130,5 +130,45 @@ public class NavigationGateTest {
         assertFalse(gate.ready(AppRules.YOUTUBE, ALL, 3000));
         gate.observe(AppRules.YOUTUBE, false);
         assertTrue(gate.claim(AppRules.YOUTUBE, ALL, 3100));
+    }
+
+    @Test public void repeatedLaunchFromHomeReusesWindowAndExpiredOfflineLimit() throws Exception {
+        long start = java.time.LocalDate.of(2026, 12, 31).atTime(12, 0)
+                .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
+        LocalBudget local = new LocalBudget("", "", start, 0);
+        local.edit("/api/limit", new org.json.JSONObject().put("limit_seconds", 60), start);
+        AppRules rules = local.rules().guard;
+        local.setUsage(rules.usage(AppRules.YOUTUBE, ALL, null, false));
+        NavigationGate gate = new NavigationGate();
+        for (long now = 60_000; now <= 81_000; now += 7000) {
+            local.advance(start + now, now);
+            assertTrue(local.blocked(rules.customKey(AppRules.YOUTUBE)));
+            gate.observe(AppRules.YOUTUBE, false);
+            assertTrue(gate.claim(AppRules.YOUTUBE, rules.restriction(AppRules.YOUTUBE, ALL,
+                    local.blocked(rules.customKey(AppRules.YOUTUBE))), now));
+            gate.homeSent(971, now);
+            local.setUsage(AppRules.Usage.IDLE);
+            assertTrue(gate.watchingHome(now + 50));
+            gate.observeDeparture(971); // outgoing window
+            gate.observeDeparture(-1);  // transition
+            gate.observeDeparture(966); // full-screen launcher, no readable root
+            assertTrue(gate.watchingHome(now + 350));
+            gate.observeDeparture(966);
+            assertFalse(gate.watchingHome(now + 450));
+            assertFalse(gate.ready(AppRules.YOUTUBE, ALL, now + 6500));
+            local.setUsage(rules.usage(AppRules.YOUTUBE, ALL, null, false));
+        }
+    }
+
+    @Test public void homeWatchTimeoutOrAmbiguousWindowsNeverAllowAnotherHome() {
+        NavigationGate gate = new NavigationGate();
+        gate.observe(AppRules.YOUTUBE, false);
+        assertTrue(gate.claim(AppRules.YOUTUBE, ALL, 1000));
+        gate.homeSent(971, 1000);
+        for (int id : new int[]{971, -1, 966, -1, 971, 971}) gate.observeDeparture(id);
+        assertFalse(gate.watchingHome(5000));
+        assertTrue(gate.waitingForDeparture());
+        gate.observe(AppRules.YOUTUBE, false);
+        assertFalse(gate.claim(AppRules.YOUTUBE, ALL, 40_000));
     }
 }

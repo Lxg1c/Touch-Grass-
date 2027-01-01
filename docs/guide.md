@@ -34,7 +34,7 @@ These screenshots show the local web panel with sample data. The [native Windows
 | macOS | `TouchGrass-macOS-arm64.zip` for Apple Silicon or `TouchGrass-macOS-x64.zip` for Intel | Includes `Touch Grass!.app` with its local server |
 | Browser only | `TouchGrass-Extension.zip` | Standalone or linked site timer for Chrome and Edge 120+ and compatible Chromium browsers. |
 | Firefox preview | `TouchGrass-Firefox.zip` | Unsigned developer package for Firefox 140+. [Desktop and Android testing instructions](../extension/README.md#firefox-desktop-and-android-preview). |
-| Android 8 or newer | `TouchGrass-Android-debug.apk` | App limits, optional browser checks and YouTube media controls |
+| Android 8 or newer | [`TouchGrass-Android-debug.apk` · 0.9.2](https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.2-preview/TouchGrass-Android-debug.apk) | App limits, optional browser checks and YouTube media controls |
 
 **Updating a linked phone?** Offline sync requires version 0.9.0 or later on the computer and Android. [In-app updates](#update-or-remove-touch-grass) start with 0.9.1 on Windows and Android. Update the computer first. Android versions before 0.9.0 saved app rules only. If upgrading from one of those versions, the phone defaults to a one-hour allowance until it syncs. Check for **Synced** under **Devices** before leaving home.
 

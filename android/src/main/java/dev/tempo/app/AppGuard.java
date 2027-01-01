@@ -15,6 +15,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -26,6 +27,9 @@ import java.util.Set;
 
 /** Foreground enforcement with separately opted-in browser address checks. */
 public final class AppGuard extends AccessibilityService {
+    private static void trace(String reason) {
+        if (BuildConfig.DEBUG && Log.isLoggable("TGGuard", Log.DEBUG)) Log.d("TGGuard", reason);
+    }
     private static final String[] SHORTS = {
             "reel_player_page_container", "reel_recycler", "reel_watch_player", "reel_watch_fragment_root"
     };
@@ -193,6 +197,7 @@ public final class AppGuard extends AccessibilityService {
         if (!tabConfirmed) tab.clear();
         boolean changed = current == null ? matching != null : !current.sameScreen(matching);
         if (changed) {
+            trace(current == null ? "Foreground cleared" : "Restricted foreground matched");
             AppRules.Usage before = usage(false);
             matching = current;
             cancelExit();
@@ -202,7 +207,7 @@ public final class AppGuard extends AccessibilityService {
         nextScan = SystemClock.uptimeMillis() + (cover.visible() ? 32 : 60);
         // A warm launch can produce no window event at all. Keep a low-rate local
         // fallback while unlocked, even after the launcher becomes visible.
-        if (!selected.isEmpty() && interactive()) {
+        if (!selected.isEmpty() && (navigation.watchingHome(SystemClock.elapsedRealtime()) || interactive())) {
             long delay = tab.visible() || cover.visible() ? 110
                     : SystemClock.uptimeMillis() < launchUntil ? 80
                     : current != null ? 500 : monitor.anyBlocked() ? 320 : 1000;
@@ -211,15 +216,21 @@ public final class AppGuard extends AccessibilityService {
     }
 
     private Match matchForeground() {
+        int focused = -1;
         try {
-            Match match = readForeground();
-            if (match == null && navigation.waitingForDeparture()) {
-                navigation.observeDeparture(interactive() ? focusedWindow() : -1);
+            boolean waiting = navigation.waitingForDeparture();
+            if (waiting && interactive()) focused = focusedWindow();
+            if (navigation.watchingHome(SystemClock.elapsedRealtime())) {
+                navigation.observeDeparture(focused);
+                if (!navigation.waitingForDeparture()) trace("Home departure observed");
+                return null;
             }
+            Match match = readForeground();
+            if (match == null && waiting) navigation.observeDeparture(focused);
             return match;
         } catch (IllegalArgumentException | IllegalStateException | SecurityException windowGone) {
             // A service disconnect or an app switch can invalidate a previously visible node.
-            navigation.observeDeparture(-1);
+            navigation.observeDeparture(focused);
             clearCover();
             return null;
         }
@@ -416,8 +427,11 @@ public final class AppGuard extends AccessibilityService {
             return;
         }
         if (cover != null) cover.clear();
-        if (action == AppRules.Mode.OFF || pending != null
-                || !navigation.ready(matching.id, action, SystemClock.elapsedRealtime())) return;
+        if (action == AppRules.Mode.OFF || pending != null) return;
+        if (!navigation.ready(matching.id, action, SystemClock.elapsedRealtime())) {
+            if (action == AppRules.Mode.ALL) trace("Waiting for departure or cooldown");
+            return;
+        }
         boolean youtube = action == AppRules.Mode.ALL && AppRules.YOUTUBE.equals(matching.id);
         if (youtube) monitor.pauseYouTube();
         pending = matching;
@@ -432,7 +446,10 @@ public final class AppGuard extends AccessibilityService {
         if (pendingAction != expected.action(rules, monitor)) return;
         if (!new AppPicker(this).allowed(expected.id)) return;
         boolean home = pendingAction == AppRules.Mode.ALL;
-        if (home && AppRules.YOUTUBE.equals(expected.id) && monitor.youtubePlaying()) return;
+        if (home && AppRules.YOUTUBE.equals(expected.id) && monitor.youtubePlaying()) {
+            trace("Home skipped while player is running");
+            return;
+        }
         Match current = matchForeground();
         // The second inspection must independently confirm a visible restricted
         // address in the same foreground window. Never reuse a previous URL.
@@ -442,8 +459,15 @@ public final class AppGuard extends AccessibilityService {
                 SystemClock.elapsedRealtime())) return;
         // Never repeat Home on the same visit, even if Android rejected the
         // action. A viewer restriction can only go Back, never Home.
-        if (performGlobalAction(home ? GLOBAL_ACTION_HOME : GLOBAL_ACTION_BACK)) {
-            if (home) navigation.homeSent(expected.window);
+        boolean accepted = performGlobalAction(home ? GLOBAL_ACTION_HOME : GLOBAL_ACTION_BACK);
+        if (home) {
+            trace(accepted ? "Home sent" : "Home rejected");
+            // The launcher isn't in the package filter. Start observing it
+            // immediately instead of waiting for another selected-app event.
+            navigation.homeSent(expected.window, SystemClock.elapsedRealtime());
+            rescan();
+        }
+        if (accepted) {
             if (pendingAction == AppRules.Mode.PAGE) monitor.exited(expected.site.service, expected.site.screen);
             else monitor.exited(expected.id, expected.screen);
             launchUntil = SystemClock.uptimeMillis() + 1800;
