@@ -1,5 +1,102 @@
 pub(super) fn get(lang: usize, key: &str) -> &'static str {
     let words = match key {
+        "updatePill" => [
+            "Update available",
+            "Есть обновление",
+            "Actualización",
+            "Update verfügbar",
+        ],
+        "updateChecking" => [
+            "Checking GitHub…",
+            "Проверяем GitHub…",
+            "Consultando GitHub…",
+            "GitHub wird geprüft…",
+        ],
+        "checkUpdates" => [
+            "Check for updates",
+            "Проверить обновления",
+            "Buscar actualizaciones",
+            "Nach Updates suchen",
+        ],
+        "updateCurrent" => ["Up to date", "Версия актуальна", "Al día", "Aktuell"],
+        "updateManual" => [
+            "Manual checks only",
+            "Только ручная проверка",
+            "Solo comprobación manual",
+            "Nur manuelle Prüfung",
+        ],
+        "dailyUpdates" => [
+            "Check GitHub for updates daily",
+            "Ежедневно проверять обновления на GitHub",
+            "Buscar actualizaciones en GitHub a diario",
+            "Täglich auf GitHub nach Updates suchen",
+        ],
+        "updateCheckFailed" => [
+            "Couldn’t reach GitHub",
+            "Не удалось связаться с GitHub",
+            "No se pudo acceder a GitHub",
+            "GitHub nicht erreichbar",
+        ],
+        "updateAvailable" => [
+            "A new version is available",
+            "Доступна новая версия",
+            "Hay una nueva versión",
+            "Neue Version verfügbar",
+        ],
+        "updatePortable" => [
+            "Portable · Opens the setup folder",
+            "Переносная версия · Откроем папку",
+            "Portátil · Se abrirá la carpeta",
+            "Portabel · Öffnet den Setup-Ordner",
+        ],
+        "updateInstall" => [
+            "Install and restart",
+            "Обновить и перезапустить",
+            "Instalar y reiniciar",
+            "Installieren und neu starten",
+        ],
+        "updateDownload" => [
+            "Download setup",
+            "Скачать установщик",
+            "Descargar instalador",
+            "Setup herunterladen",
+        ],
+        "updateDownloading" => [
+            "Downloading and checking the signature…",
+            "Скачиваем и проверяем подпись…",
+            "Descargando y verificando la firma…",
+            "Download und Signaturprüfung…",
+        ],
+        "updateUnverified" => [
+            "Invalid signature · Update stopped",
+            "Подпись неверна · Обновление отменено",
+            "Firma no válida · Actualización cancelada",
+            "Ungültige Signatur · Update abgebrochen",
+        ],
+        "updateFailed" => [
+            "Couldn’t prepare the update",
+            "Не удалось подготовить обновление",
+            "No se pudo preparar la actualización",
+            "Update konnte nicht vorbereitet werden",
+        ],
+        "updateReady" => [
+            "Verified · Run Install.cmd to install",
+            "Проверено · Запустите Install.cmd",
+            "Verificado · Ejecuta Install.cmd",
+            "Geprüft · Install.cmd starten",
+        ],
+        "updateOpen" => [
+            "Open folder",
+            "Открыть папку",
+            "Abrir carpeta",
+            "Ordner öffnen",
+        ],
+        "setupFailed" => [
+            "The update couldn’t finish. Run Install.cmd in the Updates folder in your Touch Grass! profile.",
+            "Обновление не завершено. Запустите Install.cmd из папки Updates в профиле Touch Grass!.",
+            "No se completó la actualización. Ejecuta Install.cmd en la carpeta Updates de tu perfil de Touch Grass!.",
+            "Update fehlgeschlagen. Öffne Install.cmd im Ordner Updates deines Touch Grass!-Profils.",
+        ],
         "addDevice" => ["Connect", "Подключить", "Conectar", "Verbinden"],
         "addPhone" => [
             "Connect Android via QR",

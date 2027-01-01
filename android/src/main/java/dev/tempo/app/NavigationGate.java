@@ -7,6 +7,8 @@ final class NavigationGate {
     private boolean sentHome;
     private boolean sentBack;
     private long nextAction;
+    private int dismissedWindow = -1;
+    private int departureWindow = -1;
 
     /** One snapshot, evaluated independently of previous visits and window order. */
     static final class WindowCheck {
@@ -53,12 +55,35 @@ final class NavigationGate {
     // Called only for a verified full-size foreground window. Null denotes a
     // confirmed app outside the selection. Missing or PiP roots never reset us.
     void observe(String selectedApp, boolean viewer) {
+        departureWindow = -1;
         if (selectedApp == null || !selectedApp.equals(app)) {
             app = selectedApp;
             sentHome = false;
+            dismissedWindow = -1;
             sentBack = false;
         }
         if (!viewer) sentBack = false;
+    }
+
+    void homeSent(int window) {
+        if (sentHome) dismissedWindow = window;
+    }
+
+    boolean waitingForDeparture() {
+        return sentHome && dismissedWindow >= 0;
+    }
+
+    // A launcher may expose a focused application window but no accessible
+    // root. Two matching samples of a different window confirm departure.
+    // A new foreground inspection is still required to authorize navigation.
+    void observeDeparture(int window) {
+        if (!waitingForDeparture() || window < 0 || window == dismissedWindow) {
+            departureWindow = -1;
+        } else if (window == departureWindow) {
+            observe(null, false);
+        } else {
+            departureWindow = window;
+        }
     }
 
     boolean ready(String id, AppRules.Mode action, long now) {

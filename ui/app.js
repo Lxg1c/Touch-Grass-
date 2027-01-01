@@ -6,6 +6,24 @@ const local = 'http://127.0.0.1:38765';
 const locales = ['en','ru','es','de'];
 const labels = {
   ...pairingLabels,
+  updates:["Updates","Обновления","Actualizaciones","Updates"],
+  checkDaily:["Check GitHub at launch, once a day","Проверять GitHub при запуске раз в день","Consultar GitHub al abrir la app una vez al día","Beim Start einmal täglich auf GitHub prüfen"],
+  checkUpdate:["Check for updates","Проверить обновления","Buscar actualizaciones","Nach Updates suchen"],
+  downloadUpdate:["Download {version}","Скачать {version}","Descargar {version}","{version} herunterladen"],
+  allowUpdate:["Open Android settings","Открыть настройки Android","Abrir ajustes de Android","Android-Einstellungen öffnen"],
+  installUpdate:["Install {version}","Установить {version}","Instalar {version}","{version} installieren"],
+  update_idle:["Downloads start only when you tap Download.","Загрузка начнётся только после нажатия «Скачать».","La descarga solo comienza al pulsar «Descargar».","Der Download beginnt erst beim Tippen auf „Herunterladen“."],
+  update_checking:["Checking GitHub…","Проверяем GitHub…","Consultando GitHub…","GitHub wird geprüft…"],
+  update_current:["You have the latest version.","У вас последняя версия.","Tienes la última versión.","Du hast die aktuelle Version."],
+  update_available:["Version {version} is available on GitHub.","На GitHub доступна версия {version}.","La versión {version} está disponible en GitHub.","Version {version} ist auf GitHub verfügbar."],
+  update_downloading:["Downloading and checking the APK…","Загружаем и проверяем APK…","Descargando y verificando el APK…","APK wird heruntergeladen und geprüft…"],
+  update_verifying:["Checking the APK…","Проверяем APK…","Verificando el APK…","APK wird geprüft…"],
+  update_ready:["Verified. Android will ask you to confirm the update.","Проверка пройдена. Android попросит подтвердить обновление.","APK verificado. Android te pedirá confirmar la actualización.","APK geprüft. Android bittet dich um Bestätigung."],
+  update_permission:["APK verified. Allow installs from Touch Grass! in Android settings, then come back and tap Install.","APK проверен. Разрешите установку из Touch Grass! в настройках Android. Затем вернитесь и нажмите «Установить».","APK verificado. Permite instalar desde Touch Grass! en los ajustes de Android. Después vuelve y pulsa «Instalar».","APK geprüft. Erlaube in Android Installationen durch Touch Grass!. Kehre dann zurück und tippe auf „Installieren“."],
+  update_checkFailed:["Couldn’t check GitHub. Try again later.","Не удалось проверить GitHub. Попробуйте позже.","No se pudo consultar GitHub. Inténtalo más tarde.","GitHub ist nicht erreichbar. Versuche es später erneut."],
+  update_downloadFailed:["Download failed. Check your connection and free space.","Ошибка загрузки. Проверьте соединение и свободное место.","Error de descarga. Revisa la conexión y el espacio disponible.","Download fehlgeschlagen. Prüfe Verbindung und Speicherplatz."],
+  update_installFailed:["Couldn’t open the installer. Check Android’s installation settings.","Не удалось открыть установщик. Проверьте настройки установки в Android.","No se pudo abrir el instalador. Revisa los ajustes de instalación de Android.","Das Installationsprogramm konnte nicht starten. Prüfe die Android-Einstellungen."],
+  update_invalid:["APK rejected. The package, version or signature does not match. Your current app is unchanged.","APK отклонён. Не совпадает пакет, версия или подпись. Текущая версия сохранена.","APK rechazado. No coincide el paquete, la versión o la firma. Se conserva tu app actual.","APK abgelehnt. Paket, Version oder Signatur stimmen nicht überein. Deine App bleibt unverändert."],
   loadingApps:["Loading apps…","Загружаю приложения…","Cargando aplicaciones…","Apps werden geladen…"],
   appsUnavailable:["Couldn’t load the app list. Reopen Apps & sites to try again.","Не удалось загрузить список. Откройте «Приложения и сайты» ещё раз.","No se pudo cargar la lista. Vuelve a abrir Apps y sitios.","Liste konnte nicht geladen werden. Öffne Apps und Websites erneut."],
   hideInsight:["Don’t show this statistic again","Больше не показывать эту статистику","No volver a mostrar esta estadística","Diese Statistik nicht mehr anzeigen"],
@@ -169,7 +187,7 @@ const labels = {
   badPair:["Check the HTTPS address and key.","Проверьте HTTPS-адрес и ключ.","Comprueba la dirección HTTPS y la clave.","Prüfe HTTPS-Adresse und Schlüssel."],
   pausedRule:["The shared break is active. End it to block immediately.","Сейчас действует пауза. Завершите её, чтобы включить блокировку сразу.","Hay una pausa activa. Finalízala para bloquear ahora.","Eine Pause ist aktiv. Beende sie für eine sofortige Sperre."]
 };
-let stored;
+let stored, updateInfo;
 try { stored=localStorage.getItem('language'); } catch {}
 let language = [android?.language?.(), stored, navigator.language.split('-')[0], 'en'].find(l=>locales.includes(l));
 const t = name => labels[name][locales.indexOf(language)];
@@ -188,6 +206,7 @@ function applyLanguage() {
   $('language').value = language;
   $('connectLabel').textContent=t(android?'scanQR':'addDevice');
   if(android?.setLanguage) android.setLanguage(language);
+  if(updateInfo)displayUpdate(updateInfo);
   document.querySelectorAll('[data-pause]').forEach(btn=>{
     if(Number(btn.dataset.pause)>0){
       btn.textContent=btn.dataset.pause+' '+t('min');
@@ -205,6 +224,32 @@ $('language').onchange = e => {
   if(!android) pingBrowser();
 };
 applyLanguage();
+
+// Only the Android updater can mark an APK as verified. No update action
+// runs in response to a status change, including the return from Settings.
+function displayUpdate(info){
+  updateInfo=info;
+  $('appUpdates').hidden=false;
+  $('appVersion').textContent=info.current;
+  $('autoUpdates').checked=info.automatic;
+  $('checkUpdate').disabled=info.busy;
+  const prompt=info.state==='ready' && !info.permitted?'permission':info.state;
+  const message=t('update_'+prompt).replace('{version}',info.latest);
+  $('updateStatus').textContent=message;
+  $('updateStatus').classList.toggle('warning',prompt.endsWith('Failed') || prompt==='invalid');
+  $('settings').classList.toggle('has-update',!!info.latest);
+  $('settings').setAttribute('aria-label',t('settings')+(info.latest?' · '+t('update_available').replace('{version}',info.latest):''));
+  const button=$('nextUpdate');
+  button.hidden=info.busy || !info.latest;
+  const action=!info.verified?'download':info.permitted?'install':'allow';
+  button.textContent=t(action+'Update').replace('{version}',info.latest);
+  button.onclick=()=>android.update(action);
+}
+if(android?.update){
+  window.tempoUpdate=displayUpdate;
+  $('autoUpdates').onchange=e=>android.update(e.target.checked?'autoOn':'autoOff');
+  $('checkUpdate').onclick=()=>android.update('check');
+}
 
 function displayInsight(visible){
   const panel=$('insightPanel');

@@ -50,6 +50,10 @@ async function setup(b,phone,locale,width,height,connected=false,standalone=fals
         disconnect:()=>{info.connected=info.online=info.updateHost=false;model.local_only=true;},
         openAccessibility:()=>window.openedGuard=true,
         animationsEnabled:()=>false,request:(id,m,path,body)=>queueMicrotask(()=>window.tempoReply(id,200,reply(path,JSON.parse(body||'null'))))};
+      if(standalone){
+        window.updateCalls=[];
+        window.TempoAndroid.update=action=>window.updateCalls.push(action);
+      }
     }else window.fetch=async(path,options)=>Response.json(reply(path,JSON.parse(options?.body||'null')));
   },{phone,connected,standalone});
   await page.goto(root);
@@ -86,6 +90,7 @@ async function standalonePhone(b,lang){
   assert.equal(await p.evaluate(()=>window.model.rules.tiktok),'always');
   await p.tap('#manage');
   await p.tap('#settings');
+  await updateButtons(p,lang);
   await p.tap('#goDevices');
   assert(await p.isVisible('#switchHint'));
   assert(await p.isVisible('#close'));
@@ -133,6 +138,34 @@ async function standalonePhone(b,lang){
   await p.close();
   console.log('PASS',lang,'standalone controls, optional pairing, offline edits, reconnect and unpair');
 }
+async function updateButtons(p,lang){
+  const report=patch=>p.evaluate(patch=>{
+    window.testUpdate=Object.assign(window.testUpdate||{},patch);
+    window.tempoUpdate(window.testUpdate);
+  },patch);
+  await report({current:'0.9.1',latest:'',automatic:true,busy:false,verified:false,permitted:false,state:'current'});
+  assert.equal(await p.innerText('#appVersion'),'0.9.1');
+  assert(!await p.isVisible('#nextUpdate'));
+  await p.tap('#autoUpdates');
+  await p.tap('#checkUpdate');
+  await report({state:'checking',automatic:false,busy:true});
+  assert(await p.isDisabled('#checkUpdate'));
+  await report({state:'available',latest:'0.10.0',busy:false});
+  assert.match(await p.innerText('#nextUpdate'),/0\.10\.0/);
+  await p.tap('#nextUpdate');
+  await report({state:'downloading',busy:true});
+  assert(!await p.isVisible('#nextUpdate'));
+  await report({state:'invalid',busy:false});
+  assert(await p.isVisible('#updateStatus.warning'));
+  await p.tap('#nextUpdate');
+  await report({state:'ready',verified:true});
+  await check(p,'apk-permission-'+lang);
+  await p.tap('#nextUpdate');
+  await report({permitted:true});
+  assert.deepEqual(await p.evaluate(()=>window.updateCalls),['autoOff','check','download','download','allow']);
+  await p.tap('#nextUpdate');
+  assert.equal(await p.evaluate(()=>window.updateCalls.at(-1)),'install');
+}
 (async()=>{
   const b=await chromium.launch({channel:'chromium',headless:true});
   try{
@@ -175,6 +208,7 @@ async function standalonePhone(b,lang){
     }
     const p=await setup(b,false,'ru',1060,880);
     await p.waitForSelector('#editDial:enabled');
+    assert(await p.evaluate(()=>document.querySelector('#appUpdates').hidden));
     await check(p,'pc');
     await p.focus('#editDial');await p.keyboard.press('Enter');
     await p.waitForSelector('#minutes');

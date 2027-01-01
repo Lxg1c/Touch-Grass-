@@ -212,11 +212,49 @@ public final class AppGuard extends AccessibilityService {
 
     private Match matchForeground() {
         try {
-            return readForeground();
+            Match match = readForeground();
+            if (match == null && navigation.waitingForDeparture()) {
+                navigation.observeDeparture(interactive() ? focusedWindow() : -1);
+            }
+            return match;
         } catch (IllegalArgumentException | IllegalStateException | SecurityException windowGone) {
             // A service disconnect or an app switch can invalidate a previously visible node.
+            navigation.observeDeparture(-1);
             clearCover();
             return null;
+        }
+    }
+
+    // Only consult window geometry, never titles or content, when the launcher
+    // withholds its accessibility root. Ignore PiP, split panes and system UI.
+    @SuppressWarnings("deprecation")
+    private int focusedWindow() {
+        List<AccessibilityWindowInfo> windows = getWindows();
+        if (windows == null) return -1;
+        try {
+            AccessibilityWindowInfo active = null;
+            for (AccessibilityWindowInfo window : windows) {
+                if (window == null || window.getType() == AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER) {
+                    return -1;
+                }
+                if (window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) {
+                    if (window.isActive() || window.isFocused()) return -1;
+                    continue;
+                }
+                if (active != null || window.isInPictureInPictureMode()
+                        || !window.isActive() || !window.isFocused()) return -1;
+                active = window;
+            }
+            if (active == null) return -1;
+            Point display = new Point();
+            getSystemService(WindowManager.class).getDefaultDisplay().getRealSize(display);
+            Rect bounds = new Rect();
+            active.getBoundsInScreen(bounds);
+            return fullSize(display, bounds) ? active.getId() : -1;
+        } finally {
+            if (Build.VERSION.SDK_INT < 33) {
+                for (AccessibilityWindowInfo window : windows) if (window != null) window.recycle();
+            }
         }
     }
 
@@ -405,6 +443,7 @@ public final class AppGuard extends AccessibilityService {
         // Never repeat Home on the same visit, even if Android rejected the
         // action. A viewer restriction can only go Back, never Home.
         if (performGlobalAction(home ? GLOBAL_ACTION_HOME : GLOBAL_ACTION_BACK)) {
+            if (home) navigation.homeSent(expected.window);
             if (pendingAction == AppRules.Mode.PAGE) monitor.exited(expected.site.service, expected.site.screen);
             else monitor.exited(expected.id, expected.screen);
             launchUntil = SystemClock.uptimeMillis() + 1800;

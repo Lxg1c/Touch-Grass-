@@ -101,6 +101,43 @@ async fn desktop_controls_share_a_temporary_host_across_windows() {
     let mut ui = Ui::from_config("en", false, json!({}));
     settle(&mut ui).await;
 
+    #[cfg(windows)]
+    {
+        use crate::windows_update::{Action, Status, Version};
+        let version: Version = serde_json::from_value(json!([3, 1, 4])).unwrap();
+        let previous = ui.update;
+        assert!(ui.daily_updates);
+        for lang in 0..LANGS.len() {
+            ui.lang = lang;
+            ui.update = Status::Available(version, true);
+            click(&mut ui, A::ShowUpdate);
+            assert_eq!(ui.page, Page::Settings);
+            for installed in [false, true] {
+                ui.update = Status::Available(version, installed);
+                let frame = ui.frame(640., 440.);
+                assert!(
+                    frame
+                        .iter()
+                        .any(|d| matches!(d, Draw::Text(_, text, ..) if text.ends_with("3.1.4")))
+                );
+                assert!(
+                    !frame
+                        .iter()
+                        .any(|d| matches!(d, Draw::Text(_, text, ..) if text == "?"))
+                );
+                assert!(
+                    ui.hits
+                        .iter()
+                        .any(|(_, a)| *a == A::Update(Action::Download(version, installed)))
+                );
+                assert!(ui.hits.iter().any(|(_, a)| *a == A::DailyUpdates));
+            }
+            click(&mut ui, A::Back);
+        }
+        ui.update = previous;
+        ui.lang = 0;
+    }
+
     let collapsed_height = check_expand_hover(&mut ui);
     for _ in 0..ui.hits.len() {
         ui.event(Event::Key(Key::Tab));

@@ -85,6 +85,12 @@ enum Page {
 #[derive(Clone, PartialEq, Debug)]
 enum A {
     Go(Page),
+    #[cfg(windows)]
+    ShowUpdate,
+    #[cfg(windows)]
+    DailyUpdates,
+    #[cfg(windows)]
+    Update(crate::windows_update::Action),
     Back,
     Pause(i64),
     Minutes(i64),
@@ -209,18 +215,24 @@ pub struct Ui {
     jump: Option<A>,
     first_limit: bool,
     offline: bool,
+    #[cfg(windows)]
+    update: crate::windows_update::Status,
+    #[cfg(windows)]
+    daily_updates: bool,
 }
 impl Ui {
     fn tr(&self, key: &str) -> &'static str {
         labels::get(self.lang, key)
     }
-    pub fn new(language: &str, limits: bool) -> Self {
-        let config = crate::data_dir()
+    pub(crate) fn config() -> Value {
+        crate::data_dir()
             .ok()
             .and_then(|d| std::fs::read(d.join("appearance.json")).ok())
             .and_then(|s| serde_json::from_slice::<Value>(&s).ok())
-            .unwrap_or_default();
-        Self::from_config(language, limits, config)
+            .unwrap_or_default()
+    }
+    pub fn new(language: &str, limits: bool) -> Self {
+        Self::from_config(language, limits, Self::config())
     }
     fn from_config(language: &str, limits: bool, config: Value) -> Self {
         let locale = config["lang"]
@@ -270,13 +282,20 @@ impl Ui {
             jump: None,
             first_limit: limits,
             offline: false,
+            #[cfg(windows)]
+            update: crate::windows_update::status(),
+            #[cfg(windows)]
+            daily_updates: config["dailyUpdates"].as_bool().unwrap_or(true),
         };
         s.request(STATE, None);
         s.request(DESKTOP, None);
         s
     }
     fn appearance(&mut self) {
+        #[cfg(not(windows))]
         let cfg = json!({"lang":LANGS[self.lang],"insight":self.insight});
+        #[cfg(windows)]
+        let cfg = json!({"lang":LANGS[self.lang],"insight":self.insight,"dailyUpdates":self.daily_updates});
         if crate::data_dir()
             .and_then(|p| crate::server::persist(&p.join("appearance.json"), &cfg))
             .is_err()
@@ -293,6 +312,12 @@ impl Ui {
     }
     fn refresh(&mut self) -> bool {
         let mut changed = false;
+        #[cfg(windows)]
+        {
+            let status = crate::windows_update::status();
+            changed |= self.update != status;
+            self.update = status;
+        }
         while let Some((path, result)) = self.client.poll() {
             self.pending = self.pending.saturating_sub(1);
             let Ok(v) = result else {
@@ -699,6 +724,19 @@ impl Ui {
         }
         match a {
             A::Go(p) => self.go(p),
+            #[cfg(windows)]
+            A::ShowUpdate => self.go(Page::Settings),
+            #[cfg(windows)]
+            A::DailyUpdates => {
+                self.daily_updates = !self.daily_updates;
+                self.appearance();
+                crate::windows_update::auto(self.daily_updates);
+            }
+            #[cfg(windows)]
+            A::Update(action) => {
+                crate::windows_update::request(action, self.tr("setupFailed"));
+                self.update = crate::windows_update::status();
+            }
             A::Back => {
                 if self.code.is_some() || self.waiting {
                     self.activate(A::Cancel)

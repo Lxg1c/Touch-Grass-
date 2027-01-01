@@ -7,13 +7,13 @@
 <p align="center"><a href="#закройте-shorts-и-оставьте-youtube-доступным">YouTube без Shorts</a>　·　<a href="#выделите-youtube-отдельные-30-минут">Свой таймер</a>　·　<a href="#начните-перерыв-на-телефоне-и-закончите-на-компьютере">Общая пауза</a></p>
 
 <p align="center">
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-Windows-Setup.zip"><img src="docs/media/windows.svg" width="23%" alt="Скачать ZIP с установщиком для Windows x64"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-Android-debug.apk"><img src="docs/media/android.svg" width="23%" alt="Скачать APK для Android 8 и новее"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-macOS-arm64.zip"><img src="docs/media/macos.svg" width="23%" alt="Скачать ZIP для macOS на Apple silicon"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-Extension.zip"><img src="docs/media/chromium.svg" width="23%" alt="Скачать расширение для Chrome, Edge и совместимых браузеров"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Windows-Setup.zip"><img src="docs/media/windows.svg" width="23%" alt="Скачать ZIP с установщиком для Windows x64"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Android-debug.apk"><img src="docs/media/android.svg" width="23%" alt="Скачать APK для Android 8 и новее"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-macOS-arm64.zip"><img src="docs/media/macos.svg" width="23%" alt="Скачать ZIP для macOS на Apple silicon"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Extension.zip"><img src="docs/media/chromium.svg" width="23%" alt="Скачать расширение для Chrome, Edge и совместимых браузеров"></a>
 </p>
 
-<p align="center"><a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-Windows-x64.exe">Windows без установки</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-macOS-x64.zip">macOS Intel</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-Firefox.zip">Firefox Preview</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/SHA256SUMS.txt">SHA-256</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.0-preview">Выпуск 0.9.0 Preview</a></p>
+<p align="center"><a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Windows-x64.exe">Windows без установки</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-macOS-x64.zip">macOS Intel</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Firefox.zip">Firefox Preview</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/SHA256SUMS.txt">SHA-256</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.1-preview">Выпуск 0.9.1 Preview</a></p>
 
 <p align="center"><a href="docs/guide.ru.md">Руководство</a>　·　<a href="docs/guide.ru.md#quick-start">Установка</a>　·　<a href="docs/guide.ru.md#connect-without-a-cable">Без кабеля</a>　·　<a href="docs/guide.ru.md#counting-and-privacy">Приватность</a>　·　<a href="docs/guide.ru.md#build-from-source">Сборка</a></p>
 
@@ -26,7 +26,9 @@
 | **Android 8+** | Установите APK. В разделе **Настройки → Защита телефона** включите **Блокировку приложений**, **YouTube в фоне** или обе службы. Чтобы изменить лимит, нажмите на таймер. Компьютер и аккаунт не нужны. |
 | **Chrome или Edge 120+** | Распакуйте ZIP. На странице расширений браузера включите **Режим разработчика**, нажмите **Загрузить распакованное расширение** и выберите папку с файлами. [Расширение](docs/guide.ru.md#extension) может работать самостоятельно, даже без интернета. |
 
-**Версия 0.9.0 для Android работает автономно.** При первой установке на YouTube, Instagram и TikTok даётся один час в день на все три приложения. Если компьютер уснул, телефон продолжит отсчёт с последнего синхронизированного остатка. Можно менять правила, задавать отдельные лимиты и включать паузу.
+**Новое в версии 0.9.1 для Windows и Android.** Один раз установите эту версию вручную. После этого приложение будет примерно раз в сутки проверять новые выпуски на GitHub. Вы сами выбираете, когда скачать и установить обновление. [Как обновиться](docs/guide.ru.md#обновление-и-удаление).
+
+**На Android приложение работает автономно.** При первой установке на YouTube, Instagram и TikTok даётся один час в день на все три приложения. Если компьютер уснул, телефон продолжит отсчёт с последнего синхронизированного остатка. Можно менять правила, задавать отдельные лимиты и включать паузу.
 
 **Для общего лимита обновите оба приложения до версии 0.9.0 или новее.** При первом подключении телефон примет настройки компьютера и добавит в общий расход время, уже потраченное сегодня на телефоне. После перерыва в связи каждое устройство передаст свой расход без повторного списания. Пока связи нет, оба устройства могут потратить одни и те же оставшиеся минуты. [Как работает синхронизация](docs/guide.ru.md#android-offline).
 
@@ -45,7 +47,9 @@
 <details>
 <summary><b>Перед установкой или обновлением тестовой версии</b></summary>
 
-Сверьте контрольные суммы SHA-256 с файлом из того же выпуска. У сборок для компьютера нет подписи издателя. Сборки для Mac не прошли нотариальную проверку Apple. APK подписан временным отладочным ключом. По возможности установите обновление поверх старой версии. При удалении приложения телефон потеряет локальный таймер, несинхронизированные изменения и подключение. [Тестовая версия для Firefox](docs/guide.ru.md#extension) без подписи предназначена для разработчиков.
+При ручной загрузке сверьте контрольные суммы SHA-256 с файлом из того же выпуска. При обновлении из приложения в Windows проверяется отдельная подпись ZIP-архива и тега выпуска. У исполняемых файлов для компьютера нет подписи издателя. Сборки для Mac не прошли нотариальную проверку Apple. Для установки поверх старой версии Android нужен тот же сертификат подписи APK. При удалении приложения телефон потеряет локальный таймер, несинхронизированные изменения и подключение. [Тестовая версия для Firefox](docs/guide.ru.md#extension) без подписи предназначена для разработчиков.
+
+GitHub получает запросы на проверку и загрузку обновлений. Данные аккаунта, ключи подключения и статистика использования не передаются. На Android ежедневную проверку можно отключить в разделе **Настройки → Обновления**.
 
 [Как обновить приложение](docs/guide.ru.md#обновление-и-удаление) · [Разрешения и восстановление работы Android](android/README.md#permission-troubleshooting)
 

@@ -211,6 +211,19 @@
         <label id="insightSetting"><span class="grow" data-t="showInsight"></span><input id="showInsight" type="checkbox" role="switch"></label>
         <button type="button" class="row full" id="setupAndroid" hidden><span class="grow"><b data-t="setupAndroid"></b><small id="guardInfo"></small></span><svg><use href="#next"/></svg></button>
         <button class="row full" id="goDevices"><span class="grow" data-t="connect"></span><svg><use href="#next"/></svg></button>
+        <section id="appUpdates" aria-labelledby="updatesTitle" hidden>
+          <div class="row">
+            <h3 id="updatesTitle" class="grow" data-t="updates"></h3>
+            <span id="appVersion"></span>
+          </div>
+          <label for="autoUpdates">
+            <span class="grow" data-t="checkDaily"></span>
+            <input id="autoUpdates" type="checkbox" role="switch">
+          </label>
+          <small id="updateStatus" role="status"></small>
+          <button type="button" class="full accent" id="nextUpdate" hidden></button>
+          <button type="button" class="full" id="checkUpdate" data-t="checkUpdate"></button>
+        </section>
         <p id="privacy" data-t="privacy"></p>
       </div>
       <div id="protection" hidden>

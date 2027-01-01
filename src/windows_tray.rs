@@ -161,6 +161,12 @@ pub fn reopen(limits: bool) -> bool {
     !hwnd.is_null() && unsafe { PostMessageW(hwnd, WM_OPEN, limits as usize, 0) != 0 }
 }
 
+pub fn exit_for_update() -> bool {
+    let hwnd = TRAY.load(Ordering::Acquire) as Handle;
+    // SAFETY: post the same message as Exit in our own tray menu.
+    !hwnd.is_null() && unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0) != 0 }
+}
+
 /// A second interactive launch can transfer foreground activation to the
 /// first instance. Match its dashboard address as well as its window class.
 pub fn open_existing() -> bool {

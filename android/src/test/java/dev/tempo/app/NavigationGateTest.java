@@ -113,4 +113,22 @@ public class NavigationGateTest {
         gate.observe(AppRules.INSTAGRAM, true);
         assertTrue(gate.claim(AppRules.INSTAGRAM, REELS, 3000));
     }
+
+    @Test public void launcherWithoutRootCanConfirmDepartureButNeverTriggerHomeItself() {
+        NavigationGate gate = new NavigationGate();
+        gate.observe(AppRules.YOUTUBE, false);
+        assertTrue(gate.claim(AppRules.YOUTUBE, ALL, 0));
+        gate.homeSent(100);
+        for (int id : new int[]{100, 100, -1, 202, -1, 202, 203, 100}) {
+            gate.observeDeparture(id);
+            assertTrue(gate.waitingForDeparture());
+            assertFalse(gate.ready(AppRules.YOUTUBE, ALL, 3000));
+        }
+        gate.observeDeparture(202);
+        gate.observeDeparture(202);
+        assertFalse(gate.waitingForDeparture());
+        assertFalse(gate.ready(AppRules.YOUTUBE, ALL, 3000));
+        gate.observe(AppRules.YOUTUBE, false);
+        assertTrue(gate.claim(AppRules.YOUTUBE, ALL, 3100));
+    }
 }

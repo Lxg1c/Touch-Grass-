@@ -7,13 +7,13 @@ English · [Русский](README.ru.md)
 <p align="center"><a href="#block-shorts-and-keep-youtube-open">YouTube without Shorts</a>　·　<a href="#give-youtube-its-own-30-minutes">Custom timers</a>　·　<a href="#pause-on-your-phone-and-resume-on-your-computer">Shared breaks</a></p>
 
 <p align="center">
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-Windows-Setup.zip"><img src="docs/media/windows.svg" width="23%" alt="Download the Windows x64 setup ZIP"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-Android-debug.apk"><img src="docs/media/android.svg" width="23%" alt="Download the APK for Android 8 and newer"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-macOS-arm64.zip"><img src="docs/media/macos.svg" width="23%" alt="Download the macOS ZIP for Apple silicon"></a>
-  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-Extension.zip"><img src="docs/media/chromium.svg" width="23%" alt="Download the extension for Chrome, Edge and compatible browsers"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Windows-Setup.zip"><img src="docs/media/windows.svg" width="23%" alt="Download the Windows x64 setup ZIP"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Android-debug.apk"><img src="docs/media/android.svg" width="23%" alt="Download the APK for Android 8 and newer"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-macOS-arm64.zip"><img src="docs/media/macos.svg" width="23%" alt="Download the macOS ZIP for Apple silicon"></a>
+  <a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Extension.zip"><img src="docs/media/chromium.svg" width="23%" alt="Download the extension for Chrome, Edge and compatible browsers"></a>
 </p>
 
-<p align="center"><a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-Windows-x64.exe">Windows portable</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-macOS-x64.zip">macOS Intel</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-Firefox.zip">Firefox preview</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/SHA256SUMS.txt">SHA-256 checksums</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.0-preview">Release 0.9.0 Preview</a></p>
+<p align="center"><a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Windows-x64.exe">Windows portable</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-macOS-x64.zip">macOS Intel</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Firefox.zip">Firefox preview</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/SHA256SUMS.txt">SHA-256 checksums</a>　·　<a href="https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.1-preview">Release 0.9.1 Preview</a></p>
 
 <p align="center"><a href="docs/guide.md">Full guide</a>　·　<a href="docs/guide.md#quick-start">Installation</a>　·　<a href="docs/guide.md#connect-without-a-cable">Wireless sync</a>　·　<a href="docs/guide.md#counting-and-privacy">Privacy</a>　·　<a href="docs/guide.md#build-from-source">Build from source</a></p>
 
@@ -26,7 +26,9 @@ English · [Русский](README.ru.md)
 | **Android 8+** | Install the APK. Under **Settings → Phone protection**, enable **App blocking**, **Background YouTube** or both. Tap the timer to change the limit. No account or computer required. |
 | **Chrome or Edge 120+** | Extract the ZIP. In the browser’s extensions page, enable **Developer mode**, choose **Load unpacked** and select the extracted folder. The [extension](extension/README.md) also works offline on its own. |
 
-**Android 0.9.0 works offline.** On a new phone, YouTube, Instagram and TikTok share one hour per day. If your computer goes to sleep, the phone keeps counting from the last synced balance. You can still change rules, set individual timers and take a break.
+**New in 0.9.1 for Windows and Android.** Install this version manually once. The app then checks GitHub for new releases about once a day. You choose when to download and install them. [How to update](docs/guide.md#update-or-remove-touch-grass).
+
+**Android works offline.** On a new phone, YouTube, Instagram and TikTok share one hour per day. If your computer goes to sleep, the phone keeps counting from the last synced balance. You can still change rules, set individual timers and take a break.
 
 **For shared limits, update both apps to 0.9.0 or later.** The first sync uses the computer’s settings and includes the time already spent on your phone today. After an interruption, sync adds each device’s new usage once. While apart, devices can spend the same remaining minutes. [How offline sync works](docs/guide.md#android-offline).
 
@@ -45,7 +47,9 @@ English · [Русский](README.ru.md)
 <details>
 <summary><b>Before installing or updating a preview build</b></summary>
 
-Compare downloads with the SHA-256 checksums from the same release. The desktop builds lack publisher signatures and the Mac archives are not notarized. The APK uses a temporary debug key. Install over your existing version when possible. Uninstalling erases the phone’s local timer, unsynced changes and pairing. The unsigned [Firefox preview](extension/README.md#firefox-desktop-and-android-preview) is for developer testing.
+Compare manual downloads with the SHA-256 checksums from the same release. The Windows updater verifies a separate signature on the setup ZIP and release tag. The desktop executables lack publisher signatures and the Mac archives are not notarized. Android requires a matching signing certificate for an in-place update. Uninstalling erases the phone’s local timer, unsynced changes and pairing. The unsigned [Firefox preview](extension/README.md#firefox-desktop-and-android-preview) is for developer testing.
+
+GitHub receives update checks and download requests. The updater sends no account credentials, pairing keys or usage data. You can disable daily checks on Android under **Settings → Updates**.
 
 [Update instructions](docs/guide.md#update-or-remove-touch-grass) · [Android permissions and recovery](android/README.md#permission-troubleshooting)
 

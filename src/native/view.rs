@@ -40,6 +40,14 @@ impl Ui {
         c.fill(r(x - 54. - size, 22., size, 34.), 17., mix(BG, col, 0.10));
         c.dot(x - 38. - size, 39., 3.5, col);
         c.center(r(x - 31. - size, 22., size - 30., 34.), title, 13., col);
+        #[cfg(windows)]
+        if matches!(self.update, crate::windows_update::Status::Available(..))
+            && self.page != Page::Settings
+        {
+            let area = r(x - size - 203., 21., 136., 36.);
+            c.panel(area, A::ShowUpdate, GRASS, 18.);
+            c.center(area, self.tr("updatePill"), 14., INK);
+        }
         c.line(0., 77., w, 77., BORDER);
         if self.state.is_null() {
             return c.d;
@@ -814,6 +822,67 @@ impl Ui {
         )
     }
     fn settings(&self, c: &mut Canvas, x: f32, mut y: f32, w: f32) -> f32 {
+        #[cfg(windows)]
+        {
+            use crate::windows_update::Status;
+            let mut title = format!("Touch Grass!   {}", env!("CARGO_PKG_VERSION"));
+            let (hint, button, color) = match self.update {
+                Status::Checking => ("updateChecking", "", GRAY),
+                Status::Manual => ("updateManual", "checkUpdates", GRAY),
+                Status::Current => ("updateCurrent", "checkUpdates", GRAY),
+                Status::CheckFailed => ("updateCheckFailed", "checkUpdates", PINK),
+                Status::Available(version, installed) => {
+                    title.push_str(&format!("   →   {version}"));
+                    if installed {
+                        ("updateAvailable", "updateInstall", GRASS)
+                    } else {
+                        ("updatePortable", "updateDownload", GRASS)
+                    }
+                }
+                Status::Downloading => ("updateDownloading", "", GRAY),
+                Status::Unverified => ("updateUnverified", "checkUpdates", PINK),
+                Status::Failed => ("updateFailed", "checkUpdates", PINK),
+                Status::Ready => ("updateReady", "updateOpen", GRASS),
+            };
+            c.fill(r(x, y, w, 140.), 14., CARD);
+            let action = self.update.action();
+            let text_width = w - if action.is_some() { 251. } else { 36. };
+            c.label(r(x + 18., y + 11., text_width, 29.), title, 16., WHITE);
+            c.small(
+                r(x + 18., y + 40., text_width, 30.),
+                self.tr(hint),
+                14.,
+                color,
+            );
+            if let Some(action) = action {
+                c.button(
+                    r(x + w - 223., y + 19., 207., 44.),
+                    self.tr(button),
+                    A::Update(action),
+                    color == GRASS,
+                );
+            }
+            c.line(x + 18., y + 80., x + w - 18., y + 80., BORDER);
+            c.panel(r(x + 5., y + 85., w - 10., 50.), A::DailyUpdates, CARD, 10.);
+            c.label(
+                r(x + 18., y + 85., w - 105., 50.),
+                self.tr("dailyUpdates"),
+                14.,
+                WHITE,
+            );
+            c.fill(
+                r(x + w - 70., y + 96., 50., 28.),
+                14.,
+                if self.daily_updates { GRASS } else { BORDER },
+            );
+            c.dot(
+                x + w - if self.daily_updates { 34. } else { 56. },
+                y + 110.,
+                10.,
+                if self.daily_updates { INK } else { GRAY },
+            );
+            y += 156.;
+        }
         c.label(r(x, y, w, 32.), self.tr("language"), 16., WHITE);
         let opts = ["English", "Русский", "Español", "Deutsch"]
             .into_iter()
@@ -853,6 +922,7 @@ impl Ui {
             y += 66.;
         }
         y = c.paragraph(x, y + 15., w, self.tr("privacy"));
+        #[cfg(not(windows))]
         c.small(
             r(x, y + 18., w, 26.),
             format!("Touch Grass!    {}", env!("CARGO_PKG_VERSION")),

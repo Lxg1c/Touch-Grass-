@@ -37,6 +37,7 @@ public final class MainActivity extends Activity {
     private Future<?> listing;
     private long listingGeneration;
     private Pairing pairing;
+    private AppUpdates updates;
     private WebView view;
     private FrameLayout content;
 
@@ -45,6 +46,7 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         pairing = new Pairing(this);
+        updates = new AppUpdates(this, this::displayUpdate);
         content = new FrameLayout(this);
         content.setBackgroundColor(getColor(R.color.app_background));
         view = new WebView(this);
@@ -75,6 +77,7 @@ public final class MainActivity extends Activity {
             public void onPageFinished(WebView webView, String url) {
                 dashboardReady = DASHBOARD_URL.equals(url);
                 deliverScanResult();
+                displayUpdate();
             }
 
             @Override
@@ -92,6 +95,7 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         view.onResume();
+        updates.resume();
         UsageMonitor monitor = UsageMonitor.get(this);
         monitor.refreshPairing();
         // A system cleaner can stop a listener while leaving its grant intact.
@@ -117,12 +121,14 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        updates.pause();
         view.onPause();
         super.onPause();
     }
 
     @Override
     protected void onDestroy() {
+        updates.close();
         cancelListing();
         appListings.shutdownNow();
         requests.shutdownNow();
@@ -166,6 +172,11 @@ public final class MainActivity extends Activity {
         scanResult = null;
     }
 
+    private void displayUpdate() {
+        if (!dashboardReady || !dashboardActive()) return;
+        view.evaluateJavascript("window.tempoUpdate?.(JSON.parse(" + quote(updates.status()) + "))", null);
+    }
+
     private void startListing(String id) {
         if (!dashboardActive()) return;
         cancelListing();
@@ -198,6 +209,13 @@ public final class MainActivity extends Activity {
     }
 
     public final class Bridge {
+        @JavascriptInterface
+        public void update(String action) {
+            runOnUiThread(() -> {
+                if (dashboardActive()) updates.action(action);
+            });
+        }
+
         @JavascriptInterface
         public boolean animationsEnabled() {
             return ValueAnimator.areAnimatorsEnabled();

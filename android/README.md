@@ -2,11 +2,11 @@
 
 [English guide](../docs/guide.md) · [Руководство на русском](../docs/guide.ru.md) · [Подключение по QR-коду](../docs/guide.ru.md#connect-without-a-cable)
 
-**Android 0.9.0 (build 24)** works on its own from the first launch. Your phone keeps its own rules, usage and breaks. Connect a computer only if you want to share a daily budget. The Android app bundles its interface locally. No account is required.
+**Android 0.9.1 (build 25)** works on its own from the first launch. Your phone keeps its own rules, usage and breaks. Connect a computer only if you want to share a daily budget. The Android app bundles its interface locally. No account is required.
 
 ## Start on your phone
 
-1. Install the [APK for Android 8 or newer](https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-Android-debug.apk). Open Touch Grass! Choose English, Russian, Spanish or German under **Settings → Language**.
+1. Install the [APK for Android 8 or newer](https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Android-debug.apk). Open Touch Grass! Choose English, Russian, Spanish or German under **Settings → Language**.
 2. YouTube, Instagram and TikTok share one hour per day by default. Tap the main timer to edit the daily limit, then tap **Save limit**. Set up [individual rules](#choose-what-counts) under **Apps & sites**. They save automatically.
 3. Open **Settings → Phone protection**. Enable [App blocking](#phone-protection) to limit foreground apps, **Background YouTube** to count and pause supported playback, or both. Check that the services you enabled show **Running**.
 
@@ -28,13 +28,24 @@ Two devices can each spend part of the same balance while disconnected, so you c
 
 Offline changes to **Apps & sites** send the phone’s rule list to the computer. This can overwrite other edits to the list. Until the next sync, choose one device for editing app rules.
 
-For sync, update the desktop app and Android to **0.9.0 or later**. Choose [home Wi-Fi](#pair-over-home-wi-fi), [USB](#install-and-pair-over-usb) or [private HTTPS](#manual-https). Earlier Android builds stored app rules only. After upgrading, the shared timer defaults to one hour until the first successful sync. Open the app on your phone while the computer is awake and confirm **Synced** under **Devices** before going offline.
+For sync, update the desktop app and Android to **0.9.0 or later**. Choose [home Wi-Fi](#pair-over-home-wi-fi), [USB](#install-and-pair-over-usb) or [private HTTPS](#manual-https). Android versions before 0.9.0 stored app rules only. If upgrading from one of those versions, the shared timer defaults to one hour until the first successful sync. Open the app on your phone while the computer is awake and confirm **Synced** under **Devices** before going offline.
+
+## App updates
+
+Install [0.9.1 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.1-preview) manually once to get the updater. Use the APK from the versioned preview release. A test build signed with a different key cannot update your existing installation.
+
+1. Open **Settings → Updates**. By default, the app checks GitHub for new versions when you open it, at most once every 24 hours. Turn off **Check GitHub at launch, once a day** to disable automatic checks. You can always tap **Check for updates**.
+2. When a new release appears, tap **Download** next to its version. Touch Grass! checks the package ID, expected version, higher version code and signing certificate against the installed app. A failed check leaves your current installation intact.
+3. If prompted, tap **Open Android settings** and review the [permission to install apps from this source](https://developer.android.com/reference/android/content/pm/PackageManager#canRequestPackageInstalls()). Return to Touch Grass! after granting permission.
+4. Tap **Install** and confirm **Update** in Android’s installer. Returning from Settings alone never starts installation. Reopen Touch Grass! and check the version in **Settings → Updates**.
+
+If Android rejects the package, look for a build signed with the same key. Uninstalling removes locally saved time, unsynced changes and pairing.
 
 ## Upgrade from 0.5.0
 
 Version 0.5.0 could mistake a floating YouTube picture-in-picture (PiP) player for the foreground app and repeatedly send you Home while you tried to use another app. **If this is happening, close the floating video first.** Tap the player and use its close button. If necessary, set both **App** and **Shorts** to **No limit** under YouTube on the updated computer, or turn off **Touch Grass! · App limits** in Android Accessibility settings.
 
-1. Update the desktop host and download the Android 0.9.0 APK from [0.9.0 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.0-preview).
+1. Update the desktop host and download the Android 0.9.1 APK from [0.9.1 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.1-preview).
 2. Install the APK over the old version to keep your connection. If this computer already has USB debugging access, you can run `adb install -r TouchGrass-Android-debug.apk` even if you cannot keep the dashboard open. If Android rejects a different signing key, remember that uninstalling removes the saved pairing and local data.
 3. Open Touch Grass! once. Check **Settings → Phone protection**, re-enable the features you want and confirm **Running**. For **Stopped**, follow the [recovery instructions](#phone-protection). Restore any rules you changed on the host.
 
@@ -42,7 +53,7 @@ Touch Grass! [checks the window before navigating](#window-checks-and-picture-in
 
 ## Pair over home Wi-Fi
 
-1. Install the [Android 8+ APK](https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.0-preview/TouchGrass-Android-debug.apk) and start the [desktop app](../docs/guide.md#quick-start). Connect the phone to your home Wi-Fi. The computer can use Wi-Fi or Ethernet on the same network. Keep it awake with Touch Grass! running.
+1. Install the [Android 8+ APK](https://github.com/Lxg1c/Touch-Grass-/releases/download/v0.9.1-preview/TouchGrass-Android-debug.apk) and start the [desktop app](../docs/guide.md#quick-start). Connect the phone to your home Wi-Fi. The computer can use Wi-Fi or Ethernet on the same network. Keep it awake with Touch Grass! running.
 2. In the desktop app, open **Devices → Connect**. Touch Grass! selects the network automatically. If several addresses appear, select the one on your phone’s home network. Click **Show QR code** to enable local sync. In the [local web panel](http://127.0.0.1:38765/), look for these controls on the **Android** tab.
 3. In Touch Grass! on Android, tap **Scan QR code** next to **Devices**. Allow camera access when prompted. Point the built-in scanner at the code on your computer. Each code works once and expires in **90 seconds**. Keep it private.
 4. Look for **Devices linked** and tap **View timer**. On the phone, check for **Wi-Fi · Synced** under **Devices**. Set up [Phone protection](#phone-protection) to enforce your rules.
@@ -57,7 +68,7 @@ Tap the **Computer** row under **Devices** to open connection instructions or di
 
 1. Start Touch Grass! on the computer and leave it running.
 2. Connect an Android 8.0 or newer device with USB debugging enabled. Authorize your computer on the phone.
-3. Download `TouchGrass-Android-debug.apk` from [0.9.0 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.0-preview). Use [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) from the folder containing the APK to install it and forward the host port.
+3. Download `TouchGrass-Android-debug.apk` from [0.9.1 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.1-preview). Use [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) from the folder containing the APK to install it and forward the host port.
 
    ```sh
    adb devices
@@ -197,6 +208,7 @@ On HyperOS, **Notifications** in App info controls messages the app posts. The b
 
 ## Privacy and limitations
 
+- Automatic and manual checks request the public [GitHub Releases list](https://docs.github.com/en/rest/releases/releases#list-releases). Tapping **Download** requests the APK from GitHub’s release servers. GitHub can see those requests, including the network address. The updater sends no account credentials, pairing keys, app list or usage totals. Phone protection can run without an update check.
 - Without pairing, the phone manages limits and usage locally. A paired phone sends a random installation ID, model, date, activity, shared and individual usage totals for the day, and pending rule, limit or break changes. Timer IDs are service names or selected Android package IDs. Foreground use and playback on the same timer count once. Different timers can run together.
 - Opening the app picker reads launchable app labels locally. When paired, the phone shares the Android package IDs of selected apps with the host. The full installed-app list stays on the phone.
 - App blocking checks package names, window focus, [visible Android view IDs](https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo#findAccessibilityNodeInfosByViewId(java.lang.String)) and bounds. It compares navigation button descriptions in YouTube's `pivot_bar` or its nested row locally. These descriptions stay out of storage and sync requests.
@@ -205,7 +217,7 @@ On HyperOS, **Notifications** in App info controls messages the app posts. The b
 - A work profile or device policy can restrict either Android permission. Check [Phone protection](#phone-protection) if you have time left and rules stop working.
 - Only the built-in QR scanner requests camera access. Frames are processed on the phone. The QR code contains the computer's private address, a certificate fingerprint and a one-time invitation. Android verifies the certificate before sending the invitation and receives the connection key separately. Only the result of the scan reaches the dashboard.
 - Showing a code starts an HTTPS listener on TCP port `38768` at the selected private IPv4 address (RFC 1918). It accepts only private IPv4 clients. Restrict firewall access to your trusted home network. After a successful pairing the host can restore that address on restart. Turning off Wi-Fi sync removes the host's Wi-Fi configuration and leaves its shared API key unchanged.
-- The device stores its token in app-private preferences excluded from Android backup and transfer. The bundled WebView has no network access. Native code handles the Wi-Fi invitation, the fixed local USB pairing endpoint and requests to the configured host.
+- The device stores its token in app-private preferences excluded from Android backup and transfer. The bundled WebView has no network access. Native code handles the Wi-Fi invitation, USB pairing, requests to the configured host and the separate update requests to GitHub.
 
 ## Build and test
 

@@ -2,7 +2,7 @@
 
 # Touch Grass! user guide
 
-[Downloads](#what-to-install) · [Quick start](#quick-start) · [Wireless setup](#connect-without-a-cable) · [Rules](#choose-what-counts) · [Check sync](#check-the-shared-limit) · [Privacy](#counting-and-privacy) · [Build from source](#build-from-source)
+[Downloads](#what-to-install) · [Quick start](#quick-start) · [Updates](#update-or-remove-touch-grass) · [Wireless setup](#connect-without-a-cable) · [Rules](#choose-what-counts) · [Check sync](#check-the-shared-limit) · [Privacy](#counting-and-privacy) · [Build from source](#build-from-source)
 
 Touch Grass! works independently on Android, Windows and macOS. The desktop interface runs entirely in Rust, using Win32 and GDI+ on Windows and AppKit on macOS. It needs no WebView or browser. The browser extension can also run independently, with an offline timer for one profile. Pair Android or link an extension to share the desktop timer.
 
@@ -27,7 +27,7 @@ These screenshots show the local web panel with sample data. The [native Windows
 
 ## What to install
 
-| Where | Download from [0.9.0 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.0-preview) | Purpose |
+| Where | Download from [0.9.1 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.1-preview) | Purpose |
 | --- | --- | --- |
 | One Windows PC | `TouchGrass-Windows-Setup.zip` | Installs the app and a Start menu shortcut for your Windows account |
 | Portable Windows option | `TouchGrass-Windows-x64.exe` | Runs the app directly, including website controls. |
@@ -36,11 +36,11 @@ These screenshots show the local web panel with sample data. The [native Windows
 | Firefox preview | `TouchGrass-Firefox.zip` | Unsigned developer package for Firefox 140+. [Desktop and Android testing instructions](../extension/README.md#firefox-desktop-and-android-preview). |
 | Android 8 or newer | `TouchGrass-Android-debug.apk` | App limits, optional browser checks and YouTube media controls |
 
-**Updating a linked phone?** Install version 0.9.0 or later on the computer first, then update Android. Older Android builds saved app rules only. Until the first successful sync after upgrading, the phone starts with a one-hour shared allowance. Open Touch Grass! and check for **Synced** under **Devices** before leaving home. This release includes the existing 0.8.2 extension.
+**Updating a linked phone?** Offline sync requires version 0.9.0 or later on the computer and Android. [In-app updates](#update-or-remove-touch-grass) start with 0.9.1 on Windows and Android. Update the computer first. Android versions before 0.9.0 saved app rules only. If upgrading from one of those versions, the phone defaults to a one-hour allowance until it syncs. Check for **Synced** under **Devices** before leaving home.
 
 **Use one host per shared budget.** Keep it running and awake for live sync. Independent desktop hosts and standalone extensions have separate timers. At home, [scan a QR code on Android](#connect-without-a-cable) or [connect over USB](#3-add-android-by-usb). For live sync away from home or a second computer’s browser, use [private HTTPS](#private-https).
 
-The desktop builds lack publisher signatures and the Mac archives are not notarized. The Android APK uses a temporary debug certificate. If the certificate differs, Android can refuse an in-place update. Uninstalling erases the phone’s local timer, unsynced changes and saved connection. Verify downloads against `SHA256SUMS.txt` from the same release.
+The desktop executables lack publisher signatures and the Mac archives are not notarized. For an in-place update, the APK’s signing certificate must match the installed app. Uninstalling erases the phone’s local timer, unsynced changes and saved connection. Verify manual downloads against `SHA256SUMS.txt` from the same release.
 
 ## Quick start
 
@@ -135,8 +135,20 @@ Unplugging the cable pauses USB sync. The phone continues enforcing limits local
 
 ### Update or remove Touch Grass!
 
-- **Desktop update** — On Windows, stop the old host and run the new installer or replace the portable EXE. On macOS, press **Cmd+Q** and replace `Touch Grass!.app` in **Applications**.
-- **Older extensions or Android apps** — Replace the extension files in place, reload the extension in each browser profile and refresh open tabs. [Upgrade Android](../android/README.md#upgrade-from-050) and check **Settings → Phone protection**.
+**On 0.9.0 or earlier?** Install [0.9.1 Preview](https://github.com/Lxg1c/Touch-Grass-/releases/tag/v0.9.1-preview) manually once. On Windows, choose **Exit** in the tray and run the new `Install.cmd` or replace your portable EXE. On Android, install the new APK over the existing app and check **Settings → Phone protection**.
+
+Windows and Android check GitHub for new preview releases when you open the app, at most once every 24 hours automatically. Windows also checks while running in the tray. Checks fetch release information only. Choose **Check for updates** in Settings for a manual check. Your limits keep working if GitHub is unavailable.
+
+| Platform | How to install the next release |
+|---|---|
+| Windows installed | Click **Update available** or open **Settings**. Select **Install and restart** to download, verify and install the new version. Touch Grass! restarts and preserves your startup preference. |
+| Windows portable | Select **Download setup**. The app verifies the ZIP and opens the extracted folder. Exit the old copy before replacing your portable EXE. Run `Install.cmd` if you want to install it instead. |
+| Android | Under **Settings → Updates**, tap **Download**. If prompted, select **Open Android settings** and review the permission to install from this source. Return to Touch Grass!, tap **Install** and confirm **Update** in Android. [Android update details](../android/README.md#app-updates). |
+| macOS | Update manually. Press **Cmd+Q**, extract the new archive and replace `Touch Grass!.app` in **Applications**. |
+| Browser extension | Version 0.8.2 is unchanged. For future updates, replace the files in place, reload the extension in each browser profile and refresh open tabs. |
+
+**Verification.** Windows checks a detached Ed25519 signature (`TouchGrass-Windows-Setup.zip.sig`) covering the archive name, release tag and ZIP contents before extracting files. Android checks the package ID, expected version, higher version code and matching signing certificate. A failed check stops installation.
+
 - **Uninstall on Windows** — Remove the extension in each browser and choose **Exit** in the tray. Open **Windows Settings → Apps → Installed apps → Touch Grass! → Uninstall**. Setup preserves your data in `%LOCALAPPDATA%\Tempo`. For the portable version, delete the EXE after exiting.
 
 ## Private HTTPS
@@ -237,6 +249,7 @@ The Android and browser cards above use the Russian interface. The browser card 
 
 ## Counting and privacy
 
+- Windows and Android query the public [GitHub Releases API](https://docs.github.com/en/rest/releases/releases#list-releases). When you request an update, the app downloads files from GitHub’s release servers. GitHub can see the requests and your network address. The Windows request includes the app version. The updater sends no account credentials, pairing keys, app list or usage data. On Android you can turn off **Settings → Updates → Check GitHub at launch, once a day**.
 - Wi-Fi sync starts when you select **Show QR code**. The host listens for HTTPS on TCP port `38768` only at the selected private IPv4 address (RFC 1918) and accepts connections from private IPv4 addresses. Limit firewall access to your trusted home network. The local dashboard and USB pairing remain on the computer.
 - The QR code contains the computer’s address, a certificate fingerprint and a one-time invitation. Android checks the certificate before sending the invitation and receives the connection key separately. Only the built-in scanner uses the camera. It processes frames on the phone.
 - After successful pairing, the host saves the selected address, certificate and private key in `wifi.json` in its data directory. It can resume sync on the same address after a restart. **Turn off** removes that configuration for all phones. The shared API key stays the same.

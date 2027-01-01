@@ -18,6 +18,8 @@ mod sites_windows;
 mod window_macos;
 #[cfg(windows)]
 mod windows_tray;
+#[cfg(windows)]
+mod windows_update;
 
 use std::{env, io, path::PathBuf};
 use tokio::net::TcpListener;
@@ -123,6 +125,10 @@ async fn run(headless: bool, background: bool) -> io::Result<()> {
     }
     #[cfg(windows)]
     let tray = (!headless).then(windows_tray::start).transpose()?;
+    #[cfg(windows)]
+    if !headless {
+        windows_update::start();
+    }
     if headless || !cfg!(any(windows, target_os = "macos")) {
         println!(
             "Touch Grass! is running at {DASHBOARD}\nKeep this window open. Press Ctrl+C to stop."
